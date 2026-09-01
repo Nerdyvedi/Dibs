@@ -1,0 +1,80 @@
+# Firebase setup
+
+One-time steps to point the app at a Firebase project.
+
+## 1. Create the project
+
+1. Go to the [Firebase console](https://console.firebase.google.com/) and create
+   a project (name it `common-grounds` or similar). Analytics is optional and
+   not used by the app.
+2. In the project, click the **Web** icon (`</>`) to register a web app. Name it
+   `Common Grounds`. Skip Firebase Hosting.
+3. Copy the config values shown on the next screen.
+
+The Firebase JS SDK is used rather than React Native Firebase, because the JS
+SDK runs in Expo Go and needs no native build.
+
+## 2. Add the config locally
+
+Create a file named `.env.local` in the project root:
+
+```
+EXPO_PUBLIC_FIREBASE_API_KEY=...
+EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+EXPO_PUBLIC_FIREBASE_PROJECT_ID=your-project
+EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=your-project.firebasestorage.app
+EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
+EXPO_PUBLIC_FIREBASE_APP_ID=1:...:web:...
+```
+
+`.env.local` is gitignored. These values are not secrets — Firebase web config
+is visible in any client bundle, and access is enforced by security rules, not
+by hiding the config. They stay out of the repo because they differ per
+environment.
+
+`EXPO_PUBLIC_` variables are inlined at build time, so **restart the dev
+server** after creating or changing this file.
+
+## 3. Enable Authentication
+
+In the console: **Authentication → Get started → Sign-in method → Email/Password
+→ Enable**. Leave "Email link (passwordless sign-in)" off.
+
+## 4. Create the Firestore database
+
+**Firestore Database → Create database**. Choose a region close to your users
+(`nam5` covers the US). Start in **production mode** — the rules in
+`firestore.rules` replace the defaults.
+
+## 5. Publish the security rules
+
+Paste the contents of `firestore.rules` into **Firestore Database → Rules** and
+publish, or deploy with the Firebase CLI:
+
+```bash
+npx firebase-tools deploy --only firestore:rules
+```
+
+## 6. Seed the space listings
+
+With `.env.local` in place:
+
+```bash
+npm run seed
+```
+
+This writes the Philadelphia spaces in `scripts/seed-data.mjs` to the `spaces`
+collection. It is safe to re-run: each space has a stable document id, so
+re-seeding overwrites rather than duplicating.
+
+The seed writes with the client SDK, so it needs a signed-in user whose uid is
+listed as an admin in `firestore.rules`. Pass credentials as environment
+variables:
+
+```bash
+SEED_EMAIL=you@example.com SEED_PASSWORD=... npm run seed
+```
+
+Create that account first via the app's sign-up screen, then copy its uid from
+**Authentication → Users** into the `isAdmin()` function in `firestore.rules`
+and publish the rules again.

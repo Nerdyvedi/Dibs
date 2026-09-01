@@ -1,0 +1,91 @@
+rules_version = '2';
+
+// Common Grounds security rules.
+//
+// Shape of the data is documented in docs/data-model.md. The guiding rule:
+// nothing is world-readable, a document is writable only by the person it
+// belongs to, and a conversation is visible only to its two participants.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    // Seeding and moderation. Replace with your own uid from
+    // Authentication -> Users, then publish the rules again.
+    function isAdmin() {
+      return signedIn() && uid() in [
+        'REPLACE_WITH_YOUR_UID'
+      ];
+    }
+
+    // Fields a client must never set on itself.
+    function noPrivilegeEscalation() {
+      return !request.resource.data.keys().hasAny(['admin', 'verified']);
+    }
+
+    // Public-facing profile. Readable by any signed-in user so an owner can
+    // see who is asking for their space; writable only by its owner.
+    match /users/{userId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && uid() == userId && noPrivilegeEscalation();
+      allow delete: if false;
+
+      // Favourites are private to the user who saved them.
+      match /favourites/{spaceId} {
+        allow read, write: if signedIn() && uid() == userId;
+      }
+    }
+
+    // Space listings. Any signed-in user can browse; only the owner of the
+    // listing (or an admin, for seeding) can change it.
+    match /spaces/{spaceId} {
+      allow read: if signedIn();
+      allow create: if (signedIn() && request.resource.data.ownerId == uid()) || isAdmin();
+      allow update: if (signedIn() && resource.data.ownerId == uid()) || isAdmin();
+      allow delete: if (signedIn() && resource.data.ownerId == uid()) || isAdmin();
+    }
+
+    // A request to use a space, and the conversation that follows.
+    match /threads/{threadId} {
+      function isParticipant() {
+        return signedIn() && uid() in resource.data.participantIds;
+      }
+
+      // The organizer opens the thread and must be in its participant list,
+      // otherwise anyone could create a conversation between two other people.
+      allow create: if signedIn()
+        && request.resource.data.organizerId == uid()
+        && uid() in request.resource.data.participantIds
+        && request.resource.data.participantIds.size() == 2;
+
+      allow read: if isParticipant();
+
+      // Either side can update, but the participant list is frozen: nobody
+      // gets added to a conversation after the fact.
+      allow update: if isParticipant()
+        && request.resource.data.participantIds == resource.data.participantIds;
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        function inThread() {
+          return signedIn()
+            && uid() in get(/databases/$(database)/documents/threads/$(threadId)).data.participantIds;
+        }
+
+        allow read: if inThread();
+        // Messages are append-only: you may add your own, and nobody may edit
+        // or remove what was said.
+        allow create: if inThread() && request.resource.data.authorId == uid();
+        allow update, delete: if false;
+      }
+    }
+  }
+}

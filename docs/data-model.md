@@ -1,0 +1,112 @@
+# Data model
+
+Firestore collections behind Common Grounds. Enforced by `firestore.rules`;
+the TypeScript equivalents live in `src/types.ts`.
+
+## `users/{uid}`
+
+Created on sign-up. The document id is the Firebase Auth uid.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `name` | string | Display name |
+| `bio` | string | Short blurb shown on the profile |
+| `city` | string | Used to scope the space list |
+| `role` | `'organizer' \| 'owner'` | Last used view, not a permission |
+| `createdAt` | timestamp | Server timestamp |
+
+Readable by any signed-in user — an owner needs to see who is asking for their
+space. Writable only by the account itself.
+
+`role` is a UI preference, not an authorization boundary. Both roles are the
+same account, and permissions come from ownership of the documents in
+question.
+
+### `users/{uid}/favourites/{spaceId}`
+
+Private to the user. One empty document per saved space, keyed by space id, so
+a save is a single write and a check is a single read.
+
+| Field | Type |
+| --- | --- |
+| `savedAt` | timestamp |
+
+## `spaces/{spaceId}`
+
+Listings. Document ids are readable slugs (`the-paper-crane`) so the seed can
+be re-run without creating duplicates.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `name` | string | |
+| `emoji` | string | Stands in for a photo until uploads exist |
+| `category` | `cafe \| gallery \| shop \| studio \| lobby \| backyard` | Drives the tint and the filter |
+| `neighbourhood` | string | |
+| `city` | string | |
+| `capacity` | number | |
+| `fee` | map | `{ model: 'free' \| 'revShare' \| 'flat', amount?: number }` |
+| `availability` | string | Human-readable window |
+| `description` | string | |
+| `greatFor` | string[] | |
+| `ownerId` | string | uid of the owner; controls write access |
+| `owner` | map | Denormalized `{ name, avatarEmoji, title, joined, vibes }` |
+
+`owner` is duplicated onto the space on purpose. The list and detail screens
+always show the owner alongside the space, and denormalizing avoids an extra
+read per card.
+
+Readable by any signed-in user. Writable only by `ownerId`.
+
+## `threads/{threadId}`
+
+One conversation about one space, between exactly two people.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `spaceId` | string | |
+| `organizerId` | string | uid of the person asking |
+| `ownerId` | string | uid of the space owner |
+| `participantIds` | string[] | Exactly `[organizerId, ownerId]`; what the rules check |
+| `status` | `new \| pending \| approved \| declined` | |
+| `request` | map | The structured ask — see below |
+| `lastMessage` | string | Preview for the inbox row |
+| `updatedAt` | timestamp | Inbox ordering |
+
+`participantIds` is denormalized from the two id fields because Firestore rules
+cannot do a membership test across separate fields as cheaply, and it is
+frozen after creation — nobody can be added to a conversation later.
+
+The `request` map:
+
+| Field | Type |
+| --- | --- |
+| `title` | string |
+| `description` | string |
+| `headcount` | string |
+| `date` | string |
+| `time` | string |
+| `ticketPrice` | string (optional) |
+
+The request is stored as structured fields rather than as free text so an
+owner can decide from the summary card without reading the thread, and so
+organizers never re-type the same details for each space they approach.
+
+### `threads/{threadId}/messages/{messageId}`
+
+| Field | Type |
+| --- | --- |
+| `authorId` | string |
+| `body` | string |
+| `sentAt` | timestamp |
+
+Append-only. Participants can read and add; no one can edit or delete. Keeping
+an agreement about a date and a price immutable matters more here than letting
+someone tidy up a typo.
+
+## Indexes
+
+The queries in use are single-field (`spaces` by `city`, then by `category`;
+`threads` by `participantIds` array-contains, ordered by `updatedAt`).
+Firestore's automatic single-field indexes cover the space queries. The thread
+query needs a composite index on `participantIds` + `updatedAt`, which the
+console will offer to create the first time it runs.
