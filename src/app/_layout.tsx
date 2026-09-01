@@ -50,6 +50,7 @@ export default function RootLayout() {
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="space/[id]" options={{ title: 'Space' }} />
+        <Stack.Screen name="thread/[id]" options={{ title: 'Conversation' }} />
       </Stack>
     </FavouritesProvider>
   );
