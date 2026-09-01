@@ -2,6 +2,9 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
+    // The seed script runs through Node's TypeScript stripping, which requires
+    // explicit .ts extensions on relative imports. tsc never emits here.
+    "allowImportingTsExtensions": true,
     "paths": {
       "@/*": [
         "./src/*"
