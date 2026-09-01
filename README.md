@@ -16,7 +16,8 @@ revenue channel in the process.
 - **Expo SDK 57** / React Native 0.86 / React 19
 - **expo-router** for file-based routing (typed routes enabled)
 - **TypeScript**, `StyleSheet` with a shared token file — no CSS framework
-- **Firebase** for auth and data (not yet wired up)
+- **Firebase** JS SDK — email/password auth wired up, Firestore rules and seed
+  ready (see [docs/firebase-setup.md](docs/firebase-setup.md))
 
 ## Running it
 
@@ -64,12 +65,16 @@ layout.
 
 ## Status
 
-The UI runs end to end on placeholder content in `src/data/mock.ts`. Nothing
-is persisted yet.
+Sign-up and sign-in are real. The screens behind them still render placeholder
+content from `src/data/mock.ts`.
+
+To connect it to your own Firebase project, follow
+[docs/firebase-setup.md](docs/firebase-setup.md). The collection shapes are in
+[docs/data-model.md](docs/data-model.md).
 
 Next up:
 
-1. Firebase project, auth, and the Firestore schema
-2. Real space queries, filters, and favourites
+1. Read spaces from Firestore instead of the mock array
+2. Favourites and city/category filters against real queries
 3. Sending space requests and messages
 4. Owner-side listing management
