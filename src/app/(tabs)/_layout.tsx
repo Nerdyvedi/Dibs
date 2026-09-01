@@ -13,6 +13,7 @@ export default function TabsLayout() {
         name="messages"
         options={{ title: 'Messages', tabBarBadge: unread || undefined }}
       />
+      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
     </Tabs>
   );
 }
