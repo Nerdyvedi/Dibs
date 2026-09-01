@@ -1,0 +1,66 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getApp, getApps, initializeApp, type FirebaseOptions } from 'firebase/app';
+import { getReactNativePersistence, initializeAuth, type Auth } from 'firebase/auth';
+import { getFirestore, type Firestore } from 'firebase/firestore';
+
+/**
+ * Firebase config comes from EXPO_PUBLIC_* environment variables, which Expo
+ * inlines into the bundle at build time. These values are not secrets — they
+ * identify the project, and access is controlled by security rules — but they
+ * differ per environment, so they do not belong in source control.
+ *
+ * Copy .env.example to .env.local and fill it in from the Firebase console.
+ */
+const firebaseConfig: FirebaseOptions = {
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+};
+
+const REQUIRED_KEYS = ['apiKey', 'authDomain', 'projectId', 'appId'] as const;
+
+/** True when the app has enough config to talk to Firebase. */
+export const isFirebaseConfigured = REQUIRED_KEYS.every((key) => Boolean(firebaseConfig[key]));
+
+function assertConfigured(): void {
+  if (isFirebaseConfigured) return;
+
+  const missing = REQUIRED_KEYS.filter((key) => !firebaseConfig[key])
+    .map((key) => `EXPO_PUBLIC_FIREBASE_${key.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}`)
+    .join(', ');
+
+  throw new Error(
+    `Firebase is not configured. Missing: ${missing}. ` +
+      'Copy .env.example to .env.local, fill it in from the Firebase console, ' +
+      'then restart the dev server so Expo picks up the new values.',
+  );
+}
+
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+
+/**
+ * `initializeAuth` with AsyncStorage keeps people signed in across app
+ * restarts. `getAuth` would default to in-memory persistence on React Native,
+ * silently signing everyone out whenever the app is closed.
+ */
+let authInstance: Auth | undefined;
+let firestoreInstance: Firestore | undefined;
+
+export function getAuthInstance(): Auth {
+  assertConfigured();
+  authInstance ??= initializeAuth(app, {
+    persistence: getReactNativePersistence(AsyncStorage),
+  });
+  return authInstance;
+}
+
+export function getDb(): Firestore {
+  assertConfigured();
+  firestoreInstance ??= getFirestore(app);
+  return firestoreInstance;
+}
+
+export { app };

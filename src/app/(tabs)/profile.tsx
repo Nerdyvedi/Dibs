@@ -3,21 +3,27 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { Card, StatTile } from '@/components/ui/card';
 import { Badge } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing } from '@/constants/theme';
 import { PROFILE, getSpace } from '@/data/mock';
+import { useAuth } from '@/state/auth';
 import { useFavourites } from '@/state/favourites';
 import type { ProfileRole } from '@/types';
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { user, signOut } = useAuth();
   const { favouriteIds } = useFavourites();
   const [role, setRole] = useState<ProfileRole>('organizer');
 
   const favourites = favouriteIds.map(getSpace).filter((space) => space != null);
+  // Stats and events are still placeholder content; the name comes from the
+  // real signed-in account.
+  const displayName = user?.displayName?.trim() || PROFILE.name;
 
   return (
     <Screen scroll contentStyle={styles.screen}>
@@ -40,17 +46,22 @@ export default function ProfileScreen() {
 
       <Card style={styles.identityCard}>
         <View style={styles.identityTop}>
-          <Avatar initial={PROFILE.name.charAt(0)} size={56} tint={Colors.brand} />
+          <Avatar initial={displayName.charAt(0)} size={56} tint={Colors.brand} />
           <Pressable style={styles.editButton} accessibilityRole="button">
             <Text variant="label">✎ Edit profile</Text>
           </Pressable>
         </View>
         <Text variant="title" style={styles.name}>
-          {PROFILE.name}
+          {displayName}
         </Text>
         <Text variant="body" color={Colors.inkMuted}>
           {PROFILE.bio}
         </Text>
+        {user?.email && (
+          <Text variant="caption" style={styles.email}>
+            {user.email}
+          </Text>
+        )}
 
         <Text variant="eyebrow" style={styles.statsLabel}>
           Public stats
@@ -113,6 +124,8 @@ export default function ProfileScreen() {
           </Card>
         </>
       )}
+
+      <Button label="Sign out" variant="secondary" style={styles.signOut} onPress={signOut} />
     </Screen>
   );
 }
@@ -220,5 +233,12 @@ const styles = StyleSheet.create({
   },
   ownerCopy: {
     marginTop: Spacing.xs,
+  },
+  email: {
+    marginTop: Spacing.xs,
+  },
+  signOut: {
+    marginTop: Spacing.xl,
+    marginBottom: Spacing.xxl,
   },
 });
