@@ -8,12 +8,18 @@ import { Field } from '@/components/ui/field';
 import { Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
-import { Colors, MaxFormWidth, Spacing } from '@/constants/theme';
+import { Colors, MaxFormWidth, Radii, Spacing } from '@/constants/theme';
 import { CATEGORY_EMOJI, CATEGORY_LABELS, FEE_LABELS, PROFILE } from '@/data/mock';
 import { useSpace } from '@/hooks/use-spaces';
-import { createSpace, updateSpace } from '@/lib/spaces';
+import {
+  TIME_SLOTS,
+  TIME_SLOT_LABELS,
+  WEEKDAYS,
+  WEEKDAY_LABELS,
+} from '@/lib/availability';
+import { createSpace, setSpaceAddress, updateSpace, watchSpaceAddress } from '@/lib/spaces';
 import { useAuth } from '@/state/auth';
-import type { FeeModel, SpaceCategory } from '@/types';
+import type { FeeModel, SpaceCategory, TimeSlot, Weekday } from '@/types';
 
 const CATEGORIES: SpaceCategory[] = ['cafe', 'gallery', 'shop', 'studio', 'lobby', 'backyard'];
 const FEE_MODELS: FeeModel[] = ['free', 'revShare', 'flat'];
@@ -33,7 +39,10 @@ export default function ListingEditorScreen() {
   const [capacity, setCapacity] = useState('');
   const [feeModel, setFeeModel] = useState<FeeModel>('free');
   const [feeAmount, setFeeAmount] = useState('');
-  const [availability, setAvailability] = useState('');
+  const [days, setDays] = useState<Weekday[]>([]);
+  const [slots, setSlots] = useState<TimeSlot[]>([]);
+  const [addressLine1, setAddressLine1] = useState('');
+  const [addressNotes, setAddressNotes] = useState('');
   const [description, setDescription] = useState('');
   const [greatFor, setGreatFor] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -48,10 +57,26 @@ export default function ListingEditorScreen() {
     setCapacity(String(existing.capacity));
     setFeeModel(existing.fee.model);
     setFeeAmount(existing.fee.amount != null ? String(existing.fee.amount) : '');
-    setAvailability(existing.availability);
+    setDays(existing.availability.days);
+    setSlots(existing.availability.slots);
     setDescription(existing.description);
     setGreatFor(existing.greatFor.join(', '));
   }, [existing]);
+
+  // The address lives in a private subcollection, so it loads separately and
+  // only resolves for the host.
+  useEffect(() => {
+    if (isNew || !id) return;
+    return watchSpaceAddress(id, (address) => {
+      if (!address) return;
+      setAddressLine1(address.line1);
+      setAddressNotes(address.notes);
+    });
+  }, [id, isNew]);
+
+  function toggle<T>(list: T[], value: T): T[] {
+    return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+  }
 
   async function save() {
     if (!user) return;
@@ -79,7 +104,7 @@ export default function ListingEditorScreen() {
         model: feeModel,
         ...(feeModel !== 'free' && !Number.isNaN(amount) ? { amount } : {}),
       },
-      availability: availability.trim(),
+      availability: { days, slots },
       description: description.trim(),
       greatFor: greatFor
         .split(',')
@@ -90,15 +115,24 @@ export default function ListingEditorScreen() {
     setError(null);
     setBusy(true);
     try {
+      const address = { line1: addressLine1.trim(), notes: addressNotes.trim() };
+
       if (isNew) {
-        const spaceId = await createSpace(draft, {
-          uid: user.uid,
-          name: user.displayName?.trim() || 'Host',
-          avatarEmoji: CATEGORY_EMOJI[category],
-        });
+        const spaceId = await createSpace(
+          draft,
+          {
+            uid: user.uid,
+            name: user.displayName?.trim() || 'Host',
+            avatarEmoji: CATEGORY_EMOJI[category],
+          },
+          address.line1 ? address : undefined,
+        );
         router.replace(`/space/${spaceId}`);
       } else {
         await updateSpace(id, draft);
+        if (address.line1) {
+          await setSpaceAddress(id, address);
+        }
         router.back();
       }
     } catch {
@@ -198,12 +232,37 @@ export default function ListingEditorScreen() {
           />
         )}
 
-        <Field
-          label="When you're free"
-          value={availability}
-          onChangeText={setAvailability}
-          placeholder="Fri–Sun eves"
-        />
+        <View>
+          <Text variant="eyebrow" color={Colors.inkFaint}>
+            Days you’re free
+          </Text>
+          <View style={styles.pills}>
+            {WEEKDAYS.map((day) => (
+              <Pill
+                key={day}
+                label={WEEKDAY_LABELS[day]}
+                selected={days.includes(day)}
+                onPress={() => setDays((current) => toggle(current, day))}
+              />
+            ))}
+          </View>
+        </View>
+
+        <View>
+          <Text variant="eyebrow" color={Colors.inkFaint}>
+            Times of day
+          </Text>
+          <View style={styles.pills}>
+            {TIME_SLOTS.map((slot) => (
+              <Pill
+                key={slot}
+                label={TIME_SLOT_LABELS[slot]}
+                selected={slots.includes(slot)}
+                onPress={() => setSlots((current) => toggle(current, slot))}
+              />
+            ))}
+          </View>
+        </View>
         <Field
           label="Description"
           value={description}
@@ -218,6 +277,26 @@ export default function ListingEditorScreen() {
           onChangeText={setGreatFor}
           placeholder="☕️ Coffee chats, 📚 Book clubs"
         />
+
+        <View style={styles.privateBlock}>
+          <Text variant="eyebrow">Private — shared only after you approve</Text>
+          <Text variant="caption" style={styles.privateCopy}>
+            Organizers browsing see “{neighbourhood || 'your neighbourhood'}, {PROFILE.city}”. The
+            street address goes to an organizer only once you approve their request.
+          </Text>
+          <Field
+            label="Street address"
+            value={addressLine1}
+            onChangeText={setAddressLine1}
+            placeholder="4823 Baltimore Ave"
+          />
+          <Field
+            label="Finding it (optional)"
+            value={addressNotes}
+            onChangeText={setAddressNotes}
+            placeholder="Corner entrance, ring the bell after close."
+          />
+        </View>
 
         {error && (
           <Text variant="label" color={Colors.accent}>
@@ -264,6 +343,16 @@ const styles = StyleSheet.create({
   multiline: {
     minHeight: 90,
     textAlignVertical: 'top',
+  },
+  privateBlock: {
+    gap: Spacing.md,
+    padding: Spacing.lg,
+    marginHorizontal: -Spacing.xs,
+    borderRadius: Radii.md,
+    backgroundColor: Colors.brandSoft,
+  },
+  privateCopy: {
+    marginTop: -Spacing.xs,
   },
   spinner: {
     paddingVertical: Spacing.md,

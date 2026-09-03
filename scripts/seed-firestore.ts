@@ -49,7 +49,7 @@ async function main() {
   const batch = writeBatch(db);
 
   for (const space of SPACES) {
-    const { id, owner, ...fields } = space;
+    const { id, owner, address, ...fields } = space;
     batch.set(doc(db, 'spaces', id), {
       ...fields,
       // Seeded listings belong to the seeding account until real owners claim
@@ -59,6 +59,10 @@ async function main() {
       owner,
       updatedAt: serverTimestamp(),
     });
+
+    // Street addresses go to the private subcollection, never onto the
+    // listing itself.
+    batch.set(doc(db, 'spaces', id, 'private', 'address'), address);
   }
 
   await batch.commit();

@@ -7,13 +7,16 @@
  * once the listing research is done.
  */
 
-import type { FeeModel, Profile, Space, SpaceCategory } from '@/types';
+import type { FeeModel, Profile, Space, SpaceAddress, SpaceCategory } from '@/types';
 
 /**
  * A listing before it reaches Firestore. `ownerId` is assigned at seed time
  * from the account running the seed, so it isn't part of the source content.
  */
-export type SeedSpace = Omit<Space, 'ownerId'>;
+export type SeedSpace = Omit<Space, 'ownerId'> & {
+  /** Written to the space's private subcollection, not onto the listing. */
+  address: SpaceAddress;
+};
 
 export const CATEGORY_LABELS: Record<SpaceCategory, string> = {
   cafe: 'Café',
@@ -61,7 +64,8 @@ export const SPACES: SeedSpace[] = [
     city: 'Philadelphia',
     capacity: 28,
     fee: { model: 'free' },
-    availability: 'Fri–Sun eves',
+    availability: { days: ['fri','sat','sun'], slots: ['evening'] },
+    address: { line1: '4823 Baltimore Ave', notes: 'Corner entrance, ring the bell after close.' },
     description:
       'Corner café in a converted rowhouse with exposed brick, big front windows and a reading nook in the back. The owner hosts regularly and wants more neighbourhood faces through the door.',
     greatFor: ['☕️ Coffee chats', '📚 Book clubs', '🎤 Open mics'],
@@ -83,7 +87,8 @@ export const SPACES: SeedSpace[] = [
     city: 'Philadelphia',
     capacity: 16,
     fee: { model: 'flat', amount: 50 },
-    availability: 'Wkday eves',
+    availability: { days: ['mon','tue','wed','thu','fri'], slots: ['evening'] },
+    address: { line1: '1512 Frankford Ave', notes: 'Studio is up one flight; buzzer marked Kiln.' },
     description:
       'Ceramics studio with wheels, long work tables and a wash station. Best for hands-on evenings where everyone leaves with something they made.',
     greatFor: ['🏺 Craft nights', '✍️ Workshops', '🎂 Birthdays'],
@@ -105,7 +110,8 @@ export const SPACES: SeedSpace[] = [
     city: 'Philadelphia',
     capacity: 24,
     fee: { model: 'free' },
-    availability: 'Thu–Sat eves',
+    availability: { days: ['thu','fri','sat'], slots: ['evening'] },
+    address: { line1: '760 S 4th St', notes: 'Stage is through the back room.' },
     description:
       'Independent bookshop with a small stage at the back and a mic that works. Runs readings and launches most weeks and has room for one more.',
     greatFor: ['📚 Book clubs', '🎤 Readings', '💐 Workshops'],
@@ -127,7 +133,8 @@ export const SPACES: SeedSpace[] = [
     city: 'Philadelphia',
     capacity: 30,
     fee: { model: 'revShare', amount: 20 },
-    availability: 'Wkday eves',
+    availability: { days: ['mon','tue','wed','thu','fri'], slots: ['evening'] },
+    address: { line1: '218 Arch St', notes: 'Loading door on the side street for gear.' },
     description:
       'Whitewashed gallery with movable walls and track lighting. Opens late for First Friday and is happy to host zine launches and small workshops after hours.',
     greatFor: ['🖼️ Openings', '✍️ Workshops', '🎧 Listening parties'],
@@ -149,7 +156,8 @@ export const SPACES: SeedSpace[] = [
     city: 'Philadelphia',
     capacity: 18,
     fee: { model: 'flat', amount: 40 },
-    availability: 'Sun afternoons',
+    availability: { days: ['sun'], slots: ['afternoon'] },
+    address: { line1: '934 N 2nd St', notes: 'Back room is behind the till.' },
     description:
       'Plant shop with a bright back room and one long communal table. Open to anything that gets neighbours talking to each other.',
     greatFor: ['🌱 Plant swaps', '🪴 Repotting nights', '☕️ Coffee chats'],
@@ -171,7 +179,8 @@ export const SPACES: SeedSpace[] = [
     city: 'Philadelphia',
     capacity: 45,
     fee: { model: 'revShare', amount: 25 },
-    availability: 'Fri–Sat eves',
+    availability: { days: ['fri','sat'], slots: ['evening'] },
+    address: { line1: '1901 Walnut St', notes: 'Lobby entrance, tell the desk you’re with the event.' },
     description:
       'Ground-floor lobby lounge with low tables, warm lighting and a bar in the corner. Regulars stay late and usually end up joining whatever is happening.',
     greatFor: ['🀄️ Game nights', '🍸 Mocktail socials', '🎧 Listening parties'],
@@ -193,7 +202,8 @@ export const SPACES: SeedSpace[] = [
     city: 'Philadelphia',
     capacity: 35,
     fee: { model: 'free' },
-    availability: 'Summer weekends',
+    availability: { days: ['sat','sun'], slots: ['afternoon','evening'] },
+    address: { line1: '1247 S 12th St', notes: 'Backyard is through the side gate.' },
     description:
       'Shaded backyard behind a rowhouse with picnic tables, string lights and a grill. The neighbours are used to the noise and tend to wander over.',
     greatFor: ['🔥 Cookouts', '🎶 Jam sessions', '🌱 Plant swaps'],
@@ -215,7 +225,8 @@ export const SPACES: SeedSpace[] = [
     city: 'Philadelphia',
     capacity: 20,
     fee: { model: 'flat', amount: 45 },
-    availability: 'Wkday eves',
+    availability: { days: ['mon','tue','wed','thu','fri'], slots: ['evening'] },
+    address: { line1: '5011 Baltimore Ave', notes: 'Second floor, freight elevator at the rear.' },
     description:
       'Green-walled photo studio on Baltimore Avenue that doubles as a workshop space. Blackout curtains, good speakers and a small kitchen.',
     greatFor: ['📷 Shoots', '🌿 Plant swaps', '🎧 Listening parties'],

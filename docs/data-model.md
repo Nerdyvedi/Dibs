@@ -45,11 +45,28 @@ be re-run without creating duplicates.
 | `city` | string | |
 | `capacity` | number | |
 | `fee` | map | `{ model: 'free' \| 'revShare' \| 'flat', amount?: number }` |
-| `availability` | string | Human-readable window |
+| `availability` | map | `{ days: Weekday[], slots: TimeSlot[] }` — structured so it can be filtered |
 | `description` | string | |
 | `greatFor` | string[] | |
 | `ownerId` | string | uid of the owner; controls write access |
 | `owner` | map | Denormalized `{ name, avatarEmoji, title, joined, vibes }` |
+
+Availability is structured rather than free text so organizers can filter by
+"Saturday evening" and so a request can be checked against it. It is rendered
+back into a phrase like "Fri–Sun eves" for display. Listings written before
+this change stored a string; those are parsed on read.
+
+### `spaces/{spaceId}/private/address`
+
+| Field | Type |
+| --- | --- |
+| `line1` | string |
+| `notes` | string |
+
+Readable and writable only by the host. Several space types are someone's
+home, so the exact location is never on the public listing — browsing shows
+the neighbourhood, and the address is copied onto a thread when the host
+approves that organizer's request.
 
 `owner` is duplicated onto the space on purpose. The list and detail screens
 always show the owner alongside the space, and denormalizing avoids an extra

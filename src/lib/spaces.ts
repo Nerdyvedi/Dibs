@@ -2,18 +2,20 @@ import {
   addDoc,
   collection,
   doc,
+  getDoc,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   type DocumentData,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 
+import { EMPTY_AVAILABILITY, parseLegacyAvailability } from '@/lib/availability';
 import { getDb } from '@/lib/firebase';
-import type { Space, SpaceCategory, SpaceDraft } from '@/types';
+import type { Space, SpaceAddress, SpaceCategory, SpaceDraft } from '@/types';
 
 function toSpace(snapshot: QueryDocumentSnapshot<DocumentData>): Space {
   const data = snapshot.data();
@@ -26,7 +28,11 @@ function toSpace(snapshot: QueryDocumentSnapshot<DocumentData>): Space {
     city: data.city ?? '',
     capacity: data.capacity ?? 0,
     fee: data.fee ?? { model: 'free' },
-    availability: data.availability ?? '',
+    // Listings written before availability was structured stored a string.
+    availability:
+      typeof data.availability === 'string'
+        ? parseLegacyAvailability(data.availability)
+        : (data.availability ?? EMPTY_AVAILABILITY),
     description: data.description ?? '',
     greatFor: data.greatFor ?? [],
     ownerId: data.ownerId ?? '',
@@ -94,6 +100,7 @@ export function watchSpace(
 export async function createSpace(
   draft: SpaceDraft,
   owner: { uid: string; name: string; avatarEmoji: string },
+  address?: SpaceAddress,
 ): Promise<string> {
   const created = await addDoc(collection(getDb(), 'spaces'), {
     ...draft,
@@ -109,6 +116,10 @@ export async function createSpace(
     updatedAt: serverTimestamp(),
   });
 
+  if (address) {
+    await setSpaceAddress(created.id, address);
+  }
+
   return created.id;
 }
 
@@ -117,4 +128,32 @@ export async function updateSpace(spaceId: string, changes: Partial<SpaceDraft>)
     ...changes,
     updatedAt: serverTimestamp(),
   });
+}
+
+/**
+ * The street address lives at spaces/{id}/private/address, which the rules
+ * restrict to the host. Organizers get it copied onto their thread when their
+ * request is approved — see revealAddress in lib/threads.
+ */
+export async function setSpaceAddress(spaceId: string, address: SpaceAddress): Promise<void> {
+  await setDoc(doc(getDb(), 'spaces', spaceId, 'private', 'address'), address);
+}
+
+export async function getSpaceAddress(spaceId: string): Promise<SpaceAddress | null> {
+  const snapshot = await getDoc(doc(getDb(), 'spaces', spaceId, 'private', 'address'));
+  return snapshot.exists() ? (snapshot.data() as SpaceAddress) : null;
+}
+
+/** Live address for the host editing their own listing. */
+export function watchSpaceAddress(
+  spaceId: string,
+  onChange: (address: SpaceAddress | null) => void,
+): () => void {
+  return onSnapshot(
+    doc(getDb(), 'spaces', spaceId, 'private', 'address'),
+    (snapshot) => onChange(snapshot.exists() ? (snapshot.data() as SpaceAddress) : null),
+    // A non-host reading this is expected to be denied; treat it as absent
+    // rather than surfacing an error.
+    () => onChange(null),
+  );
 }

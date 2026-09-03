@@ -8,6 +8,7 @@ import { Field } from '@/components/ui/field';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Colors, MaxFormWidth, Spacing } from '@/constants/theme';
+import { formatAvailability } from '@/lib/availability';
 import { useSpace } from '@/hooks/use-spaces';
 import { createThread } from '@/lib/threads';
 import { useAuth } from '@/state/auth';
@@ -89,7 +90,8 @@ export default function RequestSpaceScreen() {
 
       <Text variant="display">Tell {space.owner.name} about it ✦</Text>
       <Text variant="body" color={Colors.inkMuted} style={styles.intro}>
-        {space.name} holds up to {space.capacity} and is usually free {space.availability.toLowerCase()}.
+        {space.name} holds up to {space.capacity} and is usually free{' '}
+        {formatAvailability(space.availability).toLowerCase()}.
       </Text>
 
       <Card style={styles.card}>

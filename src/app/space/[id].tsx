@@ -18,6 +18,7 @@ import {
 } from '@/constants/theme';
 import { CATEGORY_LABELS, FEE_EMOJI, feeLabel } from '@/data/mock';
 import { useIsWide } from '@/hooks/use-breakpoint';
+import { formatAvailability } from '@/lib/availability';
 import { useSpace } from '@/hooks/use-spaces';
 import { useAuth } from '@/state/auth';
 import { useFavourites } from '@/state/favourites';
@@ -80,7 +81,10 @@ export default function SpaceDetailScreen() {
               label={`${FEE_EMOJI[space.fee.model]} ${feeLabel(space.fee)}`}
               tint={StatusTints[space.fee.model]}
             />
-            <Badge label={`📅 ${space.availability}`} tint={StatusTints.flat} />
+            <Badge
+              label={`📅 ${formatAvailability(space.availability)}`}
+              tint={StatusTints.flat}
+            />
           </View>
 
           <Text variant="body" color={Colors.inkMuted} style={styles.description}>
@@ -93,7 +97,7 @@ export default function SpaceDetailScreen() {
               <FactTile label="Fee" value={feeLabel(space.fee)} />
             </View>
             <View style={styles.factRow}>
-              <FactTile label="Availability" value={space.availability} />
+              <FactTile label="Availability" value={formatAvailability(space.availability)} />
               <FactTile label="Type" value={CATEGORY_LABELS[space.category]} />
             </View>
           </View>

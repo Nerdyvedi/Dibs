@@ -52,6 +52,14 @@ service cloud.firestore {
       allow delete: if (signedIn() && resource.data.ownerId == uid()) || isAdmin();
     }
 
+    // Street address and anything else that shouldn't be on the public
+    // listing. Only the host of that space can read or write it; organizers
+    // receive the address on their thread when the host approves.
+    match /spaces/{spaceId}/private/{document} {
+      allow read, write: if signedIn()
+        && uid() == get(/databases/$(database)/documents/spaces/$(spaceId)).data.ownerId;
+    }
+
     // A request to use a space, and the conversation that follows.
     match /threads/{threadId} {
       function isParticipant() {

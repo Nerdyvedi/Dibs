@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/pill';
 import { Text } from '@/components/ui/text';
 import { Border, CategoryTints, Colors, Radii, Spacing, StatusTints } from '@/constants/theme';
 import { CATEGORY_LABELS, FEE_EMOJI, feeLabel } from '@/data/mock';
+import { formatAvailability } from '@/lib/availability';
 import type { Space } from '@/types';
 
 type SpaceCardProps = {
@@ -47,7 +48,7 @@ export function SpaceCard({ space, favourited, onPress, onToggleFavourite }: Spa
             label={`${FEE_EMOJI[space.fee.model]} ${feeLabel(space.fee)}`}
             tint={StatusTints[space.fee.model]}
           />
-          <Badge label={space.availability} />
+          <Badge label={formatAvailability(space.availability)} />
         </View>
       </View>
     </Pressable>

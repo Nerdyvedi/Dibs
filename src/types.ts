@@ -25,6 +25,29 @@ export interface Owner {
   vibes: string[];
 }
 
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+export type TimeSlot = 'morning' | 'afternoon' | 'evening';
+
+/**
+ * When a space is free, structured rather than free text so organizers can
+ * filter by it and a request can be checked against it.
+ */
+export interface Availability {
+  days: Weekday[];
+  slots: TimeSlot[];
+}
+
+/**
+ * Street address. Held in a private subcollection, not on the space itself:
+ * several space types are someone's home, so the exact location is shared
+ * only with organizers whose request has been approved.
+ */
+export interface SpaceAddress {
+  line1: string;
+  notes: string;
+}
+
 export interface Space {
   id: string;
   name: string;
@@ -34,8 +57,7 @@ export interface Space {
   city: string;
   capacity: number;
   fee: Fee;
-  /** Human-readable window, e.g. "Fri–Sun eves". */
-  availability: string;
+  availability: Availability;
   description: string;
   greatFor: string[];
   /** uid of the account that controls this listing. */
@@ -92,6 +114,11 @@ export interface Thread {
   request: SpaceRequest;
   /** Preview line for the inbox row. */
   lastMessage: string;
+  /**
+   * Copied onto the thread when the host approves, so the organizer can see
+   * where to actually go. Absent until then.
+   */
+  address?: string;
   updatedAt: Date | null;
 }
 

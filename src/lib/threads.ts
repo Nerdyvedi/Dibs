@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 
 import { getDb } from '@/lib/firebase';
+import { getSpaceAddress } from '@/lib/spaces';
 import type { Message, RequestStatus, Space, SpaceRequest, Thread } from '@/types';
 
 function toDate(value: unknown): Date | null {
@@ -37,6 +38,7 @@ function toThread(snapshot: QueryDocumentSnapshot<DocumentData>): Thread {
     status: (data.status ?? 'new') as RequestStatus,
     request: data.request as SpaceRequest,
     lastMessage: data.lastMessage ?? '',
+    address: data.address,
     updatedAt: toDate(data.updatedAt),
   };
 }
@@ -162,6 +164,26 @@ export async function setThreadStatus(threadId: string, status: RequestStatus): 
   await updateDoc(doc(getDb(), 'threads', threadId), {
     status,
     'request.status': status,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/**
+ * Approving is where the street address changes hands. It lives in a private
+ * subcollection only the host can read, so it is copied onto the thread at the
+ * moment the host agrees — the organizer learns where to go, and the address
+ * stays off the public listing.
+ */
+export async function approveThread(threadId: string, spaceId: string): Promise<void> {
+  const address = await getSpaceAddress(spaceId);
+  const formatted = address
+    ? [address.line1, address.notes].filter(Boolean).join(' · ')
+    : undefined;
+
+  await updateDoc(doc(getDb(), 'threads', threadId), {
+    status: 'approved' satisfies RequestStatus,
+    'request.status': 'approved',
+    ...(formatted ? { address: formatted } : {}),
     updatedAt: serverTimestamp(),
   });
 }

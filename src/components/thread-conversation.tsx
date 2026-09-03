@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/pill';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Fonts, Radii, Spacing, StatusTints } from '@/constants/theme';
 import { useMessages, useThread } from '@/hooks/use-threads';
-import { sendMessage, setThreadStatus } from '@/lib/threads';
+import { approveThread, sendMessage, setThreadStatus } from '@/lib/threads';
 import { useAuth } from '@/state/auth';
 import { counterpartOf } from '@/types';
 
@@ -94,7 +94,7 @@ export function ThreadConversation({ threadId }: { threadId: string }) {
         <View style={styles.hostActions}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => setThreadStatus(threadId, 'approved')}
+            onPress={() => approveThread(threadId, thread.spaceId)}
             style={({ pressed }) => [styles.action, styles.approve, pressed && styles.pressed]}>
             <Text variant="label">✓ Approve</Text>
           </Pressable>
@@ -109,6 +109,17 @@ export function ThreadConversation({ threadId }: { threadId: string }) {
 
       <ScrollView contentContainerStyle={styles.messages} showsVerticalScrollIndicator={false}>
         <RequestCard request={thread.request} />
+
+        {thread.status === 'approved' && (
+          <View style={styles.addressCard}>
+            <Text variant="eyebrow" color={Colors.inkMuted}>
+              📍 Where to go
+            </Text>
+            <Text variant="bodyStrong" style={styles.addressText}>
+              {thread.address ?? 'The host hasn’t added an address — ask them here.'}
+            </Text>
+          </View>
+        )}
 
         {messages.map((message) => {
           const mine = message.authorId === user.uid;
@@ -197,6 +208,17 @@ const styles = StyleSheet.create({
   messages: {
     padding: Spacing.lg,
     gap: Spacing.md,
+  },
+  addressCard: {
+    gap: Spacing.xs,
+    padding: Spacing.lg,
+    borderRadius: Radii.lg,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    backgroundColor: StatusTints.approved,
+  },
+  addressText: {
+    marginTop: Spacing.xs,
   },
   bubbleGroup: {
     maxWidth: '85%',
