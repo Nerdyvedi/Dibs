@@ -1,6 +1,13 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 
 import { SpaceCard } from '@/components/space-card';
 import { Pill } from '@/components/ui/pill';
@@ -63,6 +70,16 @@ export default function FindASpaceScreen() {
 
   function toggle<T>(list: T[], value: T): T[] {
     return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+  }
+
+  const hasFilters =
+    category !== 'all' || neighbourhood !== null || days.length > 0 || slots.length > 0;
+
+  function clearFilters() {
+    setCategory('all');
+    setNeighbourhood(null);
+    setDays([]);
+    setSlots([]);
   }
 
   return (
@@ -128,9 +145,18 @@ export default function FindASpaceScreen() {
               </>
             )}
 
-            <Text variant="eyebrow" color={Colors.inkFaint} style={styles.filterLabel}>
-              When
-            </Text>
+            <View style={styles.labelRow}>
+              <Text variant="eyebrow" color={Colors.inkFaint}>
+                On these days
+              </Text>
+              {hasFilters && (
+                <Pressable accessibilityRole="button" onPress={clearFilters} hitSlop={8}>
+                  <Text variant="label" color={Colors.eyebrow}>
+                    Clear filters
+                  </Text>
+                </Pressable>
+              )}
+            </View>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -143,6 +169,15 @@ export default function FindASpaceScreen() {
                   onPress={() => setDays((current) => toggle(current, day))}
                 />
               ))}
+            </ScrollView>
+
+            <Text variant="eyebrow" color={Colors.inkFaint} style={styles.filterLabel}>
+              At these times
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filters}>
               {TIME_SLOTS.map((slot) => (
                 <Pill
                   key={slot}
@@ -202,6 +237,12 @@ const styles = StyleSheet.create({
     paddingRight: Spacing.lg,
   },
   filterLabel: {
+    marginTop: Spacing.lg,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginTop: Spacing.lg,
   },
   separator: {
