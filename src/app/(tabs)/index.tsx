@@ -8,6 +8,7 @@ import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Spacing } from '@/constants/theme';
 import { CATEGORY_LABELS, CATEGORY_EMOJI, SPACES } from '@/data/mock';
+import { useGridColumns } from '@/hooks/use-breakpoint';
 import { useFavourites } from '@/state/favourites';
 import type { SpaceCategory } from '@/types';
 
@@ -19,6 +20,7 @@ export default function FindASpaceScreen() {
   const router = useRouter();
   const { isFavourite, toggleFavourite } = useFavourites();
   const [filter, setFilter] = useState<Filter>('all');
+  const columns = useGridColumns();
 
   const spaces = useMemo(
     () => (filter === 'all' ? SPACES : SPACES.filter((space) => space.category === filter)),
@@ -30,6 +32,11 @@ export default function FindASpaceScreen() {
       <FlatList
         data={spaces}
         keyExtractor={(space) => space.id}
+        // FlatList caches cell layout per column count, so it needs a new key
+        // when the window crosses a breakpoint.
+        key={`columns-${columns}`}
+        numColumns={columns}
+        columnWrapperStyle={columns > 1 ? styles.row : undefined}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
@@ -58,12 +65,14 @@ export default function FindASpaceScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          <SpaceCard
-            space={item}
-            favourited={isFavourite(item.id)}
-            onPress={() => router.push(`/space/${item.id}`)}
-            onToggleFavourite={() => toggleFavourite(item.id)}
-          />
+          <View style={columns > 1 ? styles.gridItem : undefined}>
+            <SpaceCard
+              space={item}
+              favourited={isFavourite(item.id)}
+              onPress={() => router.push(`/space/${item.id}`)}
+              onToggleFavourite={() => toggleFavourite(item.id)}
+            />
+          </View>
         )}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
       />
@@ -90,5 +99,11 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: Spacing.lg,
+  },
+  row: {
+    gap: Spacing.lg,
+  },
+  gridItem: {
+    flex: 1,
   },
 });

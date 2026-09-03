@@ -2,12 +2,21 @@ import { Tabs } from 'expo-router/js-tabs';
 
 import { TabBar } from '@/components/tab-bar';
 import { THREADS } from '@/data/mock';
+import { useIsWide } from '@/hooks/use-breakpoint';
 
 export default function TabsLayout() {
+  const isWide = useIsWide();
   const unread = THREADS.filter((thread) => thread.status === 'new').length;
 
   return (
-    <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar {...props} />}>
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        // On a desktop browser the mustard bar belongs across the top, the way
+        // the mockups draw it. Bottom tabs are a phone convention.
+        tabBarPosition: isWide ? 'top' : 'bottom',
+      }}
+      tabBar={(props) => <TabBar {...props} />}>
       <Tabs.Screen name="index" options={{ title: 'Spaces' }} />
       <Tabs.Screen
         name="messages"

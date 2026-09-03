@@ -98,7 +98,11 @@ export function hardShadow(offset = 4, color: string = Colors.ink) {
   return { boxShadow: `${offset}px ${offset}px 0px ${color}` } as const;
 }
 
-export const MaxContentWidth = 720;
+/** Widest the app content grows on a desktop browser. */
+export const MaxContentWidth = 1120;
+
+/** Narrower cap for reading- and form-shaped screens. */
+export const MaxFormWidth = 520;
 
 /** Extra breathing room above the custom tab bar. */
 export const TabBarHeight = Platform.select({ ios: 64, default: 60 });

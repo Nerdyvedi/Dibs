@@ -17,12 +17,14 @@ import {
   hardShadow,
 } from '@/constants/theme';
 import { CATEGORY_LABELS, FEE_EMOJI, feeLabel, getSpace } from '@/data/mock';
+import { useIsWide } from '@/hooks/use-breakpoint';
 import { useFavourites } from '@/state/favourites';
 
 export default function SpaceDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { isFavourite, toggleFavourite } = useFavourites();
+  const isWide = useIsWide();
 
   const space = getSpace(id);
 
@@ -40,6 +42,9 @@ export default function SpaceDetailScreen() {
   return (
     <Screen scroll edges={[]} contentStyle={styles.screen}>
       <Stack.Screen options={{ title: space.name }} />
+
+      <View style={isWide ? styles.columns : undefined}>
+      <View style={isWide ? styles.mainColumn : undefined}>
 
       <View style={[styles.hero, { backgroundColor: CategoryTints[space.category] }]}>
         <RNText style={styles.heroEmoji}>{space.emoji}</RNText>
@@ -90,6 +95,9 @@ export default function SpaceDetailScreen() {
         ))}
       </View>
 
+      </View>
+
+      <View style={isWide ? styles.sideColumn : undefined}>
       <Card style={styles.ownerCard}>
         <Avatar emoji={space.owner.avatarEmoji} size={52} tint={Colors.brandSoft} />
         <Text variant="title" style={styles.ownerName}>
@@ -124,6 +132,8 @@ export default function SpaceDetailScreen() {
           ))}
         </View>
       </Card>
+      </View>
+      </View>
     </Screen>
   );
 }
@@ -178,6 +188,18 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     marginTop: Spacing.xl,
+  },
+  columns: {
+    flexDirection: 'row',
+    gap: Spacing.xl,
+    alignItems: 'flex-start',
+  },
+  mainColumn: {
+    flex: 2,
+  },
+  sideColumn: {
+    flex: 1,
+    minWidth: 280,
   },
   ownerCard: {
     marginTop: Spacing.xl,

@@ -14,16 +14,27 @@ export const STATUS_LABELS: Record<RequestStatus, string> = {
   declined: 'Declined',
 };
 
-export function ThreadRow({ thread, onPress }: { thread: Thread; onPress?: () => void }) {
+export function ThreadRow({
+  thread,
+  selected = false,
+  onPress,
+}: {
+  thread: Thread;
+  /** Highlights the row being read in the desktop two-column inbox. */
+  selected?: boolean;
+  onPress?: () => void;
+}) {
   const space = getSpace(thread.spaceId);
 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
         thread.status === 'new' && styles.rowUnread,
+        selected && styles.rowSelected,
         pressed && styles.pressed,
       ]}>
       <Avatar emoji={thread.counterpartAvatar} size={40} />
@@ -55,6 +66,9 @@ const styles = StyleSheet.create({
   },
   rowUnread: {
     backgroundColor: Colors.brandSoft,
+  },
+  rowSelected: {
+    backgroundColor: Colors.accentSoft,
   },
   pressed: {
     opacity: 0.8,

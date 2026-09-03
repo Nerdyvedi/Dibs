@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
-import { Colors, Spacing } from '@/constants/theme';
+import { Colors, MaxFormWidth, Spacing } from '@/constants/theme';
 import { isFirebaseConfigured } from '@/lib/firebase';
 import { useAuth } from '@/state/auth';
 
@@ -43,7 +43,7 @@ export default function SignInScreen() {
 
   if (!isFirebaseConfigured) {
     return (
-      <Screen contentStyle={styles.screen}>
+      <Screen maxWidth={MaxFormWidth} contentStyle={styles.screen}>
         <Stack.Screen options={{ headerShown: false }} />
         <Card>
           <Text variant="title">Firebase isn’t configured</Text>
@@ -57,7 +57,7 @@ export default function SignInScreen() {
   }
 
   return (
-    <Screen contentStyle={styles.screen}>
+    <Screen maxWidth={MaxFormWidth} contentStyle={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Text variant="display">Common Grounds ✦</Text>

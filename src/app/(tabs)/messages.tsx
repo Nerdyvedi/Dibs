@@ -2,12 +2,14 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
+import { ThreadConversation } from '@/components/thread-conversation';
 import { ThreadRow } from '@/components/thread-row';
 import { Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing, hardShadow } from '@/constants/theme';
 import { THREADS } from '@/data/mock';
+import { useIsWide } from '@/hooks/use-breakpoint';
 
 type Filter = 'all' | 'pending' | 'approved';
 
@@ -19,7 +21,9 @@ const FILTERS: { value: Filter; label: string }[] = [
 
 export default function MessagesScreen() {
   const router = useRouter();
+  const isWide = useIsWide();
   const [filter, setFilter] = useState<Filter>('all');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const threads = useMemo(() => {
     if (filter === 'all') return THREADS;
@@ -31,6 +35,40 @@ export default function MessagesScreen() {
   }, [filter]);
 
   const newCount = THREADS.filter((thread) => thread.status === 'new').length;
+  // On desktop something is always open in the reading pane; fall back to the
+  // first thread in the current filter when the selection isn't in it.
+  const openThread = threads.find((thread) => thread.id === selectedId) ?? threads[0];
+
+  function openThreadById(id: string) {
+    if (isWide) {
+      setSelectedId(id);
+    } else {
+      router.push(`/thread/${id}`);
+    }
+  }
+
+  const list = (
+    <View style={[styles.listWrapper, isWide && styles.listWrapperWide]}>
+      <FlatList
+        data={threads}
+        keyExtractor={(thread) => thread.id}
+        showsVerticalScrollIndicator={false}
+        extraData={openThread?.id}
+        renderItem={({ item }) => (
+          <ThreadRow
+            thread={item}
+            selected={isWide && item.id === openThread?.id}
+            onPress={() => openThreadById(item.id)}
+          />
+        )}
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            <Text variant="caption">Nothing here yet.</Text>
+          </View>
+        }
+      />
+    </View>
+  );
 
   return (
     <Screen>
@@ -51,21 +89,22 @@ export default function MessagesScreen() {
         </View>
       </View>
 
-      <View style={styles.listWrapper}>
-        <FlatList
-          data={threads}
-          keyExtractor={(thread) => thread.id}
-          showsVerticalScrollIndicator={false}
-          renderItem={({ item }) => (
-            <ThreadRow thread={item} onPress={() => router.push(`/thread/${item.id}`)} />
-          )}
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Text variant="caption">Nothing here yet.</Text>
-            </View>
-          }
-        />
-      </View>
+      {isWide ? (
+        <View style={styles.columns}>
+          {list}
+          <View style={styles.reader}>
+            {openThread ? (
+              <ThreadConversation key={openThread.id} threadId={openThread.id} />
+            ) : (
+              <View style={styles.empty}>
+                <Text variant="caption">Pick a conversation to read it here.</Text>
+              </View>
+            )}
+          </View>
+        </View>
+      ) : (
+        list
+      )}
     </Screen>
   );
 }
@@ -84,6 +123,13 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingTop: Spacing.lg,
   },
+  columns: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.lg,
+  },
   listWrapper: {
     flex: 1,
     marginHorizontal: Spacing.lg,
@@ -95,8 +141,26 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...hardShadow(4),
   },
+  listWrapperWide: {
+    flex: 0,
+    width: 320,
+    marginHorizontal: 0,
+    marginBottom: 0,
+  },
+  reader: {
+    flex: 1,
+    paddingTop: Spacing.md,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    borderRadius: Radii.lg,
+    backgroundColor: Colors.background,
+    overflow: 'hidden',
+    ...hardShadow(4),
+  },
   empty: {
+    flex: 1,
     padding: Spacing.xl,
     alignItems: 'center',
+    justifyContent: 'center',
   },
 });
