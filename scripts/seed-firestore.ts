@@ -46,11 +46,11 @@ async function main() {
   const credential = await signInWithEmailAndPassword(auth, email, password);
   console.log(`Signed in as ${credential.user.email} (${credential.user.uid})`);
 
-  const batch = writeBatch(db);
+  const listings = writeBatch(db);
 
   for (const space of SPACES) {
-    const { id, owner, address, ...fields } = space;
-    batch.set(doc(db, 'spaces', id), {
+    const { id, owner, address: _address, ...fields } = space;
+    listings.set(doc(db, 'spaces', id), {
       ...fields,
       // Seeded listings belong to the seeding account until real owners claim
       // them. Without this the rules reject the write, and nobody could edit
@@ -59,14 +59,24 @@ async function main() {
       owner,
       updatedAt: serverTimestamp(),
     });
-
-    // Street addresses go to the private subcollection, never onto the
-    // listing itself.
-    batch.set(doc(db, 'spaces', id, 'private', 'address'), address);
   }
 
-  await batch.commit();
-  console.log(`Wrote ${SPACES.length} spaces to ${config.projectId}.`);
+  await listings.commit();
+
+  // Addresses go in a second commit, not the same batch. The rule guarding
+  // spaces/{id}/private reads the parent's ownerId, and every write in a batch
+  // is evaluated against the state from before that batch — so while the two
+  // are committed together, the parent listing does not exist yet and the
+  // address write is denied.
+  const addresses = writeBatch(db);
+
+  for (const space of SPACES) {
+    addresses.set(doc(db, 'spaces', space.id, 'private', 'address'), space.address);
+  }
+
+  await addresses.commit();
+
+  console.log(`Wrote ${SPACES.length} spaces and their addresses to ${config.projectId}.`);
   process.exit(0);
 }
 
