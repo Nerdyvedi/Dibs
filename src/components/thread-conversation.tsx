@@ -19,7 +19,7 @@ import { Border, Colors, Fonts, Radii, Spacing, StatusTints } from '@/constants/
 import { useMessages, useThread } from '@/hooks/use-threads';
 import { approveThread, sendMessage, setThreadStatus } from '@/lib/threads';
 import { useAuth } from '@/state/auth';
-import { counterpartOf } from '@/types';
+import { counterpartOf, type Message, type Thread } from '@/types';
 
 /**
  * One conversation: the pinned request, the messages, and the composer.
@@ -34,6 +34,49 @@ export function ThreadConversation({ threadId }: { threadId: string }) {
   const { user } = useAuth();
   const { data: thread, loading, error } = useThread(threadId);
   const { data: messages } = useMessages(threadId);
+
+  return (
+    <ThreadConversationView
+      thread={thread}
+      messages={messages}
+      uid={user?.uid ?? ''}
+      loading={loading}
+      error={error}
+      onSend={(body) =>
+        sendMessage(threadId, body, {
+          uid: user?.uid ?? '',
+          name: user?.displayName?.trim() || 'You',
+        })
+      }
+      onApprove={() => approveThread(threadId, thread?.spaceId ?? '')}
+      onDecline={() => setThreadStatus(threadId, 'declined')}
+    />
+  );
+}
+
+type ThreadConversationViewProps = {
+  thread: Thread | null;
+  messages: Message[];
+  /** Whose side the conversation is rendered from. */
+  uid: string;
+  loading?: boolean;
+  error?: string | null;
+  onSend: (body: string) => Promise<void> | void;
+  onApprove: () => void;
+  onDecline: () => void;
+};
+
+/** Presentational half — no hooks beyond local draft state. */
+export function ThreadConversationView({
+  thread,
+  messages,
+  uid,
+  loading = false,
+  error = null,
+  onSend,
+  onApprove,
+  onDecline,
+}: ThreadConversationViewProps) {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
 
@@ -45,7 +88,7 @@ export function ThreadConversation({ threadId }: { threadId: string }) {
     );
   }
 
-  if (error || !thread || !user) {
+  if (error || !thread) {
     return (
       <View style={styles.centered}>
         <Text variant="heading">{error ?? 'This conversation has gone.'}</Text>
@@ -53,20 +96,17 @@ export function ThreadConversation({ threadId }: { threadId: string }) {
     );
   }
 
-  const counterpart = counterpartOf(thread, user.uid);
-  const isHost = user.uid === thread.ownerId;
+  const counterpart = counterpartOf(thread, uid);
+  const isHost = uid === thread.ownerId;
 
   async function send() {
     const body = draft.trim();
-    if (!body || !user) return;
+    if (!body) return;
 
     setDraft('');
     setSending(true);
     try {
-      await sendMessage(threadId, body, {
-        uid: user.uid,
-        name: user.displayName?.trim() || 'You',
-      });
+      await onSend(body);
     } catch {
       // Put the text back so it isn't lost to a failed write.
       setDraft(body);
@@ -94,13 +134,13 @@ export function ThreadConversation({ threadId }: { threadId: string }) {
         <View style={styles.hostActions}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => approveThread(threadId, thread.spaceId)}
+            onPress={onApprove}
             style={({ pressed }) => [styles.action, styles.approve, pressed && styles.pressed]}>
             <Text variant="label">✓ Approve</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            onPress={() => setThreadStatus(threadId, 'declined')}
+            onPress={onDecline}
             style={({ pressed }) => [styles.action, styles.decline, pressed && styles.pressed]}>
             <Text variant="label">Decline</Text>
           </Pressable>
@@ -122,7 +162,7 @@ export function ThreadConversation({ threadId }: { threadId: string }) {
         )}
 
         {messages.map((message) => {
-          const mine = message.authorId === user.uid;
+          const mine = message.authorId === uid;
           return (
             <View key={message.id} style={[styles.bubbleGroup, mine && styles.bubbleGroupMine]}>
               {!mine && (
