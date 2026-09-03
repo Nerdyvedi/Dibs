@@ -1,7 +1,8 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getApp, getApps, initializeApp, type FirebaseOptions } from 'firebase/app';
-import { getReactNativePersistence, initializeAuth, type Auth } from 'firebase/auth';
+import { initializeAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
+
+import { persistence } from './auth-persistence';
 
 /**
  * Firebase config comes from EXPO_PUBLIC_* environment variables, which Expo
@@ -42,18 +43,19 @@ function assertConfigured(): void {
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
 /**
- * `initializeAuth` with AsyncStorage keeps people signed in across app
+ * `initializeAuth` with explicit persistence keeps people signed in across
  * restarts. `getAuth` would default to in-memory persistence on React Native,
  * silently signing everyone out whenever the app is closed.
+ *
+ * The persistence implementation is platform-specific — see auth-persistence.ts
+ * and its .web.ts counterpart.
  */
 let authInstance: Auth | undefined;
 let firestoreInstance: Firestore | undefined;
 
 export function getAuthInstance(): Auth {
   assertConfigured();
-  authInstance ??= initializeAuth(app, {
-    persistence: getReactNativePersistence(AsyncStorage),
-  });
+  authInstance ??= initializeAuth(app, { persistence });
   return authInstance;
 }
 
