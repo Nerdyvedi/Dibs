@@ -4,13 +4,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThreadConversation } from '@/components/thread-conversation';
 import { Colors, MaxContentWidth } from '@/constants/theme';
-import { getThread } from '@/data/mock';
 import { useIsWide } from '@/hooks/use-breakpoint';
+import { useThread } from '@/hooks/use-threads';
 
 export default function ThreadScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const isWide = useIsWide();
-  const thread = getThread(id);
+  const { data: thread } = useThread(id);
 
   // On desktop the conversation lives beside the inbox, so a direct link to a
   // thread belongs there rather than on its own page.
@@ -20,7 +20,7 @@ export default function ThreadScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <Stack.Screen options={{ title: thread?.counterpartName ?? 'Conversation' }} />
+      <Stack.Screen options={{ title: thread?.spaceName ?? 'Conversation' }} />
       <ThreadConversation threadId={id} />
     </SafeAreaView>
   );

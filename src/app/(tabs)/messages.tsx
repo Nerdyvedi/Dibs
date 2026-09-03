@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 
 import { ThreadConversation } from '@/components/thread-conversation';
 import { ThreadRow } from '@/components/thread-row';
@@ -8,8 +8,9 @@ import { Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing, hardShadow } from '@/constants/theme';
-import { THREADS } from '@/data/mock';
 import { useIsWide } from '@/hooks/use-breakpoint';
+import { useThreads } from '@/hooks/use-threads';
+import { useAuth } from '@/state/auth';
 
 type Filter = 'all' | 'pending' | 'approved';
 
@@ -22,19 +23,24 @@ const FILTERS: { value: Filter; label: string }[] = [
 export default function MessagesScreen() {
   const router = useRouter();
   const isWide = useIsWide();
+  const { user } = useAuth();
   const [filter, setFilter] = useState<Filter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const threads = useMemo(() => {
-    if (filter === 'all') return THREADS;
-    // "Pending" covers anything still awaiting an owner's decision.
-    if (filter === 'pending') {
-      return THREADS.filter((thread) => thread.status === 'pending' || thread.status === 'new');
-    }
-    return THREADS.filter((thread) => thread.status === 'approved');
-  }, [filter]);
+  const { data: allThreads, loading, error } = useThreads(user?.uid);
 
-  const newCount = THREADS.filter((thread) => thread.status === 'new').length;
+  const threads = useMemo(() => {
+    if (filter === 'all') return allThreads;
+    // "Pending" covers anything still awaiting the host's decision.
+    if (filter === 'pending') {
+      return allThreads.filter(
+        (thread) => thread.status === 'pending' || thread.status === 'new',
+      );
+    }
+    return allThreads.filter((thread) => thread.status === 'approved');
+  }, [allThreads, filter]);
+
+  const newCount = allThreads.filter((thread) => thread.status === 'new').length;
   // On desktop something is always open in the reading pane; fall back to the
   // first thread in the current filter when the selection isn't in it.
   const openThread = threads.find((thread) => thread.id === selectedId) ?? threads[0];
@@ -47,6 +53,18 @@ export default function MessagesScreen() {
     }
   }
 
+  const emptyState = (
+    <View style={styles.empty}>
+      {loading ? (
+        <ActivityIndicator color={Colors.ink} />
+      ) : (
+        <Text variant="caption" color={error ? Colors.accent : Colors.inkMuted}>
+          {error ?? 'No conversations yet. Request a space and it shows up here.'}
+        </Text>
+      )}
+    </View>
+  );
+
   const list = (
     <View style={[styles.listWrapper, isWide && styles.listWrapperWide]}>
       <FlatList
@@ -57,15 +75,12 @@ export default function MessagesScreen() {
         renderItem={({ item }) => (
           <ThreadRow
             thread={item}
+            uid={user?.uid ?? ''}
             selected={isWide && item.id === openThread?.id}
             onPress={() => openThreadById(item.id)}
           />
         )}
-        ListEmptyComponent={
-          <View style={styles.empty}>
-            <Text variant="caption">Nothing here yet.</Text>
-          </View>
-        }
+        ListEmptyComponent={emptyState}
       />
     </View>
   );

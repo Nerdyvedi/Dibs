@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,39 +16,63 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/pill';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Fonts, Radii, Spacing, StatusTints } from '@/constants/theme';
-import { getSpace, getThread } from '@/data/mock';
-import type { Message } from '@/types';
+import { useMessages, useThread } from '@/hooks/use-threads';
+import { sendMessage, setThreadStatus } from '@/lib/threads';
+import { useAuth } from '@/state/auth';
+import { counterpartOf } from '@/types';
 
 /**
  * One conversation: the pinned request, the messages, and the composer.
- * Rendered full-screen on phones (thread/[id]) and beside the inbox on
- * desktop, so both paths behave identically.
+ * Rendered full-screen on phones and beside the inbox on desktop, so both
+ * paths behave identically.
+ *
+ * The host sees approve and decline controls; the organizer doesn't. Which
+ * side you are on is decided by comparing uid to the thread's ownerId, so a
+ * single component serves both.
  */
 export function ThreadConversation({ threadId }: { threadId: string }) {
-  const thread = getThread(threadId);
-
-  // Local until messages move to Firestore.
-  const [messages, setMessages] = useState<Message[]>(thread?.messages ?? []);
+  const { user } = useAuth();
+  const { data: thread, loading, error } = useThread(threadId);
+  const { data: messages } = useMessages(threadId);
   const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
 
-  if (!thread) {
+  if (loading) {
     return (
-      <View style={styles.missing}>
-        <Text variant="heading">This conversation has gone.</Text>
+      <View style={styles.centered}>
+        <ActivityIndicator color={Colors.ink} />
       </View>
     );
   }
 
-  const space = getSpace(thread.spaceId);
+  if (error || !thread || !user) {
+    return (
+      <View style={styles.centered}>
+        <Text variant="heading">{error ?? 'This conversation has gone.'}</Text>
+      </View>
+    );
+  }
 
-  function send() {
+  const counterpart = counterpartOf(thread, user.uid);
+  const isHost = user.uid === thread.ownerId;
+
+  async function send() {
     const body = draft.trim();
-    if (!body) return;
-    setMessages((current) => [
-      ...current,
-      { id: `local-${current.length}`, body, mine: true, authorName: 'You' },
-    ]);
+    if (!body || !user) return;
+
     setDraft('');
+    setSending(true);
+    try {
+      await sendMessage(threadId, body, {
+        uid: user.uid,
+        name: user.displayName?.trim() || 'You',
+      });
+    } catch {
+      // Put the text back so it isn't lost to a failed write.
+      setDraft(body);
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -55,37 +80,51 @@ export function ThreadConversation({ threadId }: { threadId: string }) {
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
-        <Avatar emoji={thread.counterpartAvatar} size={40} />
+        <Avatar emoji={thread.spaceEmoji} size={40} />
         <View style={styles.headerText}>
-          <Text variant="spaceName">{space?.name ?? thread.counterpartName}</Text>
+          <Text variant="spaceName">{thread.spaceName}</Text>
           <Text variant="caption" numberOfLines={1}>
-            📍 {space?.neighbourhood} · Up to {space?.capacity} ppl
+            with {counterpart.name}
           </Text>
         </View>
         <Badge label={STATUS_LABELS[thread.status]} tint={StatusTints[thread.status]} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.messages} showsVerticalScrollIndicator={false}>
-        <Text variant="eyebrow" color={Colors.inkFaint} style={styles.dateLabel}>
-          {thread.dateLabel}
-        </Text>
+      {isHost && thread.status !== 'approved' && thread.status !== 'declined' && (
+        <View style={styles.hostActions}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setThreadStatus(threadId, 'approved')}
+            style={({ pressed }) => [styles.action, styles.approve, pressed && styles.pressed]}>
+            <Text variant="label">✓ Approve</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setThreadStatus(threadId, 'declined')}
+            style={({ pressed }) => [styles.action, styles.decline, pressed && styles.pressed]}>
+            <Text variant="label">Decline</Text>
+          </Pressable>
+        </View>
+      )}
 
+      <ScrollView contentContainerStyle={styles.messages} showsVerticalScrollIndicator={false}>
         <RequestCard request={thread.request} />
 
-        {messages.map((message) => (
-          <View
-            key={message.id}
-            style={[styles.bubbleGroup, message.mine && styles.bubbleGroupMine]}>
-            {!message.mine && (
-              <Text variant="caption" style={styles.author}>
-                {message.authorName}
-              </Text>
-            )}
-            <View style={[styles.bubble, message.mine && styles.bubbleMine]}>
-              <Text variant="body">{message.body}</Text>
+        {messages.map((message) => {
+          const mine = message.authorId === user.uid;
+          return (
+            <View key={message.id} style={[styles.bubbleGroup, mine && styles.bubbleGroupMine]}>
+              {!mine && (
+                <Text variant="caption" style={styles.author}>
+                  {message.authorName}
+                </Text>
+              )}
+              <View style={[styles.bubble, mine && styles.bubbleMine]}>
+                <Text variant="body">{message.body}</Text>
+              </View>
             </View>
-          </View>
-        ))}
+          );
+        })}
       </ScrollView>
 
       <View style={styles.composer}>
@@ -96,13 +135,14 @@ export function ThreadConversation({ threadId }: { threadId: string }) {
           placeholderTextColor={Colors.inkFaint}
           style={styles.input}
           multiline
+          editable={!sending}
           onSubmitEditing={send}
         />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Send message"
           onPress={send}
-          style={({ pressed }) => [styles.send, pressed && styles.sendPressed]}>
+          style={({ pressed }) => [styles.send, pressed && styles.pressed]}>
           <Text variant="label" color={Colors.surface}>
             Send
           </Text>
@@ -116,7 +156,7 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  missing: {
+  centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -135,13 +175,28 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  hostActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    padding: Spacing.lg,
+    paddingBottom: 0,
+  },
+  action: {
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: Radii.pill,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+  },
+  approve: {
+    backgroundColor: StatusTints.approved,
+  },
+  decline: {
+    backgroundColor: Colors.surface,
+  },
   messages: {
     padding: Spacing.lg,
     gap: Spacing.md,
-  },
-  dateLabel: {
-    alignSelf: 'center',
-    marginBottom: Spacing.xs,
   },
   bubbleGroup: {
     maxWidth: '85%',
@@ -164,6 +219,9 @@ const styles = StyleSheet.create({
   },
   bubbleMine: {
     backgroundColor: Colors.brand,
+  },
+  pressed: {
+    opacity: 0.8,
   },
   composer: {
     flexDirection: 'row',
@@ -194,8 +252,5 @@ const styles = StyleSheet.create({
     borderWidth: Border.width,
     borderColor: Border.color,
     backgroundColor: Colors.ink,
-  },
-  sendPressed: {
-    opacity: 0.8,
   },
 });

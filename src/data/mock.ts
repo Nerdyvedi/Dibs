@@ -7,7 +7,13 @@
  * once the listing research is done.
  */
 
-import type { FeeModel, Profile, Space, SpaceCategory, Thread } from '@/types';
+import type { FeeModel, Profile, Space, SpaceCategory } from '@/types';
+
+/**
+ * A listing before it reaches Firestore. `ownerId` is assigned at seed time
+ * from the account running the seed, so it isn't part of the source content.
+ */
+export type SeedSpace = Omit<Space, 'ownerId'>;
 
 export const CATEGORY_LABELS: Record<SpaceCategory, string> = {
   cafe: 'Café',
@@ -45,7 +51,7 @@ export function feeLabel(fee: { model: FeeModel; amount?: number }): string {
   return FEE_LABELS[fee.model];
 }
 
-export const SPACES: Space[] = [
+export const SPACES: SeedSpace[] = [
   {
     id: 'rowhouse-roasters',
     name: 'Rowhouse Roasters',
@@ -224,143 +230,8 @@ export const SPACES: Space[] = [
   },
 ];
 
-export function getSpace(id: string): Space | undefined {
+export function getSeedSpace(id: string): SeedSpace | undefined {
   return SPACES.find((space) => space.id === id);
-}
-
-export const THREADS: Thread[] = [
-  {
-    id: 'thread-sofia',
-    spaceId: 'rowhouse-roasters',
-    counterpartName: 'Sofia R.',
-    counterpartAvatar: '👩',
-    status: 'pending',
-    preview: 'Sounds great! What date were you thinking?',
-    dateLabel: 'Today · March 8',
-    request: {
-      id: 'req-book-club',
-      title: 'Book Club — Women in Translation',
-      description:
-        'Monthly book club focused on works by women in translation. We’re 18–22 people, very chill, BYO drinks.',
-      headcount: '~20 people',
-      date: 'Sat March 22',
-      time: '6:30 – 9pm',
-      ticketPrice: '$25/ticket',
-      status: 'pending',
-    },
-    messages: [
-      {
-        id: 'm1',
-        body: 'Hi Maya! Love the concept — we’d be happy to host something like that. What date were you thinking?',
-        mine: false,
-        authorName: 'Sofia R.',
-      },
-      {
-        id: 'm2',
-        body: 'Hey Sofia! We’re looking at Saturday 22nd, 6:30–9pm. Would that work for the café?',
-        mine: true,
-        authorName: 'You',
-      },
-      {
-        id: 'm3',
-        body: 'That works perfectly! We close at 6 so we can clear the floor for you. We’d love to do a special menu for the evening too 🎉',
-        mine: false,
-        authorName: 'Sofia R.',
-      },
-    ],
-  },
-  {
-    id: 'thread-ali',
-    spaceId: 'green-line-gallery',
-    counterpartName: 'Ali M.',
-    counterpartAvatar: '🎨',
-    status: 'new',
-    preview: 'We’d love to host a plant swap!',
-    dateLabel: 'Today · March 8',
-    request: {
-      id: 'req-plant-swap',
-      title: 'Spring Plant Swap',
-      description:
-        'Bring a cutting, leave with a cutting. Casual afternoon with music and cheap snacks.',
-      headcount: '~25 people',
-      date: 'Sun April 6',
-      time: '2 – 5pm',
-      status: 'new',
-    },
-    messages: [
-      {
-        id: 'm1',
-        body: 'We’d love to host a plant swap! The gallery is free most Sundays.',
-        mine: false,
-        authorName: 'Ali M.',
-      },
-    ],
-  },
-  {
-    id: 'thread-danny',
-    spaceId: 'fern-and-fig',
-    counterpartName: 'Danny A.',
-    counterpartAvatar: '🌿',
-    status: 'approved',
-    preview: 'Approved! See you Sunday the 20th.',
-    dateLabel: 'Yesterday · March 7',
-    request: {
-      id: 'req-repotting',
-      title: 'Repotting Night',
-      description: 'Hands-on repotting session, soil and pots provided by the shop.',
-      headcount: '~15 people',
-      date: 'Sun April 20',
-      time: '5 – 7pm',
-      ticketPrice: '$15/ticket',
-      status: 'approved',
-    },
-    messages: [
-      {
-        id: 'm1',
-        body: 'This is exactly the kind of thing we want in the back room.',
-        mine: false,
-        authorName: 'Danny A.',
-      },
-      { id: 'm2', body: 'Amazing — should we bring our own soil?', mine: true, authorName: 'You' },
-      {
-        id: 'm3',
-        body: 'Approved! See you Sunday the 20th. We’ll cover the soil.',
-        mine: false,
-        authorName: 'Danny A.',
-      },
-    ],
-  },
-  {
-    id: 'thread-marcus',
-    spaceId: 'kiln-and-co',
-    counterpartName: 'Marcus W.',
-    counterpartAvatar: '🧑‍🎨',
-    status: 'new',
-    preview: 'Hi there, tell me more about your craft night…',
-    dateLabel: 'Yesterday · March 7',
-    request: {
-      id: 'req-craft-night',
-      title: 'Pottery 101 Craft Night',
-      description: 'Beginner-friendly wheel night, clay sold at cost.',
-      headcount: '~12 people',
-      date: 'Fri April 11',
-      time: '7 – 9:30pm',
-      ticketPrice: '$30/ticket',
-      status: 'new',
-    },
-    messages: [
-      {
-        id: 'm1',
-        body: 'Hi there, tell me more about your craft night — how many wheels would you need?',
-        mine: false,
-        authorName: 'Marcus W.',
-      },
-    ],
-  },
-];
-
-export function getThread(id: string): Thread | undefined {
-  return THREADS.find((thread) => thread.id === id);
 }
 
 export const PROFILE: Profile = {
@@ -386,5 +257,4 @@ export const PROFILE: Profile = {
       date: 'Jun 28',
     },
   ],
-  favouriteSpaceIds: ['marginalia-books', 'studio-baltimore'],
 };

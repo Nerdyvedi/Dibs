@@ -4,8 +4,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/pill';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Spacing, StatusTints } from '@/constants/theme';
-import { getSpace } from '@/data/mock';
-import type { RequestStatus, Thread } from '@/types';
+import { counterpartOf, type RequestStatus, type Thread } from '@/types';
 
 export const STATUS_LABELS: Record<RequestStatus, string> = {
   new: 'New',
@@ -16,15 +15,17 @@ export const STATUS_LABELS: Record<RequestStatus, string> = {
 
 export function ThreadRow({
   thread,
+  uid,
   selected = false,
   onPress,
 }: {
   thread: Thread;
-  /** Highlights the row being read in the desktop two-column inbox. */
+  /** Decides which side of the conversation the row is written from. */
+  uid: string;
   selected?: boolean;
   onPress?: () => void;
 }) {
-  const space = getSpace(thread.spaceId);
+  const counterpart = counterpartOf(thread, uid);
 
   return (
     <Pressable
@@ -37,16 +38,16 @@ export function ThreadRow({
         selected && styles.rowSelected,
         pressed && styles.pressed,
       ]}>
-      <Avatar emoji={thread.counterpartAvatar} size={40} />
+      <Avatar emoji={thread.spaceEmoji} size={40} />
       <View style={styles.content}>
         <View style={styles.topLine}>
           <Text variant="bodyStrong" numberOfLines={1} style={styles.name}>
-            {thread.counterpartName} · {space?.name ?? 'Space'}
+            {counterpart.name} · {thread.spaceName}
           </Text>
           <Badge label={STATUS_LABELS[thread.status]} tint={StatusTints[thread.status]} />
         </View>
         <Text variant="caption" numberOfLines={1}>
-          {thread.preview}
+          {thread.lastMessage}
         </Text>
       </View>
     </Pressable>

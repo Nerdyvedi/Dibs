@@ -1,0 +1,274 @@
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Field } from '@/components/ui/field';
+import { Pill } from '@/components/ui/pill';
+import { Screen } from '@/components/ui/screen';
+import { Text } from '@/components/ui/text';
+import { Colors, MaxFormWidth, Spacing } from '@/constants/theme';
+import { CATEGORY_EMOJI, CATEGORY_LABELS, FEE_LABELS, PROFILE } from '@/data/mock';
+import { useSpace } from '@/hooks/use-spaces';
+import { createSpace, updateSpace } from '@/lib/spaces';
+import { useAuth } from '@/state/auth';
+import type { FeeModel, SpaceCategory } from '@/types';
+
+const CATEGORIES: SpaceCategory[] = ['cafe', 'gallery', 'shop', 'studio', 'lobby', 'backyard'];
+const FEE_MODELS: FeeModel[] = ['free', 'revShare', 'flat'];
+
+/** Create (`/host/listing/new`) and edit (`/host/listing/:id`) in one screen. */
+export default function ListingEditorScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const { user } = useAuth();
+
+  const isNew = id === 'new';
+  const { data: existing, loading } = useSpace(isNew ? undefined : id);
+
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState<SpaceCategory>('cafe');
+  const [neighbourhood, setNeighbourhood] = useState('');
+  const [capacity, setCapacity] = useState('');
+  const [feeModel, setFeeModel] = useState<FeeModel>('free');
+  const [feeAmount, setFeeAmount] = useState('');
+  const [availability, setAvailability] = useState('');
+  const [description, setDescription] = useState('');
+  const [greatFor, setGreatFor] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Populate once the listing arrives; the form is uncontrolled until then.
+  useEffect(() => {
+    if (!existing) return;
+    setName(existing.name);
+    setCategory(existing.category);
+    setNeighbourhood(existing.neighbourhood);
+    setCapacity(String(existing.capacity));
+    setFeeModel(existing.fee.model);
+    setFeeAmount(existing.fee.amount != null ? String(existing.fee.amount) : '');
+    setAvailability(existing.availability);
+    setDescription(existing.description);
+    setGreatFor(existing.greatFor.join(', '));
+  }, [existing]);
+
+  async function save() {
+    if (!user) return;
+
+    if (!name.trim() || !neighbourhood.trim() || !capacity.trim()) {
+      setError('A listing needs a name, a neighbourhood and a capacity.');
+      return;
+    }
+
+    const capacityNumber = Number.parseInt(capacity, 10);
+    if (Number.isNaN(capacityNumber) || capacityNumber <= 0) {
+      setError('Capacity should be a number of guests.');
+      return;
+    }
+
+    const amount = Number.parseInt(feeAmount, 10);
+    const draft = {
+      name: name.trim(),
+      emoji: CATEGORY_EMOJI[category],
+      category,
+      neighbourhood: neighbourhood.trim(),
+      city: PROFILE.city,
+      capacity: capacityNumber,
+      fee: {
+        model: feeModel,
+        ...(feeModel !== 'free' && !Number.isNaN(amount) ? { amount } : {}),
+      },
+      availability: availability.trim(),
+      description: description.trim(),
+      greatFor: greatFor
+        .split(',')
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+    };
+
+    setError(null);
+    setBusy(true);
+    try {
+      if (isNew) {
+        const spaceId = await createSpace(draft, {
+          uid: user.uid,
+          name: user.displayName?.trim() || 'Host',
+          avatarEmoji: CATEGORY_EMOJI[category],
+        });
+        router.replace(`/space/${spaceId}`);
+      } else {
+        await updateSpace(id, draft);
+        router.back();
+      }
+    } catch {
+      setError('Couldn’t save that. Check your connection and try again.');
+      setBusy(false);
+    }
+  }
+
+  if (!isNew && loading) {
+    return (
+      <Screen contentStyle={styles.centered}>
+        <Stack.Screen options={{ title: 'Listing' }} />
+        <ActivityIndicator color={Colors.ink} />
+      </Screen>
+    );
+  }
+
+  if (!isNew && existing && user && existing.ownerId !== user.uid) {
+    return (
+      <Screen contentStyle={styles.centered}>
+        <Stack.Screen options={{ title: 'Listing' }} />
+        <Text variant="heading">This isn’t your listing to edit.</Text>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen scroll maxWidth={MaxFormWidth} contentStyle={styles.screen}>
+      <Stack.Screen options={{ title: isNew ? 'List a space' : 'Edit listing' }} />
+
+      <Text variant="display">{isNew ? 'List your space ✦' : 'Edit your listing'}</Text>
+      <Text variant="body" color={Colors.inkMuted} style={styles.intro}>
+        Organizers in {PROFILE.city} see this when they browse.
+      </Text>
+
+      <Card style={styles.card}>
+        <Field label="Name" value={name} onChangeText={setName} placeholder="Rowhouse Roasters" />
+
+        <View>
+          <Text variant="eyebrow" color={Colors.inkFaint}>
+            Type
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.pills}>
+            {CATEGORIES.map((value) => (
+              <Pill
+                key={value}
+                label={`${CATEGORY_EMOJI[value]} ${CATEGORY_LABELS[value]}`}
+                selected={category === value}
+                onPress={() => setCategory(value)}
+              />
+            ))}
+          </ScrollView>
+        </View>
+
+        <Field
+          label="Neighbourhood"
+          value={neighbourhood}
+          onChangeText={setNeighbourhood}
+          placeholder="Cedar Park"
+        />
+        <Field
+          label="Capacity"
+          value={capacity}
+          onChangeText={setCapacity}
+          placeholder="28"
+          keyboardType="number-pad"
+          inputMode="numeric"
+        />
+
+        <View>
+          <Text variant="eyebrow" color={Colors.inkFaint}>
+            What you charge
+          </Text>
+          <View style={styles.pills}>
+            {FEE_MODELS.map((value) => (
+              <Pill
+                key={value}
+                label={FEE_LABELS[value]}
+                selected={feeModel === value}
+                onPress={() => setFeeModel(value)}
+              />
+            ))}
+          </View>
+        </View>
+
+        {feeModel !== 'free' && (
+          <Field
+            label={feeModel === 'flat' ? 'Amount in dollars' : 'Your share as a percentage'}
+            value={feeAmount}
+            onChangeText={setFeeAmount}
+            placeholder={feeModel === 'flat' ? '50' : '20'}
+            keyboardType="number-pad"
+            inputMode="numeric"
+          />
+        )}
+
+        <Field
+          label="When you're free"
+          value={availability}
+          onChangeText={setAvailability}
+          placeholder="Fri–Sun eves"
+        />
+        <Field
+          label="Description"
+          value={description}
+          onChangeText={setDescription}
+          placeholder="Corner café with exposed brick and a reading nook in the back."
+          multiline
+          style={styles.multiline}
+        />
+        <Field
+          label="Great for (comma separated)"
+          value={greatFor}
+          onChangeText={setGreatFor}
+          placeholder="☕️ Coffee chats, 📚 Book clubs"
+        />
+
+        {error && (
+          <Text variant="label" color={Colors.accent}>
+            {error}
+          </Text>
+        )}
+
+        {busy ? (
+          <ActivityIndicator color={Colors.ink} style={styles.spinner} />
+        ) : (
+          <Button label={isNew ? 'Publish listing' : 'Save changes'} onPress={save} />
+        )}
+      </Card>
+
+      <View style={styles.footer} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.lg,
+  },
+  centered: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.xl,
+  },
+  intro: {
+    marginTop: Spacing.sm,
+  },
+  card: {
+    marginTop: Spacing.xl,
+    gap: Spacing.lg,
+  },
+  pills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
+    paddingRight: Spacing.lg,
+  },
+  multiline: {
+    minHeight: 90,
+    textAlignVertical: 'top',
+  },
+  spinner: {
+    paddingVertical: Spacing.md,
+  },
+  footer: {
+    height: Spacing.xxl,
+  },
+});

@@ -38,8 +38,14 @@ export interface Space {
   availability: string;
   description: string;
   greatFor: string[];
+  /** uid of the account that controls this listing. */
+  ownerId: string;
+  /** Denormalized so a card can show the owner without a second read. */
   owner: Owner;
 }
+
+/** A space as it is submitted before Firestore assigns ids and timestamps. */
+export type SpaceDraft = Omit<Space, 'id' | 'ownerId' | 'owner'>;
 
 export type RequestStatus = 'new' | 'pending' | 'approved' | 'declined';
 
@@ -63,21 +69,39 @@ export interface SpaceRequest {
 export interface Message {
   id: string;
   body: string;
-  /** True when the signed-in user wrote it. */
-  mine: boolean;
+  authorId: string;
   authorName: string;
+  sentAt: Date | null;
 }
 
 export interface Thread {
   id: string;
   spaceId: string;
-  counterpartName: string;
-  counterpartAvatar: string;
+  spaceName: string;
+  spaceEmoji: string;
+  organizerId: string;
+  organizerName: string;
+  ownerId: string;
+  ownerName: string;
+  /**
+   * Exactly [organizerId, ownerId]. Denormalized because the security rules
+   * and the inbox query both need a single array-contains check.
+   */
+  participantIds: string[];
   status: RequestStatus;
-  preview: string;
-  dateLabel: string;
   request: SpaceRequest;
-  messages: Message[];
+  /** Preview line for the inbox row. */
+  lastMessage: string;
+  updatedAt: Date | null;
+}
+
+/** Which side of a thread the signed-in user is on. */
+export type ThreadSide = 'organizer' | 'owner';
+
+export function counterpartOf(thread: Thread, uid: string): { name: string; side: ThreadSide } {
+  return uid === thread.ownerId
+    ? { name: thread.organizerName, side: 'owner' }
+    : { name: thread.ownerName, side: 'organizer' };
 }
 
 export type ProfileRole = 'organizer' | 'owner';
@@ -99,5 +123,4 @@ export interface Profile {
     spacesUsed: number;
   };
   upcoming: UpcomingEvent[];
-  favouriteSpaceIds: string[];
 }

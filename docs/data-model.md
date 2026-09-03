@@ -64,8 +64,12 @@ One conversation about one space, between exactly two people.
 | Field | Type | Notes |
 | --- | --- | --- |
 | `spaceId` | string | |
+| `spaceName` | string | Denormalized for the inbox row |
+| `spaceEmoji` | string | Denormalized for the inbox row |
 | `organizerId` | string | uid of the person asking |
-| `ownerId` | string | uid of the space owner |
+| `organizerName` | string | Denormalized so the host's inbox is one read |
+| `ownerId` | string | uid of the space owner; the only side that may set `status` |
+| `ownerName` | string | Denormalized for the organizer's side |
 | `participantIds` | string[] | Exactly `[organizerId, ownerId]`; what the rules check |
 | `status` | `new \| pending \| approved \| declined` | |
 | `request` | map | The structured ask — see below |
@@ -75,6 +79,9 @@ One conversation about one space, between exactly two people.
 `participantIds` is denormalized from the two id fields because Firestore rules
 cannot do a membership test across separate fields as cheaply, and it is
 frozen after creation — nobody can be added to a conversation later.
+
+Only the host may change `status` — the rules reject a status write from the
+organizer, so nobody can approve their own request.
 
 The `request` map:
 

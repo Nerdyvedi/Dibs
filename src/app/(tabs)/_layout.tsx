@@ -1,12 +1,16 @@
 import { Tabs } from 'expo-router/js-tabs';
 
 import { TabBar } from '@/components/tab-bar';
-import { THREADS } from '@/data/mock';
 import { useIsWide } from '@/hooks/use-breakpoint';
+import { useThreads } from '@/hooks/use-threads';
+import { useAuth } from '@/state/auth';
 
 export default function TabsLayout() {
   const isWide = useIsWide();
-  const unread = THREADS.filter((thread) => thread.status === 'new').length;
+  const { user } = useAuth();
+  const { data: threads } = useThreads(user?.uid);
+
+  const unread = threads.filter((thread) => thread.status === 'new').length;
 
   return (
     <Tabs

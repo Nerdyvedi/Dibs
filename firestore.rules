@@ -67,10 +67,17 @@ service cloud.firestore {
 
       allow read: if isParticipant();
 
-      // Either side can update, but the participant list is frozen: nobody
-      // gets added to a conversation after the fact.
+      // Either side can update — sending a message bumps lastMessage and
+      // updatedAt — but with two limits:
+      //
+      //   1. The participant list is frozen: nobody gets added to a
+      //      conversation after the fact.
+      //   2. Only the host decides. An organizer must not be able to approve
+      //      their own request by writing status directly.
       allow update: if isParticipant()
-        && request.resource.data.participantIds == resource.data.participantIds;
+        && request.resource.data.participantIds == resource.data.participantIds
+        && (request.resource.data.status == resource.data.status
+            || uid() == resource.data.ownerId);
 
       allow delete: if false;
 

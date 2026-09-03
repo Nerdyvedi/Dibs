@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
-import { PROFILE } from '@/data/mock';
+import { useSubscription } from '@/hooks/use-subscription';
+import { setFavourite, watchFavourites } from '@/lib/favourites';
+import { useAuth } from '@/state/auth';
 
 type FavouritesValue = {
   favouriteIds: string[];
@@ -10,20 +12,51 @@ type FavouritesValue = {
 
 const FavouritesContext = createContext<FavouritesValue | null>(null);
 
-/**
- * In-memory favourites. Step 3 swaps the state for a Firestore subcollection
- * on the signed-in user; the consumer API stays the same.
- */
-export function FavouritesProvider({ children }: { children: ReactNode }) {
-  const [favouriteIds, setFavouriteIds] = useState<string[]>(PROFILE.favouriteSpaceIds);
+const NO_FAVOURITES: string[] = [];
 
-  const toggleFavourite = useCallback((spaceId: string) => {
-    setFavouriteIds((current) =>
-      current.includes(spaceId)
-        ? current.filter((id) => id !== spaceId)
-        : [...current, spaceId],
-    );
-  }, []);
+/** Saved spaces, backed by the signed-in user's favourites subcollection. */
+export function FavouritesProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const uid = user?.uid;
+
+  const subscribe = useCallback(
+    (onChange: (ids: string[]) => void, onError: (error: Error) => void) =>
+      uid ? watchFavourites(uid, onChange, onError) : () => {},
+    [uid],
+  );
+
+  const { data: saved } = useSubscription(uid ? subscribe : null, [uid], NO_FAVOURITES);
+
+  // Applied on top of the server list so a tap registers immediately rather
+  // than waiting for the write to round-trip.
+  const [pending, setPending] = useState<Record<string, boolean>>({});
+
+  const favouriteIds = useMemo(() => {
+    const ids = new Set(saved);
+    for (const [spaceId, favourited] of Object.entries(pending)) {
+      if (favourited) ids.add(spaceId);
+      else ids.delete(spaceId);
+    }
+    return [...ids];
+  }, [saved, pending]);
+
+  const toggleFavourite = useCallback(
+    (spaceId: string) => {
+      if (!uid) return;
+
+      const next = !favouriteIds.includes(spaceId);
+      setPending((current) => ({ ...current, [spaceId]: next }));
+
+      setFavourite(uid, spaceId, next).catch(() => {
+        // Roll back so the heart matches what was actually stored.
+        setPending((current) => {
+          const { [spaceId]: _discarded, ...rest } = current;
+          return rest;
+        });
+      });
+    },
+    [uid, favouriteIds],
+  );
 
   const value = useMemo<FavouritesValue>(
     () => ({
