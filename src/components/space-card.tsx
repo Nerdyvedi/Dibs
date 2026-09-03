@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, Text as RNText, View } from 'react-native';
 
+import { SpaceImage } from '@/components/space-image';
+
 import { Badge } from '@/components/ui/pill';
 import { Text } from '@/components/ui/text';
 import { Border, CategoryTints, Colors, Radii, Spacing, StatusTints } from '@/constants/theme';
@@ -20,13 +22,18 @@ export function SpaceCard({ space, favourited, onPress, onToggleFavourite }: Spa
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-      <View style={[styles.hero, { backgroundColor: CategoryTints[space.category] }]}>
+      <View style={styles.hero}>
+        <SpaceImage
+          photoUrl={space.photoUrl}
+          emoji={space.emoji}
+          category={space.category}
+          height={150}
+        />
         <Badge
           label={CATEGORY_LABELS[space.category]}
           tint={Colors.brand}
           style={styles.categoryBadge}
         />
-        <RNText style={styles.heroEmoji}>{space.emoji}</RNText>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={favourited ? 'Remove from favourites' : 'Save to favourites'}
@@ -70,20 +77,14 @@ const styles = StyleSheet.create({
   },
   hero: {
     height: 150,
-    padding: Spacing.md,
     borderBottomWidth: Border.width,
     borderBottomColor: Border.color,
-    justifyContent: 'center',
   },
   categoryBadge: {
     position: 'absolute',
     top: Spacing.md,
     left: Spacing.md,
     zIndex: 1,
-  },
-  heroEmoji: {
-    fontSize: 52,
-    textAlign: 'center',
   },
   heart: {
     position: 'absolute',

@@ -55,7 +55,20 @@ publish, or deploy with the Firebase CLI:
 npx firebase-tools deploy --only firestore:rules
 ```
 
-## 6. Seed the space listings
+## 6. Enable Cloud Storage for photos
+
+**Build → Storage → Get started**. Accept the default bucket, choose the same
+region as Firestore.
+
+Then open the **Rules** tab there and replace the contents with
+`storage.rules` from the repo, and publish. Listing photos are stored at
+`spaces/{ownerId}/{spaceId}/cover.jpg`; the rules allow a host to write only
+under their own uid, cap uploads at 5MB and require an image content type.
+
+Without this step, choosing a photo works but saving the listing fails on
+upload.
+
+## 7. Seed the space listings
 
 With `.env.local` in place:
 

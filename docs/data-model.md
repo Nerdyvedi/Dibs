@@ -39,7 +39,8 @@ be re-run without creating duplicates.
 | Field | Type | Notes |
 | --- | --- | --- |
 | `name` | string | |
-| `emoji` | string | Stands in for a photo until uploads exist |
+| `emoji` | string | Fallback tile shown when there is no photo |
+| `photoUrl` | string | Download URL of the cover photo; absent until one is uploaded |
 | `category` | `cafe \| gallery \| shop \| studio \| lobby \| backyard` | Drives the tint and the filter |
 | `neighbourhood` | string | |
 | `city` | string | |

@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, StyleSheet, Text as RNText, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { SpaceImage } from '@/components/space-image';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, FactTile } from '@/components/ui/card';
@@ -59,8 +60,14 @@ export default function SpaceDetailScreen() {
 
       <View style={isWide ? styles.columns : undefined}>
         <View style={isWide ? styles.mainColumn : undefined}>
-          <View style={[styles.hero, { backgroundColor: CategoryTints[space.category] }]}>
-            <RNText style={styles.heroEmoji}>{space.emoji}</RNText>
+          <View style={styles.hero}>
+            <SpaceImage
+              photoUrl={space.photoUrl}
+              emoji={space.emoji}
+              category={space.category}
+              height={200}
+              emojiSize={68}
+            />
             <Badge
               label={CATEGORY_LABELS[space.category]}
               tint={Colors.brand}
@@ -196,16 +203,12 @@ const styles = StyleSheet.create({
   },
   hero: {
     height: 200,
-    alignItems: 'center',
-    justifyContent: 'center',
+    overflow: 'hidden',
     borderWidth: Border.width,
     borderColor: Border.color,
     borderRadius: Radii.lg,
     marginBottom: Spacing.lg,
     ...hardShadow(4),
-  },
-  heroEmoji: {
-    fontSize: 68,
   },
   heroBadge: {
     position: 'absolute',

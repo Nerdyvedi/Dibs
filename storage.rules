@@ -1,0 +1,32 @@
+rules_version = '2';
+
+// Cloud Storage rules for listing photos.
+//
+// Photos live at spaces/{ownerId}/{spaceId}/cover.jpg. The owner's uid is part
+// of the path on purpose: it lets a write be authorized from the path alone,
+// with no cross-service read into Firestore to discover who owns the listing.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    match /spaces/{ownerId}/{spaceId}/{fileName} {
+      // Any signed-in user can see listing photos while browsing.
+      allow read: if request.auth != null;
+
+      // Only the host who owns the listing may upload or replace its photo.
+      // Size and type are enforced here rather than trusted from the client,
+      // which is the only place that check actually holds.
+      allow write: if request.auth != null
+        && request.auth.uid == ownerId
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+
+      allow delete: if request.auth != null && request.auth.uid == ownerId;
+    }
+
+    // Nothing else in the bucket is reachable from a client.
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

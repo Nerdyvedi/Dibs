@@ -52,6 +52,8 @@ export interface Space {
   id: string;
   name: string;
   emoji: string;
+  /** Cover photo download URL. Absent listings fall back to the emoji tile. */
+  photoUrl?: string;
   category: SpaceCategory;
   neighbourhood: string;
   city: string;

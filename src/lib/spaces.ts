@@ -23,6 +23,7 @@ function toSpace(snapshot: QueryDocumentSnapshot<DocumentData>): Space {
     id: snapshot.id,
     name: data.name ?? '',
     emoji: data.emoji ?? '📍',
+    photoUrl: data.photoUrl,
     category: (data.category ?? 'cafe') as SpaceCategory,
     neighbourhood: data.neighbourhood ?? '',
     city: data.city ?? '',

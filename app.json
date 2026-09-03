@@ -32,6 +32,14 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Common Grounds uses your photos so you can add a picture of your space.",
+          "cameraPermission": "Common Grounds uses your camera so you can photograph your space.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

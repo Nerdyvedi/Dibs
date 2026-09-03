@@ -1,14 +1,15 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { SpaceImage } from '@/components/space-image';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
-import { Colors, MaxFormWidth, Radii, Spacing } from '@/constants/theme';
+import { Border, Colors, MaxFormWidth, Radii, Spacing } from '@/constants/theme';
 import { CATEGORY_EMOJI, CATEGORY_LABELS, FEE_LABELS, PROFILE } from '@/data/mock';
 import { useSpace } from '@/hooks/use-spaces';
 import {
@@ -17,6 +18,7 @@ import {
   WEEKDAYS,
   WEEKDAY_LABELS,
 } from '@/lib/availability';
+import { pickPhotoFromLibrary, takePhoto, uploadSpacePhoto } from '@/lib/photos';
 import { createSpace, setSpaceAddress, updateSpace, watchSpaceAddress } from '@/lib/spaces';
 import { useAuth } from '@/state/auth';
 import type { FeeModel, SpaceCategory, TimeSlot, Weekday } from '@/types';
@@ -47,6 +49,9 @@ export default function ListingEditorScreen() {
   const [greatFor, setGreatFor] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Local file until save; the remote URL once uploaded.
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | undefined>(undefined);
 
   // Populate once the listing arrives; the form is uncontrolled until then.
   useEffect(() => {
@@ -61,6 +66,7 @@ export default function ListingEditorScreen() {
     setSlots(existing.availability.slots);
     setDescription(existing.description);
     setGreatFor(existing.greatFor.join(', '));
+    setPhotoUrl(existing.photoUrl);
   }, [existing]);
 
   // The address lives in a private subcollection, so it loads separately and
@@ -76,6 +82,18 @@ export default function ListingEditorScreen() {
 
   function toggle<T>(list: T[], value: T): T[] {
     return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+  }
+
+  async function choosePhoto(source: 'library' | 'camera') {
+    try {
+      const picked = source === 'camera' ? await takePhoto() : await pickPhotoFromLibrary();
+      if (picked) {
+        setPhotoUri(picked.uri);
+        setError(null);
+      }
+    } catch (pickError) {
+      setError(pickError instanceof Error ? pickError.message : 'Couldn’t open your photos.');
+    }
   }
 
   async function save() {
@@ -117,6 +135,8 @@ export default function ListingEditorScreen() {
     try {
       const address = { line1: addressLine1.trim(), notes: addressNotes.trim() };
 
+      // The upload needs a space id, so a new listing is created first and the
+      // photo attached in a second write.
       if (isNew) {
         const spaceId = await createSpace(
           draft,
@@ -127,11 +147,21 @@ export default function ListingEditorScreen() {
           },
           address.line1 ? address : undefined,
         );
+
+        if (photoUri) {
+          const url = await uploadSpacePhoto(spaceId, user.uid, photoUri);
+          await updateSpace(spaceId, { photoUrl: url });
+        }
+
         router.replace(`/space/${spaceId}`);
       } else {
         await updateSpace(id, draft);
         if (address.line1) {
           await setSpaceAddress(id, address);
+        }
+        if (photoUri) {
+          const url = await uploadSpacePhoto(id, user.uid, photoUri);
+          await updateSpace(id, { photoUrl: url });
         }
         router.back();
       }
@@ -169,6 +199,41 @@ export default function ListingEditorScreen() {
       </Text>
 
       <Card style={styles.card}>
+        <View>
+          <Text variant="eyebrow" color={Colors.inkFaint}>
+            Photo
+          </Text>
+          <View style={styles.photoFrame}>
+            <SpaceImage
+              photoUrl={photoUri ?? photoUrl}
+              emoji={CATEGORY_EMOJI[category]}
+              category={category}
+              height={170}
+              emojiSize={56}
+            />
+          </View>
+          <View style={styles.photoActions}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => choosePhoto('library')}
+              style={({ pressed }) => [styles.photoButton, pressed && styles.pressed]}>
+              <Text variant="label">🖼 Choose photo</Text>
+            </Pressable>
+            {Platform.OS !== 'web' && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => choosePhoto('camera')}
+                style={({ pressed }) => [styles.photoButton, pressed && styles.pressed]}>
+                <Text variant="label">📷 Take photo</Text>
+              </Pressable>
+            )}
+          </View>
+          <Text variant="caption" style={styles.photoHint}>
+            A real photo does more than anything else here. Without one the listing shows the
+            category tile.
+          </Text>
+        </View>
+
         <Field label="Name" value={name} onChangeText={setName} placeholder="Rowhouse Roasters" />
 
         <View>
@@ -343,6 +408,32 @@ const styles = StyleSheet.create({
   multiline: {
     minHeight: 90,
     textAlignVertical: 'top',
+  },
+  photoFrame: {
+    marginTop: Spacing.xs,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    borderRadius: Radii.md,
+    overflow: 'hidden',
+  },
+  photoActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+  photoButton: {
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: Radii.pill,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    backgroundColor: Colors.surface,
+  },
+  pressed: {
+    opacity: 0.75,
+  },
+  photoHint: {
+    marginTop: Spacing.sm,
   },
   privateBlock: {
     gap: Spacing.md,
