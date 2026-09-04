@@ -9,6 +9,7 @@ import {
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { getAuthInstance, isFirebaseConfigured } from '@/lib/firebase';
+import { createUserProfile } from '@/lib/users';
 
 type AuthValue = {
   user: User | null;
@@ -81,6 +82,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             password,
           );
           await updateProfile(credential.user, { displayName: name.trim() });
+          // The profile document backs the role that decides where the app
+          // opens; without it a new account has no server-side identity.
+          await createUserProfile(credential.user.uid, name.trim(), 'Philadelphia');
           // onAuthStateChanged fires before the profile update lands, so push
           // the updated user through explicitly.
           setUser({ ...credential.user, displayName: name.trim() } as User);

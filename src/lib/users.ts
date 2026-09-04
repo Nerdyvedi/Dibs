@@ -1,0 +1,55 @@
+import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+
+import { getDb } from '@/lib/firebase';
+import type { UserProfile, UserRole } from '@/types';
+
+/**
+ * The user document. `role` decides which half of the product someone lands
+ * in — it is a preference, not a permission. Every actual authorization comes
+ * from ownership of the documents involved, so flipping this grants nothing.
+ */
+export function watchUserProfile(
+  uid: string,
+  onChange: (profile: UserProfile | null) => void,
+  onError: (error: Error) => void,
+): () => void {
+  return onSnapshot(
+    doc(getDb(), 'users', uid),
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        onChange(null);
+        return;
+      }
+      const data = snapshot.data();
+      onChange({
+        uid,
+        name: data.name ?? '',
+        role: (data.role ?? 'organizer') as UserRole,
+        city: data.city ?? '',
+      });
+    },
+    (error) => onError(error),
+  );
+}
+
+/** Called after sign-up so the account has a profile from the start. */
+export async function createUserProfile(
+  uid: string,
+  name: string,
+  city: string,
+): Promise<void> {
+  await setDoc(
+    doc(getDb(), 'users', uid),
+    { name, city, role: 'organizer' satisfies UserRole, createdAt: serverTimestamp() },
+    { merge: true },
+  );
+}
+
+/**
+ * Set when someone publishes their first listing. Existing hosts who also
+ * organize keep `both`, so switching sides never downgrades them.
+ */
+export async function markAsHost(uid: string, currentRole: UserRole | undefined): Promise<void> {
+  const role: UserRole = currentRole === 'organizer' ? 'both' : (currentRole ?? 'host');
+  await setDoc(doc(getDb(), 'users', uid), { role }, { merge: true });
+}

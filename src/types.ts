@@ -135,6 +135,22 @@ export function counterpartOf(thread: Thread, uid: string): { name: string; side
 
 export type ProfileRole = 'organizer' | 'owner';
 
+/**
+ * Which side of the product someone uses. `both` is common and expected — a
+ * café owner who also runs events is one account, not two.
+ *
+ * This decides where the app opens, nothing more. Authorization always comes
+ * from ownership of the document being touched.
+ */
+export type UserRole = 'organizer' | 'host' | 'both';
+
+export interface UserProfile {
+  uid: string;
+  name: string;
+  role: UserRole;
+  city: string;
+}
+
 export interface UpcomingEvent {
   id: string;
   title: string;

@@ -27,7 +27,14 @@ export default function MessagesScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const { data: allThreads, loading, error } = useThreads(user?.uid);
+  const { data: everyThread, loading, error } = useThreads(user?.uid);
+
+  // Requests for spaces this account hosts live in the hosting area instead,
+  // so the two roles never share one inbox.
+  const allThreads = useMemo(
+    () => everyThread.filter((thread) => thread.organizerId === user?.uid),
+    [everyThread, user?.uid],
+  );
 
   const threads = useMemo(() => {
     if (filter === 'all') return allThreads;

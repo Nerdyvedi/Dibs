@@ -6,12 +6,13 @@ import {
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { Colors, Fonts } from '@/constants/theme';
+import { useUserProfile } from '@/hooks/use-user-profile';
 import { AuthProvider, useAuth } from '@/state/auth';
 import { FavouritesProvider } from '@/state/favourites';
 
@@ -43,6 +44,22 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { user, initializing } = useAuth();
+  const { data: profile, loading: loadingProfile } = useUserProfile(user?.uid);
+
+  // Hosts open the app on the hosting side. Only on the first load of a
+  // session — after that, switching to browsing has to stick.
+  const hasLanded = useRef(false);
+  const isHost = profile?.role === 'host' || profile?.role === 'both';
+  const shouldLandOnHosting = Boolean(user) && !loadingProfile && isHost && !hasLanded.current;
+
+  useEffect(() => {
+    if (user && !loadingProfile) {
+      hasLanded.current = true;
+    }
+    if (!user) {
+      hasLanded.current = false;
+    }
+  }, [user, loadingProfile]);
 
   useEffect(() => {
     // Hold the splash until the persisted session is restored, so a signed-in
@@ -54,6 +71,10 @@ function RootNavigator() {
 
   if (initializing) {
     return null;
+  }
+
+  if (shouldLandOnHosting) {
+    return <Redirect href="/host" />;
   }
 
   return (
@@ -71,8 +92,10 @@ function RootNavigator() {
 
       <Stack.Protected guard={!!user}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="host" options={{ headerShown: false }} />
         <Stack.Screen name="space/[id]" options={{ title: 'Space' }} />
         <Stack.Screen name="thread/[id]" options={{ title: 'Conversation' }} />
+        <Stack.Screen name="request/[spaceId]" options={{ title: 'Request' }} />
       </Stack.Protected>
     </Stack>
   );
