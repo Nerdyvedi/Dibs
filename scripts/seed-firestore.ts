@@ -41,7 +41,11 @@ async function main() {
 
   const app = initializeApp(config);
   const auth = getAuth(app);
-  const db = getFirestore(app);
+
+  // Matches the app: a project whose database has an explicit name needs it
+  // here too, or the writes land nowhere.
+  const databaseId = process.env.EXPO_PUBLIC_FIREBASE_DB_ID;
+  const db = databaseId ? getFirestore(app, databaseId) : getFirestore(app);
 
   const credential = await signInWithEmailAndPassword(auth, email, password);
   console.log(`Signed in as ${credential.user.email} (${credential.user.uid})`);

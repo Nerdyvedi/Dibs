@@ -21,6 +21,15 @@ const firebaseConfig: FirebaseOptions = {
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
 };
 
+/**
+ * Firestore's special default database is addressed as "(default)", which is
+ * what the SDK assumes. A database created with an explicit id — including one
+ * literally named "default" — is a different database, and asking for the
+ * wrong one fails with NOT_FOUND rather than anything descriptive. Set this
+ * when your project's database has a name.
+ */
+const databaseId = process.env.EXPO_PUBLIC_FIREBASE_DB_ID;
+
 const REQUIRED_KEYS = ['apiKey', 'authDomain', 'projectId', 'appId'] as const;
 
 /** True when the app has enough config to talk to Firebase. */
@@ -61,7 +70,7 @@ export function getAuthInstance(): Auth {
 
 export function getDb(): Firestore {
   assertConfigured();
-  firestoreInstance ??= getFirestore(app);
+  firestoreInstance ??= databaseId ? getFirestore(app, databaseId) : getFirestore(app);
   return firestoreInstance;
 }
 

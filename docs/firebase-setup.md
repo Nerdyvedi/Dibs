@@ -27,6 +27,17 @@ EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
 EXPO_PUBLIC_FIREBASE_APP_ID=1:...:web:...
 ```
 
+If the console shows your database with a name other than `(default)` —
+including one literally called `default` — add its id as well:
+
+```
+EXPO_PUBLIC_FIREBASE_DB_ID=default
+```
+
+Firestore's implicit default database is addressed as `(default)`, and the SDK
+assumes it. A named database is a different database; asking for the wrong one
+fails with an unhelpful `NOT_FOUND` on every read and write.
+
 `.env.local` is gitignored. These values are not secrets — Firebase web config
 is visible in any client bundle, and access is enforced by security rules, not
 by hiding the config. They stay out of the repo because they differ per

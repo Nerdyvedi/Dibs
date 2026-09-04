@@ -45,7 +45,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "seed": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/seed-firestore.ts"
+    "seed": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/seed-firestore.ts",
+    "diagnose": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/diagnose-firestore.ts"
   },
   "private": true
 }
