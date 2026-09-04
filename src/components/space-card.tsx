@@ -18,22 +18,49 @@ type SpaceCardProps = {
 
 export function SpaceCard({ space, favourited, onPress, onToggleFavourite }: SpaceCardProps) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-      <View style={styles.hero}>
-        <SpaceImage
-          photoUrl={space.photoUrl}
-          emoji={space.emoji}
-          category={space.category}
-          height={150}
-        />
-        <Badge
-          label={CATEGORY_LABELS[space.category]}
-          tint={Colors.brand}
-          style={styles.categoryBadge}
-        />
+    /**
+     * The favourite control overlays the card but is a sibling of it, not a
+     * child. React Native Web renders each Pressable with a button role as a
+     * real <button>, and a button inside a button is invalid HTML — it breaks
+     * hydration and leaves the inner control unreachable to screen readers.
+     */
+    <View style={styles.wrapper}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${space.name}, ${space.neighbourhood}`}
+        onPress={onPress}
+        style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+        <View style={styles.hero}>
+          <SpaceImage
+            photoUrl={space.photoUrl}
+            emoji={space.emoji}
+            category={space.category}
+            height={150}
+          />
+          <Badge
+            label={CATEGORY_LABELS[space.category]}
+            tint={Colors.brand}
+            style={styles.categoryBadge}
+          />
+        </View>
+
+        <View style={styles.body}>
+          <Text variant="spaceName">{space.name}</Text>
+          <Text variant="caption">
+            📍 {space.neighbourhood}, {space.city}
+          </Text>
+          <View style={styles.badges}>
+            <Badge label={`👥 up to ${space.capacity}`} tint={CategoryTints[space.category]} />
+            <Badge
+              label={`${FEE_EMOJI[space.fee.model]} ${feeLabel(space.fee)}`}
+              tint={StatusTints[space.fee.model]}
+            />
+            <Badge label={formatAvailability(space.availability)} />
+          </View>
+        </View>
+      </Pressable>
+
+      {onToggleFavourite && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={favourited ? 'Remove from favourites' : 'Save to favourites'}
@@ -42,27 +69,15 @@ export function SpaceCard({ space, favourited, onPress, onToggleFavourite }: Spa
           style={styles.heart}>
           <RNText style={styles.heartGlyph}>{favourited ? '♥' : '♡'}</RNText>
         </Pressable>
-      </View>
-
-      <View style={styles.body}>
-        <Text variant="spaceName">{space.name}</Text>
-        <Text variant="caption">
-          📍 {space.neighbourhood}, {space.city}
-        </Text>
-        <View style={styles.badges}>
-          <Badge label={`👥 up to ${space.capacity}`} tint={CategoryTints[space.category]} />
-          <Badge
-            label={`${FEE_EMOJI[space.fee.model]} ${feeLabel(space.fee)}`}
-            tint={StatusTints[space.fee.model]}
-          />
-          <Badge label={formatAvailability(space.availability)} />
-        </View>
-      </View>
-    </Pressable>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrapper: {
+    position: 'relative',
+  },
   card: {
     backgroundColor: Colors.surface,
     borderWidth: Border.width,
