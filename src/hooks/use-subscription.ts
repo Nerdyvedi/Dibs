@@ -5,6 +5,13 @@ export type Subscription<T> = {
   loading: boolean;
   /** Presentable message; Firestore's own errors are not. */
   error: string | null;
+  /**
+   * True when the result came from the local cache rather than the server.
+   * Firestore resolves listeners from cache when the backend is unreachable,
+   * so an empty result is ambiguous — "nothing exists" and "cannot connect"
+   * look identical without this.
+   */
+  fromCache: boolean;
 };
 
 function toMessage(error: Error): string {
@@ -26,7 +33,10 @@ function toMessage(error: Error): string {
  */
 export function useSubscription<T>(
   subscribe:
-    | ((onChange: (value: T) => void, onError: (error: Error) => void) => () => void)
+    | ((
+        onChange: (value: T, fromCache?: boolean) => void,
+        onError: (error: Error) => void,
+      ) => () => void)
     | null,
   deps: readonly unknown[],
   initial: T,
@@ -34,6 +44,7 @@ export function useSubscription<T>(
   const [data, setData] = useState<T>(initial);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [fromCache, setFromCache] = useState(false);
 
   useEffect(() => {
     if (!subscribe) {
@@ -45,8 +56,9 @@ export function useSubscription<T>(
     setError(null);
 
     const unsubscribe = subscribe(
-      (value) => {
+      (value, cached = false) => {
         setData(value);
+        setFromCache(cached);
         setLoading(false);
       },
       (subscriptionError) => {
@@ -59,5 +71,5 @@ export function useSubscription<T>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
-  return { data, loading, error };
+  return { data, loading, error, fromCache };
 }

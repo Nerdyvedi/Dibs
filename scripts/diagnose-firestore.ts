@@ -39,8 +39,10 @@ async function main() {
   // The special default database is addressed as "(default)". A database
   // literally named "default" is a different database, and asking for the
   // wrong one returns NOT_FOUND.
-  const databaseId = process.env.FIRESTORE_DB_ID;
-  console.log('databaseId    :', databaseId ?? '(default)');
+  // Same variable the app reads, so this reports what the app would do.
+  // FIRESTORE_DB_ID stays available to override it for a one-off comparison.
+  const databaseId = process.env.FIRESTORE_DB_ID ?? process.env.EXPO_PUBLIC_FIREBASE_DB_ID;
+  console.log('databaseId    :', databaseId ?? '(default) — EXPO_PUBLIC_FIREBASE_DB_ID is unset');
 
   const app = initializeApp(config);
   const auth = getAuth(app);

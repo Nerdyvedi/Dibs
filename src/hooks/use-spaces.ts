@@ -10,7 +10,7 @@ const NO_SPACES: Space[] = [];
 /** Every listing in a city. */
 export function useSpaces(city: string): Subscription<Space[]> {
   const subscribe = useCallback(
-    (onChange: (spaces: Space[]) => void, onError: (error: Error) => void) =>
+    (onChange: (spaces: Space[], fromCache?: boolean) => void, onError: (error: Error) => void) =>
       watchSpaces(city, onChange, onError),
     [city],
   );

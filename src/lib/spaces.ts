@@ -58,7 +58,7 @@ function toSpace(snapshot: QueryDocumentSnapshot<DocumentData>): Space {
  */
 export function watchSpaces(
   city: string,
-  onChange: (spaces: Space[]) => void,
+  onChange: (spaces: Space[], fromCache: boolean) => void,
   onError: (error: Error) => void,
 ): () => void {
   const spaces = query(collection(getDb(), 'spaces'), where('city', '==', city));
@@ -66,7 +66,10 @@ export function watchSpaces(
   return onSnapshot(
     spaces,
     (snapshot) =>
-      onChange(snapshot.docs.map(toSpace).sort((a, b) => a.name.localeCompare(b.name))),
+      onChange(
+        snapshot.docs.map(toSpace).sort((a, b) => a.name.localeCompare(b.name)),
+        snapshot.metadata.fromCache,
+      ),
     (error) => onError(error),
   );
 }

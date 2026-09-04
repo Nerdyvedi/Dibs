@@ -49,7 +49,11 @@ export default function FindASpaceScreen() {
   const [days, setDays] = useState<Weekday[]>([]);
   const [slots, setSlots] = useState<TimeSlot[]>([]);
 
-  const { data: allSpaces, loading, error } = useSpaces(PROFILE.city);
+  const { data: allSpaces, loading, error, fromCache } = useSpaces(PROFILE.city);
+
+  // An empty result served from cache means the backend is unreachable, not
+  // that the city has no spaces. Saying "nothing here" would be a lie.
+  const offline = fromCache && allSpaces.length === 0;
 
   // Neighbourhoods come from the listings that exist rather than a fixed list,
   // so the filter never offers an area with nothing in it.
@@ -100,6 +104,8 @@ export default function FindASpaceScreen() {
             <Text variant="caption" style={styles.subtitle}>
               {loading
                 ? `Loading spaces in ${PROFILE.city}…`
+                : offline
+                  ? 'Offline — showing cached data'
                 : `${spaces.length} of ${allSpaces.length} space${allSpaces.length === 1 ? '' : 's'} in ${PROFILE.city}`}
             </Text>
 
@@ -207,9 +213,11 @@ export default function FindASpaceScreen() {
             ) : (
               <Text variant="body" color={error ? Colors.accent : Colors.inkMuted}>
                 {error ??
-                  (allSpaces.length === 0
-                    ? `No spaces in ${PROFILE.city} yet. Run npm run seed to load the starter listings.`
-                    : 'Nothing matches those filters — try widening them.')}
+                  (offline
+                    ? `Can’t reach Firestore, so this is showing cached data. Check your connection, and that EXPO_PUBLIC_FIREBASE_DB_ID matches the database in the Firebase console.`
+                    : allSpaces.length === 0
+                      ? `No spaces in ${PROFILE.city} yet. Run npm run seed to load the starter listings.`
+                      : 'Nothing matches those filters — try widening them.')}
               </Text>
             )}
           </View>
