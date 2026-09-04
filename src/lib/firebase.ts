@@ -74,4 +74,13 @@ export function getDb(): Firestore {
   return firestoreInstance;
 }
 
+/**
+ * What the bundle actually resolved at build time. Surfaced in the UI when a
+ * connection fails, because EXPO_PUBLIC_* values are inlined during the build
+ * and a stale bundle is indistinguishable from a bad config otherwise.
+ */
+export function firebaseTarget(): string {
+  return `${firebaseConfig.projectId ?? 'no project'} / ${databaseId ?? '(default)'}`;
+}
+
 export { app };

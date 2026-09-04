@@ -17,6 +17,7 @@ import { Colors, Spacing } from '@/constants/theme';
 import { CATEGORY_EMOJI, CATEGORY_LABELS, PROFILE } from '@/data/mock';
 import { useGridColumns } from '@/hooks/use-breakpoint';
 import { useSpaces } from '@/hooks/use-spaces';
+import { firebaseTarget } from '@/lib/firebase';
 import {
   TIME_SLOTS,
   TIME_SLOT_LABELS,
@@ -214,7 +215,7 @@ export default function FindASpaceScreen() {
               <Text variant="body" color={error ? Colors.accent : Colors.inkMuted}>
                 {error ??
                   (offline
-                    ? `Can’t reach Firestore, so this is showing cached data. Check your connection, and that EXPO_PUBLIC_FIREBASE_DB_ID matches the database in the Firebase console.`
+                    ? `Can’t reach Firestore, so this is showing cached data.\n\nThis bundle is targeting ${firebaseTarget()} — it must match the database in the Firebase console. Rebuild after changing .env.local.`
                     : allSpaces.length === 0
                       ? `No spaces in ${PROFILE.city} yet. Run npm run seed to load the starter listings.`
                       : 'Nothing matches those filters — try widening them.')}

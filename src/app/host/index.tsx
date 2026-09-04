@@ -15,7 +15,7 @@ import { useAuth } from '@/state/auth';
 
 export default function HostDashboardScreen() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
 
   const { data: listings, loading: loadingListings } = useMySpaces(user?.uid);
   const { data: threads } = useThreads(user?.uid);
@@ -56,6 +56,7 @@ export default function HostDashboardScreen() {
             onPress={() => router.push('/host/onboarding')}
           />
         </Card>
+        <AccountFooter email={user?.email} onSignOut={signOut} />
       </Screen>
     );
   }
@@ -139,8 +140,23 @@ export default function HostDashboardScreen() {
         style={styles.addListing}
         onPress={() => router.push('/host/onboarding')}
       />
-      <View style={styles.footer} />
+
+      <AccountFooter email={user?.email} onSignOut={signOut} />
     </Screen>
+  );
+}
+
+/** Who you are signed in as, and the way out. */
+function AccountFooter({ email, onSignOut }: { email?: string | null; onSignOut: () => void }) {
+  return (
+    <View style={styles.account}>
+      {email && (
+        <Text variant="caption" style={styles.accountEmail}>
+          Signed in as {email}
+        </Text>
+      )}
+      <Button label="Sign out" variant="secondary" onPress={onSignOut} />
+    </View>
   );
 }
 
@@ -231,7 +247,12 @@ const styles = StyleSheet.create({
   addListing: {
     marginTop: Spacing.sm,
   },
-  footer: {
-    height: Spacing.xxxl,
+  account: {
+    marginTop: Spacing.xl,
+    marginBottom: Spacing.xxxl,
+    gap: Spacing.sm,
+  },
+  accountEmail: {
+    textAlign: 'center',
   },
 });
