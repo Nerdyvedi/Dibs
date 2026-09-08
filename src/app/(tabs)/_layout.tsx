@@ -1,12 +1,10 @@
 import { Tabs } from 'expo-router/js-tabs';
 
 import { TabBar } from '@/components/tab-bar';
-import { useIsWide } from '@/hooks/use-breakpoint';
 import { useThreads } from '@/hooks/use-threads';
 import { useAuth } from '@/state/auth';
 
 export default function TabsLayout() {
-  const isWide = useIsWide();
   const { user } = useAuth();
   const { data: threads } = useThreads(user?.uid);
 
@@ -21,9 +19,10 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        // On a desktop browser the mustard bar belongs across the top, the way
-        // the mockups draw it. Bottom tabs are a phone convention.
-        tabBarPosition: isWide ? 'top' : 'bottom',
+        // Top on every size. Bottom tabs are the phone convention, but this
+        // app is used on both and a bar that moves between viewports makes the
+        // same product feel like two.
+        tabBarPosition: 'top',
       }}
       tabBar={(props) => <TabBar {...props} />}>
       <Tabs.Screen name="index" options={{ title: 'Spaces' }} />

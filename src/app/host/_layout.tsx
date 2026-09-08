@@ -1,7 +1,6 @@
 import { Tabs } from 'expo-router/js-tabs';
 
 import { TabBar } from '@/components/tab-bar';
-import { useIsWide } from '@/hooks/use-breakpoint';
 import { useThreads } from '@/hooks/use-threads';
 import { useAuth } from '@/state/auth';
 
@@ -13,7 +12,6 @@ import { useAuth } from '@/state/auth';
  * Same account and same session throughout; only the navigation differs.
  */
 export default function HostLayout() {
-  const isWide = useIsWide();
   const { user } = useAuth();
   const { data: threads } = useThreads(user?.uid);
 
@@ -24,7 +22,8 @@ export default function HostLayout() {
 
   return (
     <Tabs
-      screenOptions={{ headerShown: false, tabBarPosition: isWide ? 'top' : 'bottom' }}
+      // Top on every size, so the app reads the same on a phone and a laptop.
+      screenOptions={{ headerShown: false, tabBarPosition: 'top' }}
       tabBar={(props) => (
         <TabBar {...props} glyphs={{ index: '🏠', listings: '🗂️', messages: '📥' }} />
       )}>

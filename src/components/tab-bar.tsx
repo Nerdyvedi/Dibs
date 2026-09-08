@@ -43,13 +43,7 @@ export function TabBar({ state, descriptors, navigation, glyphs }: TabBarProps) 
   );
 
   return (
-    <View
-      style={[
-        styles.bar,
-        isWide
-          ? { paddingTop: insets.top + Spacing.sm, borderBottomWidth: 1 }
-          : { paddingBottom: insets.bottom || Spacing.sm, borderTopWidth: 1 },
-      ]}>
+    <View style={[styles.bar, { paddingTop: insets.top + Spacing.sm }]}>
       <View style={[styles.inner, isWide && styles.innerWide]}>
         {isWide && (
           <Text variant="spaceName" style={styles.wordmark}>
@@ -114,9 +108,10 @@ export function TabBar({ state, descriptors, navigation, glyphs }: TabBarProps) 
 
 const styles = StyleSheet.create({
   bar: {
-    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xs,
     paddingHorizontal: Spacing.md,
     backgroundColor: Colors.surface,
+    borderBottomWidth: 1,
     borderColor: '#E5DED4',
   },
   inner: {
