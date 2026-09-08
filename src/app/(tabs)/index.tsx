@@ -9,22 +9,17 @@ import {
   View,
 } from 'react-native';
 
+import { FilterSheet } from '@/components/filter-sheet';
 import { SpaceCard } from '@/components/space-card';
 import { Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
-import { Colors, Spacing } from '@/constants/theme';
+import { Border, Colors, Radii, Spacing } from '@/constants/theme';
 import { CATEGORY_EMOJI, CATEGORY_LABELS, PROFILE } from '@/data/mock';
 import { useGridColumns } from '@/hooks/use-breakpoint';
 import { useSpaces } from '@/hooks/use-spaces';
 import { firebaseTarget } from '@/lib/firebase';
-import {
-  TIME_SLOTS,
-  TIME_SLOT_LABELS,
-  WEEKDAYS,
-  WEEKDAY_LABELS,
-  matchesAvailability,
-} from '@/lib/availability';
+import { matchesAvailability } from '@/lib/availability';
 import { useFavourites } from '@/state/favourites';
 import type { SpaceCategory, TimeSlot, Weekday } from '@/types';
 
@@ -49,6 +44,7 @@ export default function FindASpaceScreen() {
   const [neighbourhood, setNeighbourhood] = useState<string | null>(null);
   const [days, setDays] = useState<Weekday[]>([]);
   const [slots, setSlots] = useState<TimeSlot[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const { data: allSpaces, loading, error, fromCache } = useSpaces(PROFILE.city);
 
@@ -77,11 +73,11 @@ export default function FindASpaceScreen() {
     return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
   }
 
-  const hasFilters =
-    category !== 'all' || neighbourhood !== null || days.length > 0 || slots.length > 0;
+  // Category lives in the always-visible row, so it isn't counted here.
+  const activeFilters =
+    (neighbourhood ? 1 : 0) + (days.length > 0 ? 1 : 0) + (slots.length > 0 ? 1 : 0);
 
   function clearFilters() {
-    setCategory('all');
     setNeighbourhood(null);
     setDays([]);
     setSlots([]);
@@ -110,90 +106,39 @@ export default function FindASpaceScreen() {
                 : `${spaces.length} of ${allSpaces.length} space${allSpaces.length === 1 ? '' : 's'} in ${PROFILE.city}`}
             </Text>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filters}>
-              {CATEGORY_FILTERS.map((value) => (
-                <Pill
-                  key={value}
-                  label={
-                    value === 'all' ? 'All' : `${CATEGORY_EMOJI[value]} ${CATEGORY_LABELS[value]}`
-                  }
-                  selected={category === value}
-                  onPress={() => setCategory(value)}
-                />
-              ))}
-            </ScrollView>
-
-            {neighbourhoods.length > 1 && (
-              <>
-                <Text variant="eyebrow" color={Colors.inkFaint} style={styles.filterLabel}>
-                  Where
-                </Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.filters}>
+            <View style={styles.filterRow}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filters}>
+                {CATEGORY_FILTERS.map((value) => (
                   <Pill
-                    label="Anywhere"
-                    selected={neighbourhood === null}
-                    onPress={() => setNeighbourhood(null)}
+                    key={value}
+                    label={
+                      value === 'all' ? 'All' : `${CATEGORY_EMOJI[value]} ${CATEGORY_LABELS[value]}`
+                    }
+                    selected={category === value}
+                    onPress={() => setCategory(value)}
                   />
-                  {neighbourhoods.map((area) => (
-                    <Pill
-                      key={area}
-                      label={area}
-                      selected={neighbourhood === area}
-                      onPress={() => setNeighbourhood(area)}
-                    />
-                  ))}
-                </ScrollView>
-              </>
-            )}
+                ))}
+              </ScrollView>
 
-            <View style={styles.labelRow}>
-              <Text variant="eyebrow" color={Colors.inkFaint}>
-                On these days
-              </Text>
-              {hasFilters && (
-                <Pressable accessibilityRole="button" onPress={clearFilters} hitSlop={8}>
-                  <Text variant="label" color={Colors.eyebrow}>
-                    Clear filters
-                  </Text>
-                </Pressable>
-              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  activeFilters > 0 ? `Filters, ${activeFilters} active` : 'Filters'
+                }
+                onPress={() => setFiltersOpen(true)}
+                style={({ pressed }) => [
+                  styles.filterButton,
+                  activeFilters > 0 && styles.filterButtonActive,
+                  pressed && styles.pressed,
+                ]}>
+                <Text variant="label">
+                  ⚙︎ Filters{activeFilters > 0 ? ` · ${activeFilters}` : ''}
+                </Text>
+              </Pressable>
             </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filters}>
-              {WEEKDAYS.map((day) => (
-                <Pill
-                  key={day}
-                  label={WEEKDAY_LABELS[day]}
-                  selected={days.includes(day)}
-                  onPress={() => setDays((current) => toggle(current, day))}
-                />
-              ))}
-            </ScrollView>
-
-            <Text variant="eyebrow" color={Colors.inkFaint} style={styles.filterLabel}>
-              At these times
-            </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filters}>
-              {TIME_SLOTS.map((slot) => (
-                <Pill
-                  key={slot}
-                  label={TIME_SLOT_LABELS[slot]}
-                  selected={slots.includes(slot)}
-                  onPress={() => setSlots((current) => toggle(current, slot))}
-                />
-              ))}
-            </ScrollView>
           </View>
         }
         renderItem={({ item }) => (
@@ -224,6 +169,20 @@ export default function FindASpaceScreen() {
           </View>
         }
       />
+
+      <FilterSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        neighbourhoods={neighbourhoods}
+        neighbourhood={neighbourhood}
+        onNeighbourhood={setNeighbourhood}
+        days={days}
+        onToggleDay={(day) => setDays((current) => toggle(current, day))}
+        slots={slots}
+        onToggleSlot={(slot) => setSlots((current) => toggle(current, slot))}
+        resultCount={spaces.length}
+        onClear={clearFilters}
+      />
     </Screen>
   );
 }
@@ -245,14 +204,25 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.sm,
     paddingRight: Spacing.lg,
   },
-  filterLabel: {
-    marginTop: Spacing.lg,
-  },
-  labelRow: {
+  filterRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: Spacing.sm,
     marginTop: Spacing.lg,
+  },
+  filterButton: {
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radii.pill,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    backgroundColor: Colors.surface,
+  },
+  filterButtonActive: {
+    backgroundColor: Colors.brandSoft,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   separator: {
     height: Spacing.lg,
