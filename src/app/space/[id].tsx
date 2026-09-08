@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { PageNav } from '@/components/page-nav';
 import { SpaceImage } from '@/components/space-image';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -57,6 +58,7 @@ export default function SpaceDetailScreen() {
   return (
     <Screen scroll edges={[]} contentStyle={styles.screen}>
       <Stack.Screen options={{ title: space.name }} />
+      <PageNav />
 
       <View style={isWide ? styles.columns : undefined}>
         <View style={isWide ? styles.mainColumn : undefined}>

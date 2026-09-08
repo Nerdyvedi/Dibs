@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { PageNav } from '@/components/page-nav';
 import { SpaceImage } from '@/components/space-image';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -192,6 +193,7 @@ export default function ListingEditorScreen() {
   return (
     <Screen scroll maxWidth={MaxFormWidth} contentStyle={styles.screen}>
       <Stack.Screen options={{ title: isNew ? 'List a space' : 'Edit listing' }} />
+      <PageNav fallback="/host" />
 
       <Text variant="display">{isNew ? 'List your space ✦' : 'Edit your listing'}</Text>
       <Text variant="body" color={Colors.inkMuted} style={styles.intro}>

@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { PageNav } from '@/components/page-nav';
 import { EventGallery } from '@/components/event-gallery';
 import { InstagramLink } from '@/components/instagram-link';
 import { Avatar } from '@/components/ui/avatar';
@@ -61,6 +62,7 @@ export default function PublicProfileScreen() {
   return (
     <Screen scroll maxWidth={MaxFormWidth} contentStyle={styles.screen}>
       <Stack.Screen options={{ title: name }} />
+      <PageNav />
 
       <Card>
         <Avatar initial={name.charAt(0)} size={56} tint={Colors.brand} />

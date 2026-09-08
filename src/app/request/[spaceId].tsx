@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { PageNav } from '@/components/page-nav';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
@@ -87,6 +88,7 @@ export default function RequestSpaceScreen() {
   return (
     <Screen scroll maxWidth={MaxFormWidth} contentStyle={styles.screen}>
       <Stack.Screen options={{ title: `Request ${space.name}` }} />
+      <PageNav />
 
       <Text variant="display">Tell {space.owner.name} about it ✦</Text>
       <Text variant="body" color={Colors.inkMuted} style={styles.intro}>
