@@ -34,13 +34,18 @@ export function TabBar({ state, descriptors, navigation, glyphs }: TabBarProps) 
   const insets = useSafeAreaInsets();
   const isWide = useIsWide();
 
-  // A screen marked `href: null` is reachable by navigation but is not a tab.
-  // The navigator keeps it in state regardless, so a custom tab bar has to
-  // filter it out — otherwise routes like listing/[id] appear as tabs.
+  /**
+   * A screen marked `href: null` is reachable by navigation but is not a tab.
+   * expo-router does not pass `href` down — it rewrites the option into
+   * `tabBarItemStyle: { display: 'none' }`, which the stock tab bar honours.
+   * A custom bar has to read the same signal, or routes like listing/[id] and
+   * onboarding show up as tabs.
+   */
   const activeKey = state.routes[state.index]?.key;
-  const routes = state.routes.filter(
-    (route) => (descriptors[route.key].options as { href?: unknown }).href !== null,
-  );
+  const routes = state.routes.filter((route) => {
+    const { tabBarItemStyle } = descriptors[route.key].options;
+    return StyleSheet.flatten(tabBarItemStyle)?.display !== 'none';
+  });
 
   return (
     <View style={[styles.bar, { paddingTop: insets.top + Spacing.sm }]}>
