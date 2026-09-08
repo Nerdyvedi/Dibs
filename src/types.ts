@@ -147,6 +147,8 @@ export type UserRole = 'organizer' | 'host' | 'both';
 export interface UserProfile {
   uid: string;
   name: string;
+  /** Written by the person; empty until they fill it in. */
+  bio: string;
   role: UserRole;
   city: string;
 }

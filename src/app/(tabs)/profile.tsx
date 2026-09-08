@@ -1,5 +1,8 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+
+import { ProfileEditor } from '@/components/profile-editor';
 
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -10,7 +13,9 @@ import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing } from '@/constants/theme';
 import { PROFILE } from '@/data/mock';
 import { useMySpaces, useSpaces } from '@/hooks/use-spaces';
+import { useThreads } from '@/hooks/use-threads';
 import { useUserProfile } from '@/hooks/use-user-profile';
+import { updateUserProfile } from '@/lib/users';
 import { useAuth } from '@/state/auth';
 import { useFavourites } from '@/state/favourites';
 
@@ -22,12 +27,24 @@ export default function ProfileScreen() {
 
   const { data: spaces } = useSpaces(profile?.city || PROFILE.city);
   const { data: myListings } = useMySpaces(user?.uid);
+  const { data: threads } = useThreads(user?.uid);
+  const [editing, setEditing] = useState(false);
 
   const favourites = spaces.filter((space) => favouriteIds.includes(space.id));
-  // Stats and upcoming events are still placeholder; the name comes from the
-  // real signed-in account.
-  const displayName = user?.displayName?.trim() || profile?.name || PROFILE.name;
+  const displayName = user?.displayName?.trim() || profile?.name || 'You';
   const hosts = myListings.length > 0;
+
+  // Everything below is counted from this account's own approved requests.
+  // These were invented numbers before, identical on every profile, which made
+  // a brand new account look like a seasoned organizer.
+  const organized = threads.filter(
+    (thread) => thread.organizerId === user?.uid && thread.status === 'approved',
+  );
+
+  const attendees = organized.reduce((total, thread) => {
+    const digits = thread.request?.headcount?.replace(/\D/g, '');
+    return total + (digits ? Number.parseInt(digits, 10) : 0);
+  }, 0);
 
   return (
     <Screen scroll contentStyle={styles.screen}>
@@ -38,16 +55,27 @@ export default function ProfileScreen() {
       <Card style={styles.identityCard}>
         <View style={styles.identityTop}>
           <Avatar initial={displayName.charAt(0)} size={56} tint={Colors.brand} />
-          <Pressable style={styles.editButton} accessibilityRole="button">
+          <Pressable
+            style={styles.editButton}
+            accessibilityRole="button"
+            onPress={() => setEditing(true)}>
             <Text variant="label">✎ Edit profile</Text>
           </Pressable>
         </View>
         <Text variant="title" style={styles.name}>
           {displayName}
         </Text>
-        <Text variant="body" color={Colors.inkMuted}>
-          {PROFILE.bio}
-        </Text>
+        {profile?.bio ? (
+          <Text variant="body" color={Colors.inkMuted}>
+            {profile.bio}
+          </Text>
+        ) : (
+          <Pressable accessibilityRole="button" onPress={() => setEditing(true)}>
+            <Text variant="body" color={Colors.inkFaint}>
+              Add a line about what you host — hosts read this when you ask for their space.
+            </Text>
+          </Pressable>
+        )}
         {user?.email && (
           <Text variant="caption" style={styles.email}>
             {user.email}
@@ -58,8 +86,8 @@ export default function ProfileScreen() {
           Public stats
         </Text>
         <View style={styles.stats}>
-          <StatTile value={PROFILE.stats.eventsOrganized} label="Events organized" />
-          <StatTile value={PROFILE.stats.totalAttendees} label="Total attendees" />
+          <StatTile value={organized.length} label="Events organized" />
+          <StatTile value={attendees} label="Guests hosted" />
           <StatTile value={favourites.length} label="Spaces saved" />
         </View>
       </Card>
@@ -87,14 +115,26 @@ export default function ProfileScreen() {
       </Card>
 
       <SectionHeading title="Upcoming events" />
-      {PROFILE.upcoming.map((event) => (
-        <Card key={event.id} style={styles.listCard} flat>
-          <Text variant="bodyStrong">{event.title}</Text>
+      {organized.length === 0 ? (
+        <Card style={styles.listCard} flat>
           <Text variant="caption">
-            {event.spaceName} · {event.date}
+            Nothing booked yet — request a space and it shows up here once the host approves.
           </Text>
         </Card>
-      ))}
+      ) : (
+        organized.map((thread) => (
+          <Card
+            key={thread.id}
+            style={styles.listCard}
+            flat
+            onPress={() => router.push(`/thread/${thread.id}`)}>
+            <Text variant="bodyStrong">{thread.request?.title}</Text>
+            <Text variant="caption">
+              {thread.spaceName} · {thread.request?.date}
+            </Text>
+          </Card>
+        ))
+      )}
 
       <SectionHeading title="Favourited spaces" />
       {favourites.length === 0 ? (
@@ -124,6 +164,17 @@ export default function ProfileScreen() {
       )}
 
       <Button label="Sign out" variant="secondary" style={styles.signOut} onPress={signOut} />
+
+      <ProfileEditor
+        visible={editing}
+        onClose={() => setEditing(false)}
+        initialName={displayName}
+        initialBio={profile?.bio ?? ''}
+        onSave={async ({ name, bio }) => {
+          if (!user) return;
+          await updateUserProfile(user.uid, { name, bio });
+        }}
+      />
     </Screen>
   );
 }

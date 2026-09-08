@@ -24,6 +24,7 @@ export function watchUserProfile(
       onChange({
         uid,
         name: data.name ?? '',
+        bio: data.bio ?? '',
         role: (data.role ?? 'organizer') as UserRole,
         city: data.city ?? '',
       });
@@ -43,6 +44,14 @@ export async function createUserProfile(
     { name, city, role: 'organizer' satisfies UserRole, createdAt: serverTimestamp() },
     { merge: true },
   );
+}
+
+/** Edits from the profile screen. */
+export async function updateUserProfile(
+  uid: string,
+  changes: { name?: string; bio?: string },
+): Promise<void> {
+  await setDoc(doc(getDb(), 'users', uid), changes, { merge: true });
 }
 
 /**
