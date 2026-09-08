@@ -83,7 +83,10 @@ export interface SpaceRequest {
   title: string;
   description: string;
   headcount: string;
+  /** Display form, e.g. "Sat, March 22". */
   date: string;
+  /** YYYY-MM-DD, so a booking can be sorted or compared without parsing prose. */
+  dateISO?: string;
   time: string;
   /** Omitted for free events. */
   ticketPrice?: string;

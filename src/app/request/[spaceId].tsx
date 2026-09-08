@@ -5,9 +5,13 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { PageNav } from '@/components/page-nav';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Field } from '@/components/ui/field';
+import { Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
+import { Stepper } from '@/components/ui/stepper';
 import { Text } from '@/components/ui/text';
+import { TimeRange, formatRange } from '@/components/ui/time-range';
 import { Colors, MaxFormWidth, Spacing } from '@/constants/theme';
 import { formatAvailability } from '@/lib/availability';
 import { useSpace } from '@/hooks/use-spaces';
@@ -15,10 +19,11 @@ import { createThread } from '@/lib/threads';
 import { useAuth } from '@/state/auth';
 
 /**
- * The structured ask. Collecting headcount, date, time and price as fields —
- * rather than letting people write a paragraph — is what lets a host decide
- * from the summary card, and what saves organizers from retyping the same
- * details for every space they approach.
+ * The structured ask. Every field a host needs in order to decide, collected
+ * as a control rather than a sentence: a calendar offering only the days the
+ * space opens, a counter capped at its capacity, and times that cannot end
+ * before they start. Free text is kept for the two things that are genuinely
+ * prose — what the event is called and what happens at it.
  */
 export default function RequestSpaceScreen() {
   const { spaceId } = useLocalSearchParams<{ spaceId: string }>();
@@ -28,18 +33,28 @@ export default function RequestSpaceScreen() {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [headcount, setHeadcount] = useState('');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
-  const [ticketPrice, setTicketPrice] = useState('');
+  const [headcount, setHeadcount] = useState(10);
+  const [date, setDate] = useState<Date | null>(null);
+  const [start, setStart] = useState<number | null>(null);
+  const [end, setEnd] = useState<number | null>(null);
+  const [paid, setPaid] = useState(false);
+  const [price, setPrice] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function submit() {
     if (!space || !user) return;
 
-    if (!title.trim() || !date.trim() || !headcount.trim()) {
-      setError('Give the event a name, a date and a rough headcount.');
+    if (!title.trim()) {
+      setError('Give the event a name.');
+      return;
+    }
+    if (!date) {
+      setError('Pick a date.');
+      return;
+    }
+    if (start === null || end === null) {
+      setError('Pick a start and end time.');
       return;
     }
 
@@ -51,12 +66,17 @@ export default function RequestSpaceScreen() {
         {
           title: title.trim(),
           description: description.trim(),
-          headcount: headcount.trim(),
-          date: date.trim(),
-          time: time.trim(),
-          // Omitted entirely for free events rather than stored as an empty
-          // string, so the request card can just check for its presence.
-          ...(ticketPrice.trim() ? { ticketPrice: ticketPrice.trim() } : {}),
+          headcount: `${headcount} ${headcount === 1 ? 'person' : 'people'}`,
+          date: date.toLocaleDateString(undefined, {
+            weekday: 'short',
+            month: 'long',
+            day: 'numeric',
+          }),
+          // Stored alongside the display string so bookings can be sorted and
+          // compared later without parsing prose back into a date.
+          dateISO: date.toISOString().slice(0, 10),
+          time: formatRange(start, end),
+          ...(paid && price.trim() ? { ticketPrice: `$${price.trim()}/ticket` } : {}),
         },
         { uid: user.uid, name: user.displayName?.trim() || 'An organizer' },
       );
@@ -80,6 +100,7 @@ export default function RequestSpaceScreen() {
     return (
       <Screen contentStyle={styles.centered}>
         <Stack.Screen options={{ title: 'Not found' }} />
+        <PageNav />
         <Text variant="heading">That space is no longer listed.</Text>
       </Screen>
     );
@@ -111,20 +132,60 @@ export default function RequestSpaceScreen() {
           multiline
           style={styles.multiline}
         />
-        <Field
-          label="Headcount"
-          value={headcount}
-          onChangeText={setHeadcount}
-          placeholder="~20 people"
-        />
-        <Field label="Date" value={date} onChangeText={setDate} placeholder="Sat March 22" />
-        <Field label="Time" value={time} onChangeText={setTime} placeholder="6:30 – 9pm" />
-        <Field
-          label="Ticket price (optional)"
-          value={ticketPrice}
-          onChangeText={setTicketPrice}
-          placeholder="$25/ticket — leave blank if free"
-        />
+
+        <View style={styles.block}>
+          <Text variant="eyebrow" color={Colors.inkFaint}>
+            How many people
+          </Text>
+          <Stepper
+            value={headcount}
+            onChange={setHeadcount}
+            min={1}
+            max={space.capacity}
+            hint={`This space holds ${space.capacity}.`}
+          />
+        </View>
+
+        <View style={styles.block}>
+          <Text variant="eyebrow" color={Colors.inkFaint}>
+            Which day
+          </Text>
+          <DatePicker value={date} onChange={setDate} allowedDays={space.availability.days} />
+        </View>
+
+        <View style={styles.block}>
+          <Text variant="eyebrow" color={Colors.inkFaint}>
+            What time
+          </Text>
+          <TimeRange
+            start={start}
+            end={end}
+            onChange={(nextStart, nextEnd) => {
+              setStart(nextStart);
+              setEnd(nextEnd);
+            }}
+          />
+        </View>
+
+        <View style={styles.block}>
+          <Text variant="eyebrow" color={Colors.inkFaint}>
+            Tickets
+          </Text>
+          <View style={styles.pills}>
+            <Pill label="Free to attend" selected={!paid} onPress={() => setPaid(false)} />
+            <Pill label="Ticketed" selected={paid} onPress={() => setPaid(true)} />
+          </View>
+          {paid && (
+            <Field
+              label="Price per ticket"
+              value={price}
+              onChangeText={setPrice}
+              placeholder="25"
+              keyboardType="number-pad"
+              inputMode="numeric"
+            />
+          )}
+        </View>
 
         {error && (
           <Text variant="label" color={Colors.accent}>
@@ -168,6 +229,13 @@ const styles = StyleSheet.create({
   multiline: {
     minHeight: 90,
     textAlignVertical: 'top',
+  },
+  block: {
+    gap: Spacing.sm,
+  },
+  pills: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
   },
   spinner: {
     paddingVertical: Spacing.md,
