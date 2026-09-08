@@ -23,12 +23,24 @@ const GLYPHS: Record<string, string> = {
   index: '🔍',
   messages: '💬',
   profile: '🙂',
-  listings: '🏠',
 };
 
-export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+type TabBarProps = BottomTabBarProps & {
+  /** Per-area overrides — the host area's "index" is a dashboard, not search. */
+  glyphs?: Record<string, string>;
+};
+
+export function TabBar({ state, descriptors, navigation, glyphs }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const isWide = useIsWide();
+
+  // A screen marked `href: null` is reachable by navigation but is not a tab.
+  // The navigator keeps it in state regardless, so a custom tab bar has to
+  // filter it out — otherwise routes like listing/[id] appear as tabs.
+  const activeKey = state.routes[state.index]?.key;
+  const routes = state.routes.filter(
+    (route) => (descriptors[route.key].options as { href?: unknown }).href !== null,
+  );
 
   return (
     <View
@@ -49,10 +61,10 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         )}
 
         <View style={styles.tabs}>
-          {state.routes.map((route, index) => {
+          {routes.map((route) => {
             const { options } = descriptors[route.key];
             const label = String(options.title ?? route.name);
-            const focused = state.index === index;
+            const focused = route.key === activeKey;
             const badge = options.tabBarBadge;
 
             return (
@@ -74,7 +86,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
                 style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
                 <View>
                   <RNText style={[styles.glyph, !focused && styles.glyphMuted]}>
-                    {GLYPHS[route.name] ?? '•'}
+                    {glyphs?.[route.name] ?? GLYPHS[route.name] ?? '•'}
                   </RNText>
                   {badge != null && (
                     <View style={styles.badge}>

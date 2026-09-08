@@ -25,7 +25,9 @@ export default function HostLayout() {
   return (
     <Tabs
       screenOptions={{ headerShown: false, tabBarPosition: isWide ? 'top' : 'bottom' }}
-      tabBar={(props) => <TabBar {...props} />}>
+      tabBar={(props) => (
+        <TabBar {...props} glyphs={{ index: '🏠', listings: '🗂️', messages: '📥' }} />
+      )}>
       <Tabs.Screen name="index" options={{ title: 'Hosting' }} />
       <Tabs.Screen name="listings" options={{ title: 'Listings' }} />
       <Tabs.Screen
