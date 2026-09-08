@@ -141,7 +141,15 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...hardShadow(4),
   },
-  listWrapperWide: { flex: 0, width: 320, marginHorizontal: 0, marginBottom: 0 },
+  listWrapperWide: {
+    // flexBasis rather than flex/width: in a row, a flex-basis of 0 next to a
+    // growing sibling collapses this column to nothing regardless of width.
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 320,
+    marginHorizontal: 0,
+    marginBottom: 0,
+  },
   reader: {
     flex: 1,
     paddingTop: Spacing.md,

@@ -164,8 +164,11 @@ const styles = StyleSheet.create({
     ...hardShadow(4),
   },
   listWrapperWide: {
-    flex: 0,
-    width: 320,
+    // flexBasis rather than flex/width: in a row, a flex-basis of 0 next to a
+    // growing sibling collapses this column to nothing regardless of width.
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 320,
     marginHorizontal: 0,
     marginBottom: 0,
   },

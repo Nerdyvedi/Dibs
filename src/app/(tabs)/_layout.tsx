@@ -10,7 +10,12 @@ export default function TabsLayout() {
   const { user } = useAuth();
   const { data: threads } = useThreads(user?.uid);
 
-  const unread = threads.filter((thread) => thread.status === 'new').length;
+  // Requests for spaces this account hosts are the hosting side's work, and
+  // are counted there — otherwise this badge sends people to an inbox that
+  // does not contain what the badge is pointing at.
+  const unread = threads.filter(
+    (thread) => thread.organizerId === user?.uid && thread.status === 'new',
+  ).length;
 
   return (
     <Tabs
