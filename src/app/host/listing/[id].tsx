@@ -19,7 +19,7 @@ import {
   WEEKDAYS,
   WEEKDAY_LABELS,
 } from '@/lib/availability';
-import { pickPhotoFromLibrary, takePhoto, uploadSpacePhoto } from '@/lib/photos';
+import { pickPhotosFromLibrary, takePhoto, uploadSpacePhoto } from '@/lib/photos';
 import {
   createSpace,
   setSpaceAddress,
@@ -94,8 +94,16 @@ export default function ListingEditorScreen() {
 
   async function choosePhoto(source: 'library' | 'camera') {
     try {
-      const picked = source === 'camera' ? await takePhoto() : await pickPhotoFromLibrary();
-      if (!picked) return;
+      // The camera returns one shot; the library can return several.
+      let picked: { uri: string }[];
+      if (source === 'camera') {
+        const shot = await takePhoto();
+        picked = shot ? [shot] : [];
+      } else {
+        picked = await pickPhotosFromLibrary();
+      }
+
+      if (picked.length === 0) return;
       setError(null);
 
       // An existing listing can take the upload immediately, so the photo is
@@ -103,13 +111,16 @@ export default function ListingEditorScreen() {
       // yet, so it waits for the document to be created.
       if (!isNew && id && user) {
         setBusy(true);
-        const url = await uploadSpacePhoto(id, user.uid, picked.uri);
-        const next = [...photos, url];
+        const uploaded: string[] = [];
+        for (const photo of picked) {
+          uploaded.push(await uploadSpacePhoto(id, user.uid, photo.uri));
+        }
+        const next = [...photos, ...uploaded];
         setPhotos(next);
         await setSpacePhotos(id, next);
         setBusy(false);
       } else {
-        setPending((current) => [...current, picked.uri]);
+        setPending((current) => [...current, ...picked.map((photo) => photo.uri)]);
       }
     } catch (pickError) {
       setBusy(false);
@@ -313,9 +324,7 @@ export default function ListingEditorScreen() {
               accessibilityRole="button"
               onPress={() => choosePhoto('library')}
               style={({ pressed }) => [styles.photoButton, pressed && styles.pressed]}>
-              <Text variant="label">
-                🖼 {photos.length + pending.length > 0 ? 'Add another' : 'Choose photo'}
-              </Text>
+              <Text variant="label">🖼 Add photos</Text>
             </Pressable>
             {Platform.OS !== 'web' && (
               <Pressable
@@ -327,8 +336,9 @@ export default function ListingEditorScreen() {
             )}
           </View>
           <Text variant="caption" style={styles.photoHint}>
-            Add a few — the first is the cover organizers see when browsing. Without any, the
-            listing shows the category tile.
+            {photos.length + pending.length > 0
+              ? `${photos.length + pending.length} photo${photos.length + pending.length === 1 ? '' : 's'} — the first is the cover organizers see when browsing.`
+              : 'Pick several at once. The first is the cover organizers see when browsing; without any, the listing shows the category tile.'}
           </Text>
         </View>
 

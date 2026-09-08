@@ -34,6 +34,30 @@ export async function pickPhotoFromLibrary(): Promise<PickedPhoto | null> {
   return result.canceled ? null : { uri: result.assets[0].uri };
 }
 
+/**
+ * Opens the library allowing several photos at once.
+ *
+ * Cropping is mutually exclusive with multiple selection, so this path gives
+ * up the 4:3 crop. For a gallery that is the right trade: a host adding four
+ * photos of their back room should not have to crop each one, and the frames
+ * cover-fit anyway.
+ */
+export async function pickPhotosFromLibrary(limit = 10): Promise<PickedPhoto[]> {
+  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!permission.granted) {
+    throw new Error('Common Grounds needs access to your photos to add one.');
+  }
+
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    allowsMultipleSelection: true,
+    selectionLimit: limit,
+    quality: 1,
+  });
+
+  return result.canceled ? [] : result.assets.map((asset) => ({ uri: asset.uri }));
+}
+
 /** Opens the camera. Not available on web, where the picker covers both. */
 export async function takePhoto(): Promise<PickedPhoto | null> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();

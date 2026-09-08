@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, 
 
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing } from '@/constants/theme';
-import { pickPhotoFromLibrary, uploadEventPhoto } from '@/lib/photos';
+import { pickPhotosFromLibrary, uploadEventPhoto } from '@/lib/photos';
 import { addEventPhoto, removeEventPhoto } from '@/lib/users';
 
 type EventGalleryProps = {
@@ -27,12 +27,14 @@ export function EventGallery({ uid, photos, editable = false }: EventGalleryProp
   async function add() {
     setError(null);
     try {
-      const picked = await pickPhotoFromLibrary();
-      if (!picked) return;
+      const picked = await pickPhotosFromLibrary();
+      if (picked.length === 0) return;
 
       setBusy(true);
-      const url = await uploadEventPhoto(uid, picked.uri);
-      await addEventPhoto(uid, url);
+      for (const photo of picked) {
+        const url = await uploadEventPhoto(uid, photo.uri);
+        await addEventPhoto(uid, url);
+      }
     } catch (addError) {
       setError(addError instanceof Error ? addError.message : 'Couldn’t add that photo.');
     } finally {
@@ -98,7 +100,7 @@ export function EventGallery({ uid, photos, editable = false }: EventGalleryProp
             ) : (
               <>
                 <Text variant="heading">＋</Text>
-                <Text variant="caption">Add photo</Text>
+                <Text variant="caption">Add photos</Text>
               </>
             )}
           </Pressable>
