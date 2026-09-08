@@ -21,12 +21,17 @@ export function watchUserProfile(
         return;
       }
       const data = snapshot.data();
+      const createdAt = data.createdAt;
       onChange({
         uid,
         name: data.name ?? '',
         bio: data.bio ?? '',
         role: (data.role ?? 'organizer') as UserRole,
         city: data.city ?? '',
+        joinedAt:
+          createdAt && typeof createdAt === 'object' && 'toDate' in createdAt
+            ? createdAt.toDate()
+            : null,
       });
     },
     (error) => onError(error),

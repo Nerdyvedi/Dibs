@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -77,6 +78,7 @@ export function ThreadConversationView({
   onApprove,
   onDecline,
 }: ThreadConversationViewProps) {
+  const router = useRouter();
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
 
@@ -123,9 +125,15 @@ export function ThreadConversationView({
         <Avatar emoji={thread.spaceEmoji} size={40} />
         <View style={styles.headerText}>
           <Text variant="spaceName">{thread.spaceName}</Text>
-          <Text variant="caption" numberOfLines={1}>
-            with {counterpart.name}
-          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`View ${counterpart.name}'s profile`}
+            onPress={() => router.push(`/user/${counterpart.uid}`)}
+            hitSlop={6}>
+            <Text variant="caption" numberOfLines={1} color={Colors.eyebrow}>
+              with {counterpart.name} →
+            </Text>
+          </Pressable>
         </View>
         <Badge label={STATUS_LABELS[thread.status]} tint={StatusTints[thread.status]} />
       </View>

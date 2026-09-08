@@ -127,10 +127,13 @@ export interface Thread {
 /** Which side of a thread the signed-in user is on. */
 export type ThreadSide = 'organizer' | 'owner';
 
-export function counterpartOf(thread: Thread, uid: string): { name: string; side: ThreadSide } {
+export function counterpartOf(
+  thread: Thread,
+  uid: string,
+): { uid: string; name: string; side: ThreadSide } {
   return uid === thread.ownerId
-    ? { name: thread.organizerName, side: 'owner' }
-    : { name: thread.ownerName, side: 'organizer' };
+    ? { uid: thread.organizerId, name: thread.organizerName, side: 'owner' }
+    : { uid: thread.ownerId, name: thread.ownerName, side: 'organizer' };
 }
 
 export type ProfileRole = 'organizer' | 'owner';
@@ -151,6 +154,7 @@ export interface UserProfile {
   bio: string;
   role: UserRole;
   city: string;
+  joinedAt: Date | null;
 }
 
 export interface UpcomingEvent {
