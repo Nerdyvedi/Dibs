@@ -24,7 +24,7 @@ import type { Message, Space, Thread } from '@/types';
 const ORGANIZER_UID = 'preview-organizer';
 const HOST_UID = 'preview-host';
 
-const previewSpace: Space = { ...SPACES[0], ownerId: HOST_UID };
+const previewSpace: Space = { ...SPACES[0], ownerId: HOST_UID, photos: [] };
 
 const previewThread: Thread = {
   id: 'preview-thread',
@@ -162,7 +162,7 @@ export default function PreviewScreen() {
       <View style={styles.cards}>
         {SPACES.slice(0, 3).map((space) => (
           <View key={space.id} style={styles.card}>
-            <SpaceCard space={{ ...space, ownerId: HOST_UID }} />
+            <SpaceCard space={{ ...space, ownerId: HOST_UID, photos: [] }} />
           </View>
         ))}
       </View>

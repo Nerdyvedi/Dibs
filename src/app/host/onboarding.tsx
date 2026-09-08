@@ -20,7 +20,7 @@ import {
   formatAvailability,
 } from '@/lib/availability';
 import { pickPhotoFromLibrary, takePhoto, uploadSpacePhoto } from '@/lib/photos';
-import { createSpace, updateSpace } from '@/lib/spaces';
+import { createSpace, setSpacePhotos } from '@/lib/spaces';
 import { markAsHost } from '@/lib/users';
 import { useAuth } from '@/state/auth';
 import type { FeeModel, SpaceCategory, TimeSlot, Weekday } from '@/types';
@@ -124,7 +124,7 @@ export default function HostOnboardingScreen() {
 
       if (photoUri) {
         const url = await uploadSpacePhoto(spaceId, user.uid, photoUri);
-        await updateSpace(spaceId, { photoUrl: url });
+        await setSpacePhotos(spaceId, [url]);
       }
 
       // Now that they have a listing, the app opens on the hosting side.

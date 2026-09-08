@@ -52,8 +52,11 @@ export interface Space {
   id: string;
   name: string;
   emoji: string;
-  /** Cover photo download URL. Absent listings fall back to the emoji tile. */
-  photoUrl?: string;
+  /**
+   * Photo download URLs, first one being the cover. Empty listings fall back
+   * to the emoji tile.
+   */
+  photos: string[];
   category: SpaceCategory;
   neighbourhood: string;
   city: string;
@@ -68,8 +71,13 @@ export interface Space {
   owner: Owner;
 }
 
-/** A space as it is submitted before Firestore assigns ids and timestamps. */
-export type SpaceDraft = Omit<Space, 'id' | 'ownerId' | 'owner'>;
+/**
+ * A space as it is submitted before Firestore assigns ids and timestamps.
+ * Photos are excluded: they are uploaded separately and written by
+ * setSpacePhotos, since a new listing has no id to store them under until it
+ * exists.
+ */
+export type SpaceDraft = Omit<Space, 'id' | 'ownerId' | 'owner' | 'photos'>;
 
 export type RequestStatus = 'new' | 'pending' | 'approved' | 'declined';
 

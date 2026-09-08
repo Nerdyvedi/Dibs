@@ -23,7 +23,6 @@ function toSpace(snapshot: QueryDocumentSnapshot<DocumentData>): Space {
     id: snapshot.id,
     name: data.name ?? '',
     emoji: data.emoji ?? '📍',
-    photoUrl: data.photoUrl,
     category: (data.category ?? 'cafe') as SpaceCategory,
     neighbourhood: data.neighbourhood ?? '',
     city: data.city ?? '',
@@ -36,6 +35,8 @@ function toSpace(snapshot: QueryDocumentSnapshot<DocumentData>): Space {
         : (data.availability ?? EMPTY_AVAILABILITY),
     description: data.description ?? '',
     greatFor: data.greatFor ?? [],
+    // Listings written before galleries stored a single photoUrl.
+    photos: data.photos ?? (data.photoUrl ? [data.photoUrl] : []),
     ownerId: data.ownerId ?? '',
     owner: data.owner ?? {
       id: data.ownerId ?? '',
@@ -132,6 +133,16 @@ export async function updateSpace(spaceId: string, changes: Partial<SpaceDraft>)
     ...changes,
     updatedAt: serverTimestamp(),
   });
+}
+
+/**
+ * Photos are stored as an ordered array rather than a set, because the order
+ * is meaningful: the first is the cover that appears on the browse card.
+ * Reordering and removal therefore rewrite the whole array instead of using
+ * arrayUnion / arrayRemove.
+ */
+export async function setSpacePhotos(spaceId: string, photos: string[]): Promise<void> {
+  await updateDoc(doc(getDb(), 'spaces', spaceId), { photos, updatedAt: serverTimestamp() });
 }
 
 /**

@@ -20,7 +20,13 @@ import {
   WEEKDAY_LABELS,
 } from '@/lib/availability';
 import { pickPhotoFromLibrary, takePhoto, uploadSpacePhoto } from '@/lib/photos';
-import { createSpace, setSpaceAddress, updateSpace, watchSpaceAddress } from '@/lib/spaces';
+import {
+  createSpace,
+  setSpaceAddress,
+  setSpacePhotos,
+  updateSpace,
+  watchSpaceAddress,
+} from '@/lib/spaces';
 import { useAuth } from '@/state/auth';
 import type { FeeModel, SpaceCategory, TimeSlot, Weekday } from '@/types';
 
@@ -50,9 +56,10 @@ export default function ListingEditorScreen() {
   const [greatFor, setGreatFor] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // Local file until save; the remote URL once uploaded.
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [photoUrl, setPhotoUrl] = useState<string | undefined>(undefined);
+  // Uploaded photos, cover first. `pending` holds files picked before a new
+  // listing exists — there is no id to store them under until it is created.
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [pending, setPending] = useState<string[]>([]);
 
   // Populate once the listing arrives; the form is uncontrolled until then.
   useEffect(() => {
@@ -67,7 +74,7 @@ export default function ListingEditorScreen() {
     setSlots(existing.availability.slots);
     setDescription(existing.description);
     setGreatFor(existing.greatFor.join(', '));
-    setPhotoUrl(existing.photoUrl);
+    setPhotos(existing.photos);
   }, [existing]);
 
   // The address lives in a private subcollection, so it loads separately and
@@ -88,13 +95,39 @@ export default function ListingEditorScreen() {
   async function choosePhoto(source: 'library' | 'camera') {
     try {
       const picked = source === 'camera' ? await takePhoto() : await pickPhotoFromLibrary();
-      if (picked) {
-        setPhotoUri(picked.uri);
-        setError(null);
+      if (!picked) return;
+      setError(null);
+
+      // An existing listing can take the upload immediately, so the photo is
+      // saved even if the form is abandoned. A new one has nowhere to put it
+      // yet, so it waits for the document to be created.
+      if (!isNew && id && user) {
+        setBusy(true);
+        const url = await uploadSpacePhoto(id, user.uid, picked.uri);
+        const next = [...photos, url];
+        setPhotos(next);
+        await setSpacePhotos(id, next);
+        setBusy(false);
+      } else {
+        setPending((current) => [...current, picked.uri]);
       }
     } catch (pickError) {
+      setBusy(false);
       setError(pickError instanceof Error ? pickError.message : 'Couldn’t open your photos.');
     }
+  }
+
+  async function removePhoto(url: string) {
+    const next = photos.filter((photo) => photo !== url);
+    setPhotos(next);
+    if (!isNew && id) await setSpacePhotos(id, next);
+  }
+
+  /** Promotes a photo to the front, which is what browse shows. */
+  async function makeCover(url: string) {
+    const next = [url, ...photos.filter((photo) => photo !== url)];
+    setPhotos(next);
+    if (!isNew && id) await setSpacePhotos(id, next);
   }
 
   async function save() {
@@ -149,9 +182,14 @@ export default function ListingEditorScreen() {
           address.line1 ? address : undefined,
         );
 
-        if (photoUri) {
-          const url = await uploadSpacePhoto(spaceId, user.uid, photoUri);
-          await updateSpace(spaceId, { photoUrl: url });
+        // Files picked before the listing existed are uploaded now that it
+        // has an id, in the order they were chosen.
+        if (pending.length > 0) {
+          const urls: string[] = [];
+          for (const uri of pending) {
+            urls.push(await uploadSpacePhoto(spaceId, user.uid, uri));
+          }
+          await setSpacePhotos(spaceId, urls);
         }
 
         router.replace(`/space/${spaceId}`);
@@ -159,10 +197,6 @@ export default function ListingEditorScreen() {
         await updateSpace(id, draft);
         if (address.line1) {
           await setSpaceAddress(id, address);
-        }
-        if (photoUri) {
-          const url = await uploadSpacePhoto(id, user.uid, photoUri);
-          await updateSpace(id, { photoUrl: url });
         }
         router.back();
       }
@@ -205,21 +239,83 @@ export default function ListingEditorScreen() {
           <Text variant="eyebrow" color={Colors.inkFaint}>
             Photo
           </Text>
-          <View style={styles.photoFrame}>
-            <SpaceImage
-              photoUrl={photoUri ?? photoUrl}
-              emoji={CATEGORY_EMOJI[category]}
-              category={category}
-              height={170}
-              emojiSize={56}
-            />
-          </View>
+          {photos.length === 0 && pending.length === 0 ? (
+            <View style={styles.photoFrame}>
+              <SpaceImage
+                emoji={CATEGORY_EMOJI[category]}
+                category={category}
+                height={170}
+                emojiSize={56}
+              />
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.photoStrip}>
+              {photos.map((url, index) => (
+                <View key={url} style={styles.thumb}>
+                  <SpaceImage
+                    photoUrl={url}
+                    emoji={CATEGORY_EMOJI[category]}
+                    category={category}
+                    height={112}
+                  />
+                  {index === 0 ? (
+                    <View style={styles.coverTag}>
+                      <Text variant="label" color={Colors.ink}>
+                        Cover
+                      </Text>
+                    </View>
+                  ) : (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Make this the cover"
+                      onPress={() => makeCover(url)}
+                      style={styles.coverAction}>
+                      <Text variant="label" color={Colors.surface}>
+                        Make cover
+                      </Text>
+                    </Pressable>
+                  )}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove photo"
+                    onPress={() => removePhoto(url)}
+                    hitSlop={6}
+                    style={styles.thumbRemove}>
+                    <Text variant="label" color={Colors.surface}>
+                      ✕
+                    </Text>
+                  </Pressable>
+                </View>
+              ))}
+
+              {pending.map((uri) => (
+                <View key={uri} style={styles.thumb}>
+                  <SpaceImage
+                    photoUrl={uri}
+                    emoji={CATEGORY_EMOJI[category]}
+                    category={category}
+                    height={112}
+                  />
+                  <View style={styles.coverTag}>
+                    <Text variant="label" color={Colors.ink}>
+                      Saves with listing
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          )}
           <View style={styles.photoActions}>
             <Pressable
               accessibilityRole="button"
               onPress={() => choosePhoto('library')}
               style={({ pressed }) => [styles.photoButton, pressed && styles.pressed]}>
-              <Text variant="label">🖼 Choose photo</Text>
+              <Text variant="label">
+                🖼 {photos.length + pending.length > 0 ? 'Add another' : 'Choose photo'}
+              </Text>
             </Pressable>
             {Platform.OS !== 'web' && (
               <Pressable
@@ -231,8 +327,8 @@ export default function ListingEditorScreen() {
             )}
           </View>
           <Text variant="caption" style={styles.photoHint}>
-            A real photo does more than anything else here. Without one the listing shows the
-            category tile.
+            Add a few — the first is the cover organizers see when browsing. Without any, the
+            listing shows the category tile.
           </Text>
         </View>
 
@@ -410,6 +506,47 @@ const styles = StyleSheet.create({
   multiline: {
     minHeight: 90,
     textAlignVertical: 'top',
+  },
+  photoStrip: {
+    gap: Spacing.md,
+    paddingVertical: Spacing.sm,
+    paddingRight: Spacing.lg,
+  },
+  thumb: {
+    width: 150,
+    borderRadius: Radii.md,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    overflow: 'hidden',
+  },
+  thumbRemove: {
+    position: 'absolute',
+    top: Spacing.xs,
+    right: Spacing.xs,
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radii.pill,
+    backgroundColor: 'rgba(28, 25, 23, 0.75)',
+  },
+  coverTag: {
+    position: 'absolute',
+    left: Spacing.xs,
+    bottom: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.brand,
+  },
+  coverAction: {
+    position: 'absolute',
+    left: Spacing.xs,
+    bottom: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: Radii.pill,
+    backgroundColor: 'rgba(28, 25, 23, 0.75)',
   },
   photoFrame: {
     marginTop: Spacing.xs,

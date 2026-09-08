@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
 import { PageNav } from '@/components/page-nav';
 import { SpaceImage } from '@/components/space-image';
@@ -64,7 +64,7 @@ export default function SpaceDetailScreen() {
         <View style={isWide ? styles.mainColumn : undefined}>
           <View style={styles.hero}>
             <SpaceImage
-              photoUrl={space.photoUrl}
+              photoUrl={space.photos[0]}
               emoji={space.emoji}
               category={space.category}
               height={200}
@@ -76,6 +76,24 @@ export default function SpaceDetailScreen() {
               style={styles.heroBadge}
             />
           </View>
+
+          {space.photos.length > 1 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.gallery}>
+              {space.photos.slice(1).map((url) => (
+                <View key={url} style={styles.galleryItem}>
+                  <SpaceImage
+                    photoUrl={url}
+                    emoji={space.emoji}
+                    category={space.category}
+                    height={96}
+                  />
+                </View>
+              ))}
+            </ScrollView>
+          )}
 
           <Text variant="display" style={styles.name}>
             {space.name}
@@ -216,6 +234,18 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: Spacing.lg,
     bottom: Spacing.lg,
+  },
+  gallery: {
+    gap: Spacing.md,
+    paddingBottom: Spacing.lg,
+    paddingRight: Spacing.lg,
+  },
+  galleryItem: {
+    width: 130,
+    borderRadius: Radii.md,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    overflow: 'hidden',
   },
   name: {
     marginBottom: Spacing.xs,

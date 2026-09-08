@@ -94,7 +94,9 @@ export async function uploadSpacePhoto(
   const response = await fetch(compressed);
   const blob = await response.blob();
 
-  const storageRef = ref(getStorage(app), `spaces/${ownerId}/${spaceId}/cover.jpg`);
+  // Unique per upload: a listing holds a gallery now, so a fixed name would
+  // mean each new photo overwrote the last.
+  const storageRef = ref(getStorage(app), `spaces/${ownerId}/${spaceId}/${Date.now()}.jpg`);
   await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
 
   return getDownloadURL(storageRef);

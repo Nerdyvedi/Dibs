@@ -5,6 +5,7 @@ import { CategoryTints } from '@/constants/theme';
 import type { SpaceCategory } from '@/types';
 
 type SpaceImageProps = {
+  /** Cover URL — callers pass photos[0]. */
   photoUrl?: string;
   emoji: string;
   category: SpaceCategory;

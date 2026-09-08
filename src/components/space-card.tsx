@@ -32,7 +32,7 @@ export function SpaceCard({ space, favourited, onPress, onToggleFavourite }: Spa
         style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
         <View style={styles.hero}>
           <SpaceImage
-            photoUrl={space.photoUrl}
+            photoUrl={space.photos[0]}
             emoji={space.emoji}
             category={space.category}
             height={150}
