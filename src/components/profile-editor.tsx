@@ -5,13 +5,15 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing, hardShadow } from '@/constants/theme';
+import { normalizeInstagram } from '@/lib/users';
 
 type ProfileEditorProps = {
   visible: boolean;
   onClose: () => void;
   initialName: string;
   initialBio: string;
-  onSave: (values: { name: string; bio: string }) => Promise<void>;
+  initialInstagram: string;
+  onSave: (values: { name: string; bio: string; instagram: string }) => Promise<void>;
 };
 
 /** Edits the two things a profile actually shows: who you are, and what you run. */
@@ -20,10 +22,12 @@ export function ProfileEditor({
   onClose,
   initialName,
   initialBio,
+  initialInstagram,
   onSave,
 }: ProfileEditorProps) {
   const [name, setName] = useState(initialName);
   const [bio, setBio] = useState(initialBio);
+  const [instagram, setInstagram] = useState(initialInstagram);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,9 +37,10 @@ export function ProfileEditor({
     if (visible) {
       setName(initialName);
       setBio(initialBio);
+      setInstagram(initialInstagram);
       setError(null);
     }
-  }, [visible, initialName, initialBio]);
+  }, [visible, initialName, initialBio, initialInstagram]);
 
   async function save() {
     if (!name.trim()) {
@@ -45,7 +50,11 @@ export function ProfileEditor({
 
     setBusy(true);
     try {
-      await onSave({ name: name.trim(), bio: bio.trim() });
+      await onSave({
+        name: name.trim(),
+        bio: bio.trim(),
+        instagram: normalizeInstagram(instagram),
+      });
       onClose();
     } catch {
       setError('Couldn’t save that. Check your connection and try again.');
@@ -82,6 +91,15 @@ export function ProfileEditor({
               placeholder="Hosting cozy flower & mahjong nights around Philadelphia 🌸"
               multiline
               style={styles.multiline}
+            />
+
+            <Field
+              label="Instagram (optional)"
+              value={instagram}
+              onChangeText={setInstagram}
+              placeholder="@yourhandle"
+              autoCapitalize="none"
+              autoCorrect={false}
             />
 
             {error && (

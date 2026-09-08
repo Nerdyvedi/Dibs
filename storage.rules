@@ -24,6 +24,21 @@ service firebase.storage {
       allow delete: if request.auth != null && request.auth.uid == ownerId;
     }
 
+    // Photos of events someone has run, shown on their profile. Anyone signed
+    // in can see them — that is the point, they are evidence for a host
+    // deciding whether to hand over their space — but only the person
+    // themselves can add or remove one.
+    match /users/{uid}/events/{fileName} {
+      allow read: if request.auth != null;
+
+      allow write: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
     // Nothing else in the bucket is reachable from a client.
     match /{path=**} {
       allow read, write: if false;

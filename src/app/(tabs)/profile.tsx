@@ -2,6 +2,8 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { EventGallery } from '@/components/event-gallery';
+import { InstagramLink } from '@/components/instagram-link';
 import { ProfileEditor } from '@/components/profile-editor';
 
 import { Avatar } from '@/components/ui/avatar';
@@ -76,6 +78,8 @@ export default function ProfileScreen() {
             </Text>
           </Pressable>
         )}
+        {profile?.instagram ? <InstagramLink handle={profile.instagram} /> : null}
+
         {user?.email && (
           <Text variant="caption" style={styles.email}>
             {user.email}
@@ -113,6 +117,16 @@ export default function ProfileScreen() {
           onPress={() => router.push(hosts ? '/host' : '/host/onboarding')}
         />
       </Card>
+
+      <Text variant="eyebrow" style={styles.galleryLabel}>
+        Photos from your events
+      </Text>
+      <Text variant="caption" style={styles.galleryHint}>
+        Hosts see these when you ask for their space.
+      </Text>
+      {user && (
+        <EventGallery uid={user.uid} photos={profile?.eventPhotos ?? []} editable />
+      )}
 
       <SectionHeading title="Upcoming events" />
       {organized.length === 0 ? (
@@ -170,9 +184,10 @@ export default function ProfileScreen() {
         onClose={() => setEditing(false)}
         initialName={displayName}
         initialBio={profile?.bio ?? ''}
-        onSave={async ({ name, bio }) => {
+        initialInstagram={profile?.instagram ?? ''}
+        onSave={async ({ name, bio, instagram }) => {
           if (!user) return;
-          await updateUserProfile(user.uid, { name, bio });
+          await updateUserProfile(user.uid, { name, bio, instagram });
         }}
       />
     </Screen>
@@ -216,6 +231,13 @@ const styles = StyleSheet.create({
   },
   email: {
     marginTop: Spacing.xs,
+  },
+  galleryLabel: {
+    marginTop: Spacing.xl,
+  },
+  galleryHint: {
+    marginTop: Spacing.xs,
+    marginBottom: Spacing.md,
   },
   statsLabel: {
     marginTop: Spacing.lg,

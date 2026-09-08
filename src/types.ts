@@ -152,6 +152,10 @@ export interface UserProfile {
   name: string;
   /** Written by the person; empty until they fill it in. */
   bio: string;
+  /** Handle only, stored without the @ or any URL wrapping. */
+  instagram: string;
+  /** Download URLs for photos of events this person has run. */
+  eventPhotos: string[];
   role: UserRole;
   city: string;
   joinedAt: Date | null;

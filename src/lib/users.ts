@@ -1,4 +1,4 @@
-import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 
 import { getDb } from '@/lib/firebase';
 import type { UserProfile, UserRole } from '@/types';
@@ -26,6 +26,8 @@ export function watchUserProfile(
         uid,
         name: data.name ?? '',
         bio: data.bio ?? '',
+        instagram: data.instagram ?? '',
+        eventPhotos: data.eventPhotos ?? [],
         role: (data.role ?? 'organizer') as UserRole,
         city: data.city ?? '',
         joinedAt:
@@ -54,9 +56,31 @@ export async function createUserProfile(
 /** Edits from the profile screen. */
 export async function updateUserProfile(
   uid: string,
-  changes: { name?: string; bio?: string },
+  changes: { name?: string; bio?: string; instagram?: string },
 ): Promise<void> {
   await setDoc(doc(getDb(), 'users', uid), changes, { merge: true });
+}
+
+/**
+ * Accepts whatever someone pastes — a handle, an @handle, or a full profile
+ * URL — and keeps the handle. Storing a bare handle means the display and the
+ * link are both derived rather than depending on what was typed.
+ */
+export function normalizeInstagram(input: string): string {
+  return input
+    .trim()
+    .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
+    .replace(/^@/, '')
+    .replace(/[/?].*$/, '')
+    .trim();
+}
+
+export async function addEventPhoto(uid: string, url: string): Promise<void> {
+  await setDoc(doc(getDb(), 'users', uid), { eventPhotos: arrayUnion(url) }, { merge: true });
+}
+
+export async function removeEventPhoto(uid: string, url: string): Promise<void> {
+  await setDoc(doc(getDb(), 'users', uid), { eventPhotos: arrayRemove(url) }, { merge: true });
 }
 
 /**

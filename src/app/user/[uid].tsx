@@ -1,6 +1,8 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { EventGallery } from '@/components/event-gallery';
+import { InstagramLink } from '@/components/instagram-link';
 import { Avatar } from '@/components/ui/avatar';
 import { Card, StatTile } from '@/components/ui/card';
 import { Badge } from '@/components/ui/pill';
@@ -77,6 +79,8 @@ export default function PublicProfileScreen() {
           </Text>
         )}
 
+        {profile.instagram ? <InstagramLink handle={profile.instagram} /> : null}
+
         {profile.joinedAt && (
           <Text variant="caption" style={styles.joined}>
             Joined{' '}
@@ -87,6 +91,11 @@ export default function PublicProfileScreen() {
           </Text>
         )}
       </Card>
+
+      <Text variant="eyebrow" style={styles.sectionLabel}>
+        Photos from their events
+      </Text>
+      <EventGallery uid={profile.uid} photos={profile.eventPhotos} />
 
       <Text variant="eyebrow" style={styles.sectionLabel}>
         Between you two

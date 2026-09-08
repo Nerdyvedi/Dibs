@@ -59,6 +59,24 @@ async function compress(uri: string): Promise<string> {
 }
 
 /**
+ * Uploads a photo of an event this person ran, and returns its download URL.
+ *
+ * Keyed by timestamp rather than overwriting a fixed name, since these
+ * accumulate into a gallery rather than replacing one another.
+ */
+export async function uploadEventPhoto(uid: string, localUri: string): Promise<string> {
+  const compressed = await compress(localUri);
+
+  const response = await fetch(compressed);
+  const blob = await response.blob();
+
+  const storageRef = ref(getStorage(app), `users/${uid}/events/${Date.now()}.jpg`);
+  await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
+
+  return getDownloadURL(storageRef);
+}
+
+/**
  * Uploads a listing's cover photo and returns its public download URL.
  *
  * The owner's uid is part of the storage path so the storage rules can
