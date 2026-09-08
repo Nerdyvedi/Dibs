@@ -65,6 +65,15 @@ export interface Space {
   availability: Availability;
   description: string;
   greatFor: string[];
+  /**
+   * ISO dates already taken, written by the host on approval.
+   *
+   * This has to live on the listing rather than be derived from threads: a
+   * conversation is readable only by its two participants, so an organizer
+   * checking whether the 22nd is free cannot see anyone else's request. Only
+   * the date is public — not who booked it or what for.
+   */
+  bookedDates: string[];
   /** uid of the account that controls this listing. */
   ownerId: string;
   /** Denormalized so a card can show the owner without a second read. */
@@ -77,7 +86,7 @@ export interface Space {
  * setSpacePhotos, since a new listing has no id to store them under until it
  * exists.
  */
-export type SpaceDraft = Omit<Space, 'id' | 'ownerId' | 'owner' | 'photos'>;
+export type SpaceDraft = Omit<Space, 'id' | 'ownerId' | 'owner' | 'photos' | 'bookedDates'>;
 
 export type RequestStatus = 'new' | 'pending' | 'approved' | 'declined';
 

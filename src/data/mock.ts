@@ -13,7 +13,7 @@ import type { FeeModel, Profile, Space, SpaceAddress, SpaceCategory } from '@/ty
  * A listing before it reaches Firestore. `ownerId` is assigned at seed time
  * from the account running the seed, so it isn't part of the source content.
  */
-export type SeedSpace = Omit<Space, 'ownerId' | 'photos'> & {
+export type SeedSpace = Omit<Space, 'ownerId' | 'photos' | 'bookedDates'> & {
   /** Written to the space's private subcollection, not onto the listing. */
   address: SpaceAddress;
 };

@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore';
 
 import { getDb } from '@/lib/firebase';
-import { getSpaceAddress } from '@/lib/spaces';
+import { getSpaceAddress, markDateBooked, releaseDate } from '@/lib/spaces';
 import type { Message, RequestStatus, Space, SpaceRequest, Thread } from '@/types';
 
 function toDate(value: unknown): Date | null {
@@ -174,7 +174,11 @@ export async function setThreadStatus(threadId: string, status: RequestStatus): 
  * moment the host agrees — the organizer learns where to go, and the address
  * stays off the public listing.
  */
-export async function approveThread(threadId: string, spaceId: string): Promise<void> {
+export async function approveThread(
+  threadId: string,
+  spaceId: string,
+  dateISO?: string,
+): Promise<void> {
   const address = await getSpaceAddress(spaceId);
   const formatted = address
     ? [address.line1, address.notes].filter(Boolean).join(' · ')
@@ -186,4 +190,22 @@ export async function approveThread(threadId: string, spaceId: string): Promise<
     ...(formatted ? { address: formatted } : {}),
     updatedAt: serverTimestamp(),
   });
+
+  // Take the date off the listing's calendar so nobody else asks for it.
+  if (dateISO) {
+    await markDateBooked(spaceId, dateISO);
+  }
+}
+
+/** Declining after an approval puts the date back. */
+export async function declineThread(
+  threadId: string,
+  spaceId: string,
+  dateISO: string | undefined,
+  wasApproved: boolean,
+): Promise<void> {
+  await setThreadStatus(threadId, 'declined');
+  if (wasApproved && dateISO) {
+    await releaseDate(spaceId, dateISO);
+  }
 }

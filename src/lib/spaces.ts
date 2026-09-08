@@ -1,5 +1,7 @@
 import {
   addDoc,
+  arrayRemove,
+  arrayUnion,
   collection,
   doc,
   getDoc,
@@ -37,6 +39,7 @@ function toSpace(snapshot: QueryDocumentSnapshot<DocumentData>): Space {
     greatFor: data.greatFor ?? [],
     // Listings written before galleries stored a single photoUrl.
     photos: data.photos ?? (data.photoUrl ? [data.photoUrl] : []),
+    bookedDates: data.bookedDates ?? [],
     ownerId: data.ownerId ?? '',
     owner: data.owner ?? {
       id: data.ownerId ?? '',
@@ -143,6 +146,19 @@ export async function updateSpace(spaceId: string, changes: Partial<SpaceDraft>)
  */
 export async function setSpacePhotos(spaceId: string, photos: string[]): Promise<void> {
   await updateDoc(doc(getDb(), 'spaces', spaceId), { photos, updatedAt: serverTimestamp() });
+}
+
+/**
+ * Marks a date as taken. Called by the host when approving, so the write is
+ * authorized by their ownership of the listing.
+ */
+export async function markDateBooked(spaceId: string, dateISO: string): Promise<void> {
+  await updateDoc(doc(getDb(), 'spaces', spaceId), { bookedDates: arrayUnion(dateISO) });
+}
+
+/** Frees a date again, for a booking that falls through. */
+export async function releaseDate(spaceId: string, dateISO: string): Promise<void> {
+  await updateDoc(doc(getDb(), 'spaces', spaceId), { bookedDates: arrayRemove(dateISO) });
 }
 
 /**

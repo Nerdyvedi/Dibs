@@ -49,6 +49,8 @@ be re-run without creating duplicates.
 | `availability` | map | `{ days: Weekday[], slots: TimeSlot[] }` — structured so it can be filtered |
 | `description` | string | |
 | `greatFor` | string[] | |
+| `photos` | string[] | Download URLs, first is the cover |
+| `bookedDates` | string[] | ISO dates taken by an approved booking |
 | `ownerId` | string | uid of the owner; controls write access |
 | `owner` | map | Denormalized `{ name, avatarEmoji, title, joined, vibes }` |
 
@@ -74,6 +76,12 @@ always show the owner alongside the space, and denormalizing avoids an extra
 read per card.
 
 Readable by any signed-in user. Writable only by `ownerId`.
+
+`bookedDates` has to live here rather than be derived from threads. A thread is
+readable only by its two participants, so an organizer checking whether a date
+is free cannot see anyone else's request. Only the date is published — not who
+booked it, or what for. The host writes it when approving, which their
+ownership of the listing already authorizes.
 
 ## `threads/{threadId}`
 

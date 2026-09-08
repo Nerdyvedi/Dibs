@@ -1,8 +1,11 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { PageNav } from '@/components/page-nav';
+import { PhotoLightbox } from '@/components/photo-lightbox';
 import { SpaceImage } from '@/components/space-image';
+import { DatePicker, toISODate } from '@/components/ui/date-picker';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, FactTile } from '@/components/ui/card';
@@ -31,6 +34,7 @@ export default function SpaceDetailScreen() {
   const { user } = useAuth();
   const { isFavourite, toggleFavourite } = useFavourites();
   const isWide = useIsWide();
+  const [lightbox, setLightbox] = useState<number | null>(null);
 
   const { data: space, loading, error } = useSpace(id);
 
@@ -62,7 +66,12 @@ export default function SpaceDetailScreen() {
 
       <View style={isWide ? styles.columns : undefined}>
         <View style={isWide ? styles.mainColumn : undefined}>
-          <View style={styles.hero}>
+          <Pressable
+            accessibilityRole={space.photos.length > 0 ? 'button' : 'none'}
+            accessibilityLabel="View photo full size"
+            disabled={space.photos.length === 0}
+            onPress={() => setLightbox(0)}
+            style={styles.hero}>
             <SpaceImage
               photoUrl={space.photos[0]}
               emoji={space.emoji}
@@ -75,22 +84,27 @@ export default function SpaceDetailScreen() {
               tint={Colors.brand}
               style={styles.heroBadge}
             />
-          </View>
+          </Pressable>
 
           {space.photos.length > 1 && (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.gallery}>
-              {space.photos.slice(1).map((url) => (
-                <View key={url} style={styles.galleryItem}>
+              {space.photos.slice(1).map((url, index) => (
+                <Pressable
+                  key={url}
+                  accessibilityRole="button"
+                  accessibilityLabel="View photo full size"
+                  onPress={() => setLightbox(index + 1)}
+                  style={styles.galleryItem}>
                   <SpaceImage
                     photoUrl={url}
                     emoji={space.emoji}
                     category={space.category}
                     height={96}
                   />
-                </View>
+                </Pressable>
               ))}
             </ScrollView>
           )}
@@ -128,6 +142,23 @@ export default function SpaceDetailScreen() {
               <FactTile label="Type" value={CATEGORY_LABELS[space.category]} />
             </View>
           </View>
+
+          <Text variant="eyebrow" color={Colors.inkFaint} style={styles.sectionLabel}>
+            When it’s free
+          </Text>
+          <Text variant="caption" style={styles.calendarHint}>
+            {isMine
+              ? 'Dates already booked are struck through.'
+              : 'Pick a free date to start a request.'}
+          </Text>
+          <DatePicker
+            value={null}
+            allowedDays={space.availability.days}
+            bookedDates={space.bookedDates}
+            onChange={(picked) =>
+              isMine ? undefined : router.push(`/request/${space.id}?date=${toISODate(picked)}`)
+            }
+          />
 
           {space.greatFor.length > 0 && (
             <>
@@ -195,6 +226,7 @@ export default function SpaceDetailScreen() {
           </Card>
         </View>
       </View>
+      <PhotoLightbox photos={space.photos} index={lightbox} onChange={setLightbox} />
     </Screen>
   );
 }
@@ -269,6 +301,10 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     marginTop: Spacing.xl,
+  },
+  calendarHint: {
+    marginTop: Spacing.xs,
+    marginBottom: Spacing.sm,
   },
   ownerCard: {
     marginTop: Spacing.xl,

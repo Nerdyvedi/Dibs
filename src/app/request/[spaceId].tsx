@@ -5,7 +5,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { PageNav } from '@/components/page-nav';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { DatePicker } from '@/components/ui/date-picker';
+import { DatePicker, toISODate } from '@/components/ui/date-picker';
 import { Field } from '@/components/ui/field';
 import { Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
@@ -26,7 +26,7 @@ import { useAuth } from '@/state/auth';
  * prose — what the event is called and what happens at it.
  */
 export default function RequestSpaceScreen() {
-  const { spaceId } = useLocalSearchParams<{ spaceId: string }>();
+  const { spaceId, date: dateParam } = useLocalSearchParams<{ spaceId: string; date?: string }>();
   const router = useRouter();
   const { user } = useAuth();
   const { data: space, loading } = useSpace(spaceId);
@@ -34,7 +34,12 @@ export default function RequestSpaceScreen() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [headcount, setHeadcount] = useState(10);
-  const [date, setDate] = useState<Date | null>(null);
+  const [date, setDate] = useState<Date | null>(() => {
+    // Arriving from a date tapped on the listing's calendar.
+    if (!dateParam) return null;
+    const [year, month, day] = dateParam.split('-').map(Number);
+    return year && month && day ? new Date(year, month - 1, day) : null;
+  });
   const [start, setStart] = useState<number | null>(null);
   const [end, setEnd] = useState<number | null>(null);
   const [paid, setPaid] = useState(false);
@@ -74,7 +79,7 @@ export default function RequestSpaceScreen() {
           }),
           // Stored alongside the display string so bookings can be sorted and
           // compared later without parsing prose back into a date.
-          dateISO: date.toISOString().slice(0, 10),
+          dateISO: toISODate(date),
           time: formatRange(start, end),
           ...(paid && price.trim() ? { ticketPrice: `$${price.trim()}/ticket` } : {}),
         },
@@ -150,7 +155,12 @@ export default function RequestSpaceScreen() {
           <Text variant="eyebrow" color={Colors.inkFaint}>
             Which day
           </Text>
-          <DatePicker value={date} onChange={setDate} allowedDays={space.availability.days} />
+          <DatePicker
+            value={date}
+            onChange={setDate}
+            allowedDays={space.availability.days}
+            bookedDates={space.bookedDates}
+          />
         </View>
 
         <View style={styles.block}>

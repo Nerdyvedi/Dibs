@@ -11,7 +11,16 @@ type DatePickerProps = {
   onChange: (date: Date) => void;
   /** Days the space actually opens. Others are shown but not selectable. */
   allowedDays?: Weekday[];
+  /** ISO dates already taken by an approved booking. */
+  bookedDates?: string[];
 };
+
+/** Local YYYY-MM-DD. toISOString would shift the day for anyone behind UTC. */
+export function toISODate(date: Date): string {
+  const month = `${date.getMonth() + 1}`.padStart(2, '0');
+  const day = `${date.getDate()}`.padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
 
 const MONTHS = [
   'January',
@@ -53,7 +62,7 @@ function weekdayOf(date: Date): Weekday {
  * of a space's availability is visible at a glance — and an organizer cannot
  * ask for a Tuesday from someone who only opens at weekends.
  */
-export function DatePicker({ value, onChange, allowedDays }: DatePickerProps) {
+export function DatePicker({ value, onChange, allowedDays, bookedDates = [] }: DatePickerProps) {
   const today = startOfDay(new Date());
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
 
@@ -125,7 +134,8 @@ export function DatePicker({ value, onChange, allowedDays }: DatePickerProps) {
 
             const past = date < today;
             const offDay = allowedDays?.length ? !allowedDays.includes(weekdayOf(date)) : false;
-            const disabled = past || offDay;
+            const booked = bookedDates.includes(toISODate(date));
+            const disabled = past || offDay || booked;
             const selected = value ? sameDay(date, value) : false;
 
             return (
@@ -141,11 +151,13 @@ export function DatePicker({ value, onChange, allowedDays }: DatePickerProps) {
                   styles.day,
                   selected && styles.daySelected,
                   disabled && styles.dayDisabled,
+                  booked && styles.dayBooked,
                   pressed && !disabled && styles.pressed,
                 ]}>
                 <Text
                   variant="label"
-                  color={selected ? Colors.onInk : disabled ? Colors.inkFaint : Colors.ink}>
+                  color={selected ? Colors.onInk : disabled ? Colors.inkFaint : Colors.ink}
+                  style={booked ? styles.bookedText : undefined}>
                   {date.getDate()}
                 </Text>
               </Pressable>
@@ -154,9 +166,10 @@ export function DatePicker({ value, onChange, allowedDays }: DatePickerProps) {
         </View>
       ))}
 
-      {allowedDays?.length ? (
+      {allowedDays?.length || bookedDates.length > 0 ? (
         <Text variant="caption" style={styles.note}>
-          Greyed-out days are ones this space doesn’t open.
+          Greyed-out days are ones this space doesn’t open
+          {bookedDates.length > 0 ? '; struck-through dates are already booked' : ''}.
         </Text>
       ) : null}
     </View>
@@ -212,6 +225,12 @@ const styles = StyleSheet.create({
   },
   dayDisabled: {
     opacity: 0.45,
+  },
+  dayBooked: {
+    backgroundColor: '#F1E2DD',
+  },
+  bookedText: {
+    textDecorationLine: 'line-through',
   },
   note: {
     paddingTop: Spacing.sm,

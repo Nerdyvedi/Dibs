@@ -18,7 +18,7 @@ import { Badge } from '@/components/ui/pill';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Fonts, Radii, Spacing, StatusTints } from '@/constants/theme';
 import { useMessages, useThread } from '@/hooks/use-threads';
-import { approveThread, sendMessage, setThreadStatus } from '@/lib/threads';
+import { approveThread, declineThread, sendMessage } from '@/lib/threads';
 import { useAuth } from '@/state/auth';
 import { counterpartOf, type Message, type Thread } from '@/types';
 
@@ -49,8 +49,15 @@ export function ThreadConversation({ threadId }: { threadId: string }) {
           name: user?.displayName?.trim() || 'You',
         })
       }
-      onApprove={() => approveThread(threadId, thread?.spaceId ?? '')}
-      onDecline={() => setThreadStatus(threadId, 'declined')}
+      onApprove={() => approveThread(threadId, thread?.spaceId ?? '', thread?.request?.dateISO)}
+      onDecline={() =>
+        declineThread(
+          threadId,
+          thread?.spaceId ?? '',
+          thread?.request?.dateISO,
+          thread?.status === 'approved',
+        )
+      }
     />
   );
 }
