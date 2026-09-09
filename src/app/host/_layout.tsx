@@ -33,6 +33,7 @@ export default function HostLayout() {
         name="messages"
         options={{ title: 'Requests', tabBarBadge: waiting || undefined }}
       />
+      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
 
       {/* Reachable by navigation, but not tabs in their own right. */}
       <Tabs.Screen name="listing/[id]" options={{ href: null }} />

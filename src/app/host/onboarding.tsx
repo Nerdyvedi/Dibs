@@ -1,6 +1,6 @@
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { SpaceImage } from '@/components/space-image';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,7 @@ import {
   WEEKDAY_LABELS,
   formatAvailability,
 } from '@/lib/availability';
-import { pickPhotoFromLibrary, takePhoto, uploadSpacePhoto } from '@/lib/photos';
+import { pickPhotosFromLibrary, takePhoto, uploadSpacePhoto } from '@/lib/photos';
 import { createSpace, setSpacePhotos } from '@/lib/spaces';
 import { markAsHost } from '@/lib/users';
 import { useAuth } from '@/state/auth';
@@ -50,7 +50,8 @@ export default function HostOnboardingScreen() {
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [feeModel, setFeeModel] = useState<FeeModel>('free');
   const [feeAmount, setFeeAmount] = useState('');
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  // Held locally: the listing has no id to store photos under until it exists.
+  const [photoUris, setPhotoUris] = useState<string[]>([]);
   const [addressLine1, setAddressLine1] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -84,8 +85,13 @@ export default function HostOnboardingScreen() {
 
   async function choosePhoto(source: 'library' | 'camera') {
     try {
-      const picked = source === 'camera' ? await takePhoto() : await pickPhotoFromLibrary();
-      if (picked) setPhotoUri(picked.uri);
+      if (source === 'camera') {
+        const shot = await takePhoto();
+        if (shot) setPhotoUris((current) => [...current, shot.uri]);
+      } else {
+        const picked = await pickPhotosFromLibrary();
+        setPhotoUris((current) => [...current, ...picked.map((photo) => photo.uri)]);
+      }
     } catch (pickError) {
       setError(pickError instanceof Error ? pickError.message : 'Couldn’t open your photos.');
     }
@@ -122,9 +128,12 @@ export default function HostOnboardingScreen() {
         addressLine1.trim() ? { line1: addressLine1.trim(), notes: '' } : undefined,
       );
 
-      if (photoUri) {
-        const url = await uploadSpacePhoto(spaceId, user.uid, photoUri);
-        await setSpacePhotos(spaceId, [url]);
+      if (photoUris.length > 0) {
+        const urls: string[] = [];
+        for (const uri of photoUris) {
+          urls.push(await uploadSpacePhoto(spaceId, user.uid, uri));
+        }
+        await setSpacePhotos(spaceId, urls);
       }
 
       // Now that they have a listing, the app opens on the hosting side.
@@ -274,21 +283,50 @@ export default function HostOnboardingScreen() {
         <StepBody
           title="Almost there"
           blurb="A photo does more than anything else to get a request.">
+          {photoUris.length > 1 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.photoStrip}>
+              {photoUris.map((uri, index) => (
+                <View key={uri} style={styles.photoThumb}>
+                  <SpaceImage photoUrl={uri} emoji={CATEGORY_EMOJI[category]} category={category} height={110} />
+                  {index === 0 && (
+                    <View style={styles.coverTag}>
+                      <Text variant="label">Cover</Text>
+                    </View>
+                  )}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove photo"
+                    hitSlop={6}
+                    onPress={() => setPhotoUris((current) => current.filter((item) => item !== uri))}
+                    style={styles.photoRemove}>
+                    <Text variant="label" color={Colors.surface}>
+                      ✕
+                    </Text>
+                  </Pressable>
+                </View>
+              ))}
+            </ScrollView>
+          ) : (
           <View style={styles.photoFrame}>
             <SpaceImage
-              photoUrl={photoUri ?? undefined}
+              photoUrl={photoUris[0]}
               emoji={CATEGORY_EMOJI[category]}
               category={category}
               height={170}
               emojiSize={56}
             />
           </View>
+          )}
+
           <View style={styles.photoActions}>
             <Pressable
               accessibilityRole="button"
               onPress={() => choosePhoto('library')}
               style={({ pressed }) => [styles.photoButton, pressed && styles.pressed]}>
-              <Text variant="label">🖼 Choose photo</Text>
+              <Text variant="label">🖼 Add photos</Text>
             </Pressable>
             {Platform.OS !== 'web' && (
               <Pressable
@@ -299,6 +337,13 @@ export default function HostOnboardingScreen() {
               </Pressable>
             )}
           </View>
+
+          {photoUris.length > 0 && (
+            <Text variant="caption">
+              {photoUris.length} photo{photoUris.length === 1 ? '' : 's'} — the first is the cover
+              organizers see when browsing.
+            </Text>
+          )}
 
           <View style={styles.privateBlock}>
             <Text variant="eyebrow">Private — only shared once you approve someone</Text>
@@ -399,6 +444,38 @@ const styles = StyleSheet.create({
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   gap: { marginTop: Spacing.sm },
   multiline: { minHeight: 90, textAlignVertical: 'top' },
+  photoStrip: {
+    gap: Spacing.md,
+    paddingVertical: Spacing.xs,
+    paddingRight: Spacing.lg,
+  },
+  photoThumb: {
+    width: 150,
+    borderRadius: Radii.md,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    overflow: 'hidden',
+  },
+  photoRemove: {
+    position: 'absolute',
+    top: Spacing.xs,
+    right: Spacing.xs,
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radii.pill,
+    backgroundColor: 'rgba(28, 25, 23, 0.75)',
+  },
+  coverTag: {
+    position: 'absolute',
+    left: Spacing.xs,
+    bottom: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.brand,
+  },
   photoFrame: {
     borderWidth: Border.width,
     borderColor: Border.color,
