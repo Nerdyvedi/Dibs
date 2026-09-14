@@ -9,34 +9,46 @@ Someone with nothing to do on Thursday opens Dibs and finds something worth
 going to — and the thing they find exists because we made it easy for someone
 to put it on.
 
-## Three sides, not two
+## Three actors
 
-The name collision is worth fixing before it confuses us in code and in
-conversation. The CTO roadmap and this codebase both use "host", for different
-people.
+| Actor | Also called | What they do |
+| --- | --- | --- |
+| **Organizer** | influencer, creator | Runs the event. Approaches venues, publishes the event, invites an audience. |
+| **Host** | venue, space owner | Lists the café, bookshop or backyard. Approves requests — and can approach organizers directly. |
+| **Audience** | attendee | Joins public events, or events they've been invited to. |
 
-| This doc | Roadmap term | Codebase term (today) | Who they are |
-| --- | --- | --- | --- |
-| **Attendee** | Attendee / user | *(doesn't exist)* | Wants something to do Thursday |
-| **Organizer** | Host | `organizer` | Runs the book club, the plant swap |
-| **Venue** | Venue | `host` / `owner` | The café that lends its back room |
+"Influencer" is the archetype worth designing for — someone with a following to
+fill a room — but not every organizer is one. A book club runner with twelve
+regulars is the same actor with a smaller reach, so the role is called
+organizer and the influencer is the shape of the best case.
 
-The codebase calls a venue owner a "host" because it started as a
-venue-matching product. The roadmap calls the *event* runner a host. Renaming
-the code is worth doing before more of it accumulates, but it's a refactor, not
-a product decision — see open questions.
+Note the codebase currently calls a venue owner `host` and an event runner
+`organizer`, which matches this table. The CTO roadmap uses "host" for the
+event runner instead. Ours is the one to keep; just be careful reading theirs.
 
-## What the marketplace actually is
+## Four flows, not two
 
-Two transactions chained together:
+1. **Organizer → Host.** "Can I use your back room on the 22nd?" Built.
+2. **Host → Organizer.** "We're empty on Tuesdays — want it?" *Not built, and
+   this is the one that activates dead supply.* A café with a quiet week has no
+   way to go looking, and a listing that sits unvisited teaches the host
+   nothing.
+3. **Organizer → Audience.** Publish the event, invite people to it. Not built.
+4. **Audience → Event.** Discover something nearby and claim a place. Not
+   built. This is the Dibs moment and the North Star.
 
-1. **Organizer ↔ Venue** — an organizer needs somewhere to hold a thing. This
-   is the whole of Common Grounds, and it's built.
-2. **Attendee ↔ Event** — a person claims a place at something happening near
-   them. This is the Dibs "moment", and none of it exists yet.
+Flows 1 and 2 are the supply engine. Flows 3 and 4 are the consumer product.
+The same event object sits in the middle of all four.
 
-The second is the consumer product and the North Star. The first is where the
-supply comes from, and it's the harder one to fake.
+## Events are public or invited
+
+Visibility is a property of the event, not a separate kind of thing:
+
+- **Public** — appears in discovery, anyone can claim a place up to capacity
+- **Invite-only** — reachable by link or invitation, never listed
+
+Both need the same object: a time, a place, a capacity, a price, an organizer.
+A private book club and a public gallery opening differ by one field.
 
 ## What exists today
 
@@ -62,15 +74,23 @@ accounts rather than self-reported reputation.
 
 In rough order of how much it blocks:
 
-1. **`Event`** — a public, claimable thing with a time, a place, a capacity and
-   a price. Today an approved request is an event in all but name, but it's
+1. **`Event`** — a thing with a time, a place, a capacity, a price and a
+   visibility. Today an approved request is an event in all but name, but it's
    private to two accounts. Nothing else can be built until this exists.
 2. **`Attendee` / `Booking`** — claiming a place, and the count of who's coming
-3. **Payments** — tickets, venue fees, payouts. Stripe Connect territory,
+3. **Invitations** — an organizer bringing their own audience, by link or
+   directly
+4. **An organizer directory** — so a host can find someone to fill a quiet
+   Tuesday. The profiles already hold what a host would judge on: past event
+   photos, an Instagram handle, a bio, shared history.
+5. **Offers** — the mirror of a request, sent by a host. Same conversation
+   model, opposite direction: the card at the top of the thread says "we have
+   the 22nd free" rather than "can I have the 22nd".
+6. **Payments** — tickets, venue fees, payouts. Stripe Connect territory,
    deliberately deferred
-4. **Ingestion** — the Partiful/Luma/Eventbrite research, automated
-5. **Reviews, ranking, recommendations** — the roadmap's later stack
-6. **Location as infrastructure** — radius and travel time. Firestore does geo
+7. **Ingestion** — the Partiful/Luma/Eventbrite research, automated
+8. **Reviews, ranking, recommendations** — the roadmap's later stack
+9. **Location as infrastructure** — radius and travel time. Firestore does geo
    badly; see open questions
 
 ## The sequencing question
@@ -99,7 +119,13 @@ events B already produces.
   yes — an organizer with their own space should still be able to publish. That
   makes `venueId` optional and decouples the two transactions.
 - **Attendee accounts.** Does claiming require signing up? Friction versus
-  knowing who is coming.
+  knowing who is coming. An invite link that demands a signup before showing
+  what the event even is will lose most of the people it reaches.
+- **Two capacities.** A venue holds 24; an organizer may want to cap at 15.
+  Which one governs claiming, and does the venue see the attendee count?
+- **Does a host approve the audience?** They approved the organizer. Whether
+  they get any say over who else walks in is a real question for someone
+  lending their home backyard.
 - **Terminology refactor.** Rename `owner`/`host` in the codebase to match
   attendee / organizer / venue, before more code hardens around it.
 - **Geo.** Firestore has no radius query; it needs geohashing or a move to
