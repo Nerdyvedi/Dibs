@@ -1,7 +1,7 @@
 {
   "hosting": {
-    "site": "dibs",
-    "// site": "A Firebase project can hold several Hosting sites. The project id is permanent and still reads common-grounds-8eaeb; the site name is what appears in the URL.",
+    "site": "dibs-80a24",
+    "// site": "A Firebase project can hold several Hosting sites. Site names are globally unique, so plain 'dibs' was taken; the custom domain is what people see either way. The project id is permanent and still reads common-grounds-8eaeb.",
     "public": "dist",
     "// public": "expo export -p web writes here",
     "cleanUrls": true,
