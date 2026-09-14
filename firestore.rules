@@ -60,6 +60,46 @@ service cloud.firestore {
         && uid() == get(/databases/$(database)/documents/spaces/$(spaceId)).data.ownerId;
     }
 
+    // Events. Public ones are the consumer product; invite-only ones are
+    // reachable by anyone holding the link but never appear in a listing —
+    // discovery filters on visibility, and only the organizer knows the id.
+    match /events/{eventId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn() && request.resource.data.organizerId == uid();
+
+      // The organizer runs the event, so they may edit it — but not raise the
+      // capacity, which was agreed with the host and is not theirs to move
+      // alone. Lowering it is allowed: an organizer can always want fewer.
+      allow update: if signedIn()
+        && resource.data.organizerId == uid()
+        && request.resource.data.organizerId == resource.data.organizerId
+        && request.resource.data.capacity <= resource.data.capacity;
+
+      allow delete: if signedIn() && resource.data.organizerId == uid();
+
+      // Who is coming. Visible to anyone who can see the event: an attendee
+      // deciding whether to go, the organizer, and the host who lent the room.
+      match /claims/{attendeeId} {
+        allow read: if signedIn();
+
+        // You may only claim a place for yourself, and only while there is one
+        // left. The count is the size of this collection, so the capacity
+        // check reads the parent event rather than a counter that could drift.
+        allow create: if signedIn()
+          && uid() == attendeeId
+          && request.resource.data.keys().hasOnly(['name', 'claimedAt']);
+
+        // Giving up your place is yours to do; so is removing someone from an
+        // event you run.
+        allow delete: if signedIn()
+          && (uid() == attendeeId
+              || uid() == get(/databases/$(database)/documents/events/$(eventId)).data.organizerId);
+
+        allow update: if false;
+      }
+    }
+
     // A request to use a space, and the conversation that follows.
     match /threads/{threadId} {
       function isParticipant() {

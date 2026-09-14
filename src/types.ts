@@ -156,6 +156,61 @@ export function counterpartOf(
     : { uid: thread.ownerId, name: thread.ownerName, side: 'organizer' };
 }
 
+/**
+ * Whether an event is listed publicly or reachable only by invitation. A
+ * private book club and a public gallery opening are the same object; this is
+ * the one field between them.
+ */
+export type EventVisibility = 'public' | 'invite';
+
+export interface DibsEvent {
+  id: string;
+  title: string;
+  description: string;
+
+  organizerId: string;
+  organizerName: string;
+
+  /**
+   * Absent when an organizer uses a space of their own. The two transactions
+   * are decoupled on purpose: publishing an event does not require having
+   * booked its venue here.
+   */
+  venueId?: string;
+  venueName?: string;
+  neighbourhood: string;
+  city: string;
+
+  /** Display form, e.g. "Sat, March 22". */
+  date: string;
+  /** YYYY-MM-DD, for sorting and for "what's on this week". */
+  dateISO: string;
+  time: string;
+
+  /**
+   * The figure the organizer and host agreed on, not the venue's physical
+   * limit. Caps claiming.
+   */
+  capacity: number;
+  ticketPrice?: string;
+  visibility: EventVisibility;
+
+  photoUrl?: string;
+  /** The conversation this came out of, when it came from one. */
+  threadId?: string;
+  createdAt: Date | null;
+}
+
+/** An event as submitted, before Firestore assigns an id. */
+export type EventDraft = Omit<DibsEvent, 'id' | 'createdAt'>;
+
+/** One attendee holding a place. The document id is their uid. */
+export interface Claim {
+  uid: string;
+  name: string;
+  claimedAt: Date | null;
+}
+
 export type ProfileRole = 'organizer' | 'owner';
 
 /**
