@@ -42,18 +42,44 @@ The same event object sits in the middle of all four.
 
 ## Settled decisions
 
-- **Capacity is negotiated, not inherited.** The venue has a physical limit,
-  but the number that governs an event is agreed between organizer and host,
-  and both have to accept it. An organizer proposes a headcount with the
-  request; the host approves it or counters; the agreed figure becomes the
-  event's capacity and the cap on claiming. Neither side can move it alone
-  afterwards.
+- **The host sets the ceiling; the organizer can only go under it.** The
+  maximum is stated on the venue listing, and an event held there can never
+  exceed it. Within that, the organizer and host agree a number for the
+  specific event — an organizer may want fifteen in a room that holds
+  twenty-four — and the organizer can lower it afterwards but never raise it.
+  Enforced in the security rules, not just the interface.
 - **The host sees the attendee count.** They are lending the room; how many
   people are actually coming is their business.
 - **The host does not approve individual attendees.** They vet the organizer,
   not the guest list. Revisit if a home-backyard host ever asks for it.
 - **Attendees have accounts.** They need somewhere for their own past events,
   the ones they're interested in, and the organizers they follow.
+
+## Scarcity is the product
+
+The name is the mechanic. Places are limited, and when they are gone they are
+gone — that is what makes someone claim a place on Thursday instead of
+half-deciding and forgetting.
+
+It follows that:
+
+- **Remaining places are the headline**, not a detail. "4 left of 20", not
+  "capacity 20".
+- **Full means closed.** No overflow, no "join anyway". A room holds what it
+  holds, and the promise to the host is that the agreed number is the number.
+- **Giving up a place returns it** to whoever wants it next.
+- **A waitlist is tempting and should wait.** It softens the scarcity that
+  makes the thing work, and it is only worth building once events reliably
+  fill.
+
+### Known limitation
+
+Claiming cannot yet be exactly enforced at the boundary. The count is the size
+of the claims collection, and Firestore rules cannot count a collection — so
+two people claiming the last place at the same moment can both succeed. The fix
+is a transactioned counter or a Cloud Function, and it matters the first time
+an event actually fills. Until then the interface prevents it and the race
+window is milliseconds wide.
 
 ## Events are public or invited
 

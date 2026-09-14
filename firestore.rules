@@ -66,11 +66,21 @@ service cloud.firestore {
     match /events/{eventId} {
       allow read: if signedIn();
 
-      allow create: if signedIn() && request.resource.data.organizerId == uid();
+      // An event at a venue can never be larger than the venue says it holds.
+      // That ceiling belongs to the host, so it is checked against the listing
+      // rather than trusted from the client. Events with no venue booked here
+      // have no ceiling to check.
+      allow create: if signedIn()
+        && request.resource.data.organizerId == uid()
+        && request.resource.data.capacity > 0
+        && (!('venueId' in request.resource.data)
+            || request.resource.data.venueId == null
+            || request.resource.data.capacity
+               <= get(/databases/$(database)/documents/spaces/$(request.resource.data.venueId)).data.capacity);
 
-      // The organizer runs the event, so they may edit it — but not raise the
-      // capacity, which was agreed with the host and is not theirs to move
-      // alone. Lowering it is allowed: an organizer can always want fewer.
+      // The organizer runs the event, so they may edit it — but never raise
+      // the capacity. The number was agreed with the host, and places already
+      // claimed were taken on the understanding that they were scarce.
       allow update: if signedIn()
         && resource.data.organizerId == uid()
         && request.resource.data.organizerId == resource.data.organizerId
