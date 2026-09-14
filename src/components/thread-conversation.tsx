@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 
+import { PublishEventSheet } from '@/components/publish-event-sheet';
 import { RequestCard } from '@/components/request-card';
 import { STATUS_LABELS } from '@/components/thread-row';
 import { Avatar } from '@/components/ui/avatar';
@@ -18,9 +19,17 @@ import { Badge } from '@/components/ui/pill';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Fonts, Radii, Spacing, StatusTints } from '@/constants/theme';
 import { useMessages, useThread } from '@/hooks/use-threads';
-import { approveThread, declineThread, sendMessage } from '@/lib/threads';
+import { useSpace } from '@/hooks/use-spaces';
+import { createEvent } from '@/lib/events';
+import { attachEvent, approveThread, declineThread, sendMessage } from '@/lib/threads';
 import { useAuth } from '@/state/auth';
-import { counterpartOf, type Message, type Thread } from '@/types';
+import {
+  counterpartOf,
+  type EventVisibility,
+  type Message,
+  type Space,
+  type Thread,
+} from '@/types';
 
 /**
  * One conversation: the pinned request, the messages, and the composer.
@@ -35,9 +44,36 @@ export function ThreadConversation({ threadId }: { threadId: string }) {
   const { user } = useAuth();
   const { data: thread, loading, error } = useThread(threadId);
   const { data: messages } = useMessages(threadId);
+  const { data: space } = useSpace(thread?.spaceId);
 
   return (
     <ThreadConversationView
+      space={space}
+      onPublish={async ({ capacity, visibility }) => {
+        if (!thread || !user) return;
+
+        const eventId = await createEvent({
+          title: thread.request?.title ?? 'An event',
+          description: thread.request?.description ?? '',
+          organizerId: user.uid,
+          organizerName: user.displayName?.trim() || thread.organizerName,
+          venueId: thread.spaceId,
+          venueName: thread.spaceName,
+          neighbourhood: space?.neighbourhood ?? '',
+          city: space?.city ?? '',
+          date: thread.request?.date ?? '',
+          dateISO: thread.request?.dateISO ?? '',
+          time: thread.request?.time ?? '',
+          capacity,
+          ...(thread.request?.ticketPrice ? { ticketPrice: thread.request.ticketPrice } : {}),
+          visibility,
+          ...(space?.photos[0] ? { photoUrl: space.photos[0] } : {}),
+          threadId,
+        });
+
+        // Link it back so the conversation shows what it produced.
+        await attachEvent(threadId, eventId);
+      }}
       thread={thread}
       messages={messages}
       uid={user?.uid ?? ''}
@@ -65,6 +101,9 @@ export function ThreadConversation({ threadId }: { threadId: string }) {
 type ThreadConversationViewProps = {
   thread: Thread | null;
   messages: Message[];
+  /** The listing, for the publish sheet's photo and capacity ceiling. */
+  space?: Space | null;
+  onPublish?: (values: { capacity: number; visibility: EventVisibility }) => Promise<void>;
   /** Whose side the conversation is rendered from. */
   uid: string;
   loading?: boolean;
@@ -78,6 +117,8 @@ type ThreadConversationViewProps = {
 export function ThreadConversationView({
   thread,
   messages,
+  space = null,
+  onPublish,
   uid,
   loading = false,
   error = null,
@@ -88,6 +129,7 @@ export function ThreadConversationView({
   const router = useRouter();
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [publishing, setPublishing] = useState(false);
 
   if (loading) {
     return (
@@ -165,6 +207,41 @@ export function ThreadConversationView({
       <ScrollView contentContainerStyle={styles.messages} showsVerticalScrollIndicator={false}>
         <RequestCard request={thread.request} />
 
+        {thread.status === 'approved' && !isHost && (
+          <View style={styles.publishCard}>
+            {thread.eventId ? (
+              <>
+                <Text variant="eyebrow" color={Colors.inkMuted}>
+                  ✦ Published
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push(`/event/${thread.eventId}`)}
+                  hitSlop={6}>
+                  <Text variant="bodyStrong" color={Colors.eyebrow}>
+                    View the event →
+                  </Text>
+                </Pressable>
+              </>
+            ) : (
+              <>
+                <Text variant="bodyStrong">It’s agreed — publish it?</Text>
+                <Text variant="caption" style={styles.publishCopy}>
+                  Decide who can see it and how many places there are.
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setPublishing(true)}
+                  style={({ pressed }) => [styles.publishButton, pressed && styles.pressed]}>
+                  <Text variant="label" color={Colors.surface}>
+                    ✦ Publish this event
+                  </Text>
+                </Pressable>
+              </>
+            )}
+          </View>
+        )}
+
         {thread.status === 'approved' && (
           <View style={styles.addressCard}>
             <Text variant="eyebrow" color={Colors.inkMuted}>
@@ -192,6 +269,16 @@ export function ThreadConversationView({
           );
         })}
       </ScrollView>
+
+      {onPublish && (
+        <PublishEventSheet
+          visible={publishing}
+          onClose={() => setPublishing(false)}
+          thread={thread}
+          space={space}
+          onPublish={onPublish}
+        />
+      )}
 
       <View style={styles.composer}>
         <TextInput
@@ -263,6 +350,26 @@ const styles = StyleSheet.create({
   messages: {
     padding: Spacing.lg,
     gap: Spacing.md,
+  },
+  publishCard: {
+    gap: Spacing.xs,
+    padding: Spacing.lg,
+    borderRadius: Radii.lg,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    backgroundColor: Colors.brandSoft,
+  },
+  publishCopy: {
+    marginBottom: Spacing.sm,
+  },
+  publishButton: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.accent,
+    borderWidth: Border.width,
+    borderColor: Border.color,
   },
   addressCard: {
     gap: Spacing.xs,

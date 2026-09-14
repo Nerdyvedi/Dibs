@@ -141,6 +141,8 @@ export interface Thread {
    * where to actually go. Absent until then.
    */
   address?: string;
+  /** Set once the organizer publishes this agreement as an event. */
+  eventId?: string;
   updatedAt: Date | null;
 }
 

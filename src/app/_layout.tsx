@@ -96,6 +96,7 @@ function RootNavigator() {
         <Stack.Screen name="space/[id]" options={{ title: 'Space' }} />
         <Stack.Screen name="thread/[id]" options={{ title: 'Conversation' }} />
         <Stack.Screen name="user/[uid]" options={{ title: 'Profile' }} />
+        <Stack.Screen name="event/[id]" options={{ title: 'Event' }} />
         <Stack.Screen name="request/[spaceId]" options={{ title: 'Request' }} />
       </Stack.Protected>
     </Stack>

@@ -39,6 +39,7 @@ function toThread(snapshot: QueryDocumentSnapshot<DocumentData>): Thread {
     request: data.request as SpaceRequest,
     lastMessage: data.lastMessage ?? '',
     address: data.address,
+    eventId: data.eventId,
     updatedAt: toDate(data.updatedAt),
   };
 }
@@ -195,6 +196,11 @@ export async function approveThread(
   if (dateISO) {
     await markDateBooked(spaceId, dateISO);
   }
+}
+
+/** Links the published event back to the conversation it came out of. */
+export async function attachEvent(threadId: string, eventId: string): Promise<void> {
+  await updateDoc(doc(getDb(), 'threads', threadId), { eventId });
 }
 
 /** Declining after an approval puts the date back. */
