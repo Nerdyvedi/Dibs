@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Common Grounds security rules.
+// Dibs security rules.
 //
 // Shape of the data is documented in docs/data-model.md. The guiding rule:
 // nothing is world-readable, a document is writable only by the person it

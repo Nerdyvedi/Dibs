@@ -1,8 +1,8 @@
-# Common Grounds
+# Dibs
 
 Find event spaces and services.
 
-Common Grounds connects grassroots event organizers — content creators, book
+Dibs connects grassroots event organizers — content creators, book
 clubs, plant swaps — with small businesses that have space sitting idle:
 cafés, galleries, studios, backyards. Incumbents like Peerspace and Giggster
 are built around commercial bookings and miss this segment entirely.

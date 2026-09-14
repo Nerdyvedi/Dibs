@@ -92,6 +92,6 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Common Grounds is being served from dist/`);
+  console.log(`Dibs is being served from dist/`);
   console.log(`  http://localhost:${PORT}`);
 });

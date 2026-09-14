@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "CommonGrounds",
-    "slug": "CommonGrounds",
+    "name": "Dibs",
+    "slug": "dibs",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "commongrounds",
+    "scheme": "dibs",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"

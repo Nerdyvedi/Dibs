@@ -1,6 +1,6 @@
 # Data model
 
-Firestore collections behind Common Grounds. Enforced by `firestore.rules`;
+Firestore collections behind Dibs. Enforced by `firestore.rules`;
 the TypeScript equivalents live in `src/types.ts`.
 
 ## `users/{uid}`

@@ -60,7 +60,7 @@ export default function SignInScreen() {
     <Screen maxWidth={MaxFormWidth} contentStyle={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Text variant="display">Common Grounds ✦</Text>
+        <Text variant="display">Dibs ✦</Text>
         <Text variant="body" color={Colors.inkMuted} style={styles.gap}>
           {isSignUp
             ? 'Create an account to start booking spaces.'

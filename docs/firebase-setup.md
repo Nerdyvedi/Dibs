@@ -5,10 +5,10 @@ One-time steps to point the app at a Firebase project.
 ## 1. Create the project
 
 1. Go to the [Firebase console](https://console.firebase.google.com/) and create
-   a project (name it `common-grounds` or similar). Analytics is optional and
+   a project (name it `dibs` or similar). Analytics is optional and
    not used by the app.
 2. In the project, click the **Web** icon (`</>`) to register a web app. Name it
-   `Common Grounds`. Skip Firebase Hosting.
+   `Dibs`. Skip Firebase Hosting.
 3. Copy the config values shown on the next screen.
 
 The Firebase JS SDK is used rather than React Native Firebase, because the JS

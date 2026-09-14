@@ -1,4 +1,4 @@
-/** Domain model for Common Grounds. Mirrors the Firestore shape planned for step 2. */
+/** Domain model for Dibs. Mirrors the Firestore shape planned for step 2. */
 
 export type SpaceCategory = 'cafe' | 'gallery' | 'shop' | 'studio' | 'lobby' | 'backyard';
 
