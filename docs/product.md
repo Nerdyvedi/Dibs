@@ -40,6 +40,21 @@ event runner instead. Ours is the one to keep; just be careful reading theirs.
 Flows 1 and 2 are the supply engine. Flows 3 and 4 are the consumer product.
 The same event object sits in the middle of all four.
 
+## Settled decisions
+
+- **Capacity is negotiated, not inherited.** The venue has a physical limit,
+  but the number that governs an event is agreed between organizer and host,
+  and both have to accept it. An organizer proposes a headcount with the
+  request; the host approves it or counters; the agreed figure becomes the
+  event's capacity and the cap on claiming. Neither side can move it alone
+  afterwards.
+- **The host sees the attendee count.** They are lending the room; how many
+  people are actually coming is their business.
+- **The host does not approve individual attendees.** They vet the organizer,
+  not the guest list. Revisit if a home-backyard host ever asks for it.
+- **Attendees have accounts.** They need somewhere for their own past events,
+  the ones they're interested in, and the organizers they follow.
+
 ## Events are public or invited
 
 Visibility is a property of the event, not a separate kind of thing:
@@ -70,6 +85,25 @@ The trust groundwork the roadmap asks for on day one is largely in place:
 ownership-based rules, private addresses, verifiable shared history between two
 accounts rather than self-reported reputation.
 
+## The attendee is not just a ticket holder
+
+An attendee account carries three things, and the third is the one that
+compounds:
+
+- **Past events** — what they went to
+- **Interested** — events saved for later, the same shape as saved venues
+- **Following** — organizers whose events they want to hear about
+
+Following is a real asset. It turns an influencer's audience into something the
+platform holds rather than something that lives on Instagram, and it gives
+discovery a signal that is not proximity or category: *the people you follow
+are running these three things this month*. It also makes the pitch to an
+influencer concrete — bring your audience once, keep reaching them.
+
+It cuts the other way too: an organizer with followers is far easier for a host
+to say yes to, and that number is visible on a profile a host is already
+looking at.
+
 ## What doesn't exist
 
 In rough order of how much it blocks:
@@ -80,17 +114,19 @@ In rough order of how much it blocks:
 2. **`Attendee` / `Booking`** — claiming a place, and the count of who's coming
 3. **Invitations** — an organizer bringing their own audience, by link or
    directly
-4. **An organizer directory** — so a host can find someone to fill a quiet
+4. **Following** — the audience-to-organizer graph, and the feed it feeds
+5. **Interested** — events saved for later
+6. **An organizer directory** — so a host can find someone to fill a quiet
    Tuesday. The profiles already hold what a host would judge on: past event
    photos, an Instagram handle, a bio, shared history.
-5. **Offers** — the mirror of a request, sent by a host. Same conversation
+7. **Offers** — the mirror of a request, sent by a host. Same conversation
    model, opposite direction: the card at the top of the thread says "we have
    the 22nd free" rather than "can I have the 22nd".
-6. **Payments** — tickets, venue fees, payouts. Stripe Connect territory,
+8. **Payments** — tickets, venue fees, payouts. Stripe Connect territory,
    deliberately deferred
-7. **Ingestion** — the Partiful/Luma/Eventbrite research, automated
-8. **Reviews, ranking, recommendations** — the roadmap's later stack
-9. **Location as infrastructure** — radius and travel time. Firestore does geo
+9. **Ingestion** — the Partiful/Luma/Eventbrite research, automated
+10. **Reviews, ranking, recommendations** — the roadmap's later stack
+11. **Location as infrastructure** — radius and travel time. Firestore does geo
    badly; see open questions
 
 ## The sequencing question
@@ -118,14 +154,9 @@ events B already produces.
 - **Can an event exist without a venue booked through us?** Almost certainly
   yes — an organizer with their own space should still be able to publish. That
   makes `venueId` optional and decouples the two transactions.
-- **Attendee accounts.** Does claiming require signing up? Friction versus
-  knowing who is coming. An invite link that demands a signup before showing
-  what the event even is will lose most of the people it reaches.
-- **Two capacities.** A venue holds 24; an organizer may want to cap at 15.
-  Which one governs claiming, and does the venue see the attendee count?
-- **Does a host approve the audience?** They approved the organizer. Whether
-  they get any say over who else walks in is a real question for someone
-  lending their home backyard.
+- **What an invite link shows before signup.** Attendees have accounts, but a
+  link that demands one before showing what the event even is will lose most of
+  the people it reaches. Read first, sign up to claim.
 - **Terminology refactor.** Rename `owner`/`host` in the codebase to match
   attendee / organizer / venue, before more code hardens around it.
 - **Geo.** Firestore has no radius query; it needs geohashing or a move to
