@@ -48,7 +48,9 @@
     "seed": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/seed-firestore.ts",
     "diagnose": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/diagnose-firestore.ts",
     "build:web": "expo export -p web",
-    "serve:web": "node scripts/serve-web.mjs"
+    "serve:web": "node scripts/serve-web.mjs",
+    "predeploy": "expo export -p web",
+    "deploy": "npm run predeploy && npx firebase-tools deploy --only hosting"
   },
   "private": true
 }

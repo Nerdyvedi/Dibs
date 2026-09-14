@@ -102,3 +102,31 @@ SEED_EMAIL=you@example.com SEED_PASSWORD=... npm run seed
 Create that account first via the app's sign-up screen, then copy its uid from
 **Authentication → Users** into the `isAdmin()` function in `firestore.rules`
 and publish the rules again.
+
+## 7. Deploying the web app
+
+The web build is hosted on Firebase Hosting, in the same project as the
+database, so there is one console and one set of credentials.
+
+```bash
+npx firebase-tools login
+npm run deploy
+```
+
+`npm run deploy` exports the web build and pushes `dist/` to Hosting. The
+config lives in `firebase.json`; `cleanUrls` matters, because the static export
+writes one HTML file per route and typed URLs would otherwise 404.
+
+### Custom domain
+
+**Hosting → Add custom domain**, then add the DNS records Firebase gives you at
+your registrar. Certificates are issued automatically and take up to 24 hours.
+
+### One step that is easy to miss
+
+**Authentication → Settings → Authorized domains → Add domain.**
+
+Firebase Auth refuses sign-in from any origin not on that list. The
+`*.web.app` and `*.firebaseapp.com` domains are there by default; a custom
+domain is not, and sign-in will fail on it with `auth/unauthorized-domain`
+until it is added.
