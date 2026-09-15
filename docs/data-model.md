@@ -3,6 +3,45 @@
 Firestore collections behind Dibs. Enforced by `firestore.rules`;
 the TypeScript equivalents live in `src/types.ts`.
 
+## One account, three actors
+
+An organizer, a venue host and an audience member are the same kind of
+account. Nothing in the rules keys off a role — permission always comes from
+owning the document being touched — so the same person can run events, lend a
+room and go to other people's things without switching accounts.
+
+What differs is which documents they own and which they read.
+
+| | Organizer | Venue host | Audience |
+| --- | --- | --- | --- |
+| **Owns** | `events` they created | `spaces` they listed | their `claims` |
+| **Creates** | threads (requests), events, invitations | offers *(planned)* | claims, follows, saved events |
+| **Reads privately** | their threads, their events' guest lists | their threads, their listings' addresses | events they claimed |
+| **Is read as** | a public profile: bio, handle, past-event photos | a name and blurb denormalized onto the listing | a name on a guest list |
+| **Identified by** | `event.organizerId`, `thread.organizerId` | `space.ownerId`, `thread.ownerId` | `claims/{uid}` |
+
+`users.role` records which half of the app someone last used so the app opens
+in the right place. It grants nothing.
+
+## What the public can see
+
+Browsing does not require an account; claiming a place does. That splits every
+collection into what an anonymous visitor may read and what needs a session.
+
+| Data | Signed out | Why |
+| --- | --- | --- |
+| Venue listings | **Read** | A café's listing is marketing. Gating it means a link into the app shows a wall. |
+| Venue photos | **Read** | A listing without its photo is worse than no listing. |
+| Public events | **Read** | The shared link is the growth loop; it has to work for someone who has never heard of Dibs. |
+| Invite-only events | **Read with the id** | Unlisted rather than secret, the same as an unlisted video. Never returned by a query. |
+| Guest lists | No | Who is going to a party is not public information, even when the party is. |
+| Profiles | No | Bio, handle and past-event photos are for people in the marketplace, not for scraping. |
+| Threads and messages | No | Private to their two participants, as before. |
+| Street addresses | No | Shared with an organizer on approval, never listed. |
+
+The rule of thumb: **anything an organizer publishes in order to be found is
+public; anything about a person is not.**
+
 ## `users/{uid}`
 
 Created on sign-up. The document id is the Firebase Auth uid.
