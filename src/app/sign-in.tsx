@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -15,6 +15,9 @@ type Mode = 'signIn' | 'signUp';
 
 export default function SignInScreen() {
   const { signIn, signUp } = useAuth();
+  const router = useRouter();
+  // Where to go once signed in — the event or venue they came from.
+  const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const [mode, setMode] = useState<Mode>('signIn');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -33,7 +36,10 @@ export default function SignInScreen() {
       } else {
         await signIn(email, password);
       }
-      // Navigation is handled by the redirect in the root layout.
+      if (redirect) {
+        router.replace(redirect as never);
+      }
+      // Otherwise the root layout decides where to land.
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Something went wrong.');
     } finally {

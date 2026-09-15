@@ -30,8 +30,10 @@ service cloud.firestore {
       return !request.resource.data.keys().hasAny(['admin', 'verified']);
     }
 
-    // Public-facing profile. Readable by any signed-in user so an owner can
-    // see who is asking for their space; writable only by its owner.
+    // Profile. "Public-facing" within the marketplace, not on the open web:
+    // readable by any signed-in user so a host can see who is asking for their
+    // space, but a bio, a handle and photos of someone's events are not left
+    // out for anyone to scrape. Writable only by its owner.
     match /users/{userId} {
       allow read: if signedIn();
       allow create, update: if signedIn() && uid() == userId && noPrivilegeEscalation();
@@ -43,10 +45,11 @@ service cloud.firestore {
       }
     }
 
-    // Space listings. Any signed-in user can browse; only the owner of the
+    // Space listings. Public: a café's listing is advertising, and a link into
+    // the app should not open onto a sign-in wall. Only the owner of the
     // listing (or an admin, for seeding) can change it.
     match /spaces/{spaceId} {
-      allow read: if signedIn();
+      allow read: if true;
       allow create: if (signedIn() && request.resource.data.ownerId == uid()) || isAdmin();
       allow update: if (signedIn() && resource.data.ownerId == uid()) || isAdmin();
       allow delete: if (signedIn() && resource.data.ownerId == uid()) || isAdmin();
@@ -64,7 +67,11 @@ service cloud.firestore {
     // reachable by anyone holding the link but never appear in a listing —
     // discovery filters on visibility, and only the organizer knows the id.
     match /events/{eventId} {
-      allow read: if signedIn();
+      // Public, so a shared link works for someone who has never heard of
+      // Dibs. Invite-only events are unlisted rather than secret — readable by
+      // anyone holding the id, never returned by a query, since discovery
+      // filters on visibility.
+      allow read: if true;
 
       // An event at a venue can never be larger than the venue says it holds.
       // That ceiling belongs to the host, so it is checked against the listing
@@ -88,8 +95,8 @@ service cloud.firestore {
 
       allow delete: if signedIn() && resource.data.organizerId == uid();
 
-      // Who is coming. Visible to anyone who can see the event: an attendee
-      // deciding whether to go, the organizer, and the host who lent the room.
+      // Who is coming. Signed-in only, unlike the event itself: that a party
+      // is happening is public, who is going to it is not.
       match /claims/{attendeeId} {
         allow read: if signedIn();
 

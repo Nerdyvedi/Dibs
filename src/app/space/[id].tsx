@@ -23,6 +23,7 @@ import {
 } from '@/constants/theme';
 import { CATEGORY_LABELS, FEE_EMOJI, feeLabel } from '@/data/mock';
 import { useIsWide } from '@/hooks/use-breakpoint';
+import { useRequireAuth } from '@/hooks/use-require-auth';
 import { formatAvailability } from '@/lib/availability';
 import { useSpace } from '@/hooks/use-spaces';
 import { useAuth } from '@/state/auth';
@@ -35,6 +36,7 @@ export default function SpaceDetailScreen() {
   const { isFavourite, toggleFavourite } = useFavourites();
   const isWide = useIsWide();
   const [lightbox, setLightbox] = useState<number | null>(null);
+  const requireAuth = useRequireAuth();
 
   const { data: space, loading, error } = useSpace(id);
 
@@ -156,7 +158,12 @@ export default function SpaceDetailScreen() {
             allowedDays={space.availability.days}
             bookedDates={space.bookedDates}
             onChange={(picked) =>
-              isMine ? undefined : router.push(`/request/${space.id}?date=${toISODate(picked)}`)
+              isMine
+                ? undefined
+                : requireAuth(
+                    () => router.push(`/request/${space.id}?date=${toISODate(picked)}`),
+                    `/space/${space.id}`,
+                  )
             }
           />
 
@@ -196,7 +203,9 @@ export default function SpaceDetailScreen() {
               <Button
                 label="✦ Request this space"
                 style={styles.cta}
-                onPress={() => router.push(`/request/${space.id}`)}
+                onPress={() =>
+                  requireAuth(() => router.push(`/request/${space.id}`), `/space/${space.id}`)
+                }
               />
             )}
 
@@ -204,7 +213,7 @@ export default function SpaceDetailScreen() {
               label={favourited ? '♥ Saved to favourites' : '♡ Save to favourites'}
               variant="secondary"
               style={styles.secondaryCta}
-              onPress={() => toggleFavourite(space.id)}
+              onPress={() => requireAuth(() => toggleFavourite(space.id), `/space/${space.id}`)}
             />
 
             {space.owner.vibes.length > 0 && (

@@ -86,17 +86,23 @@ function RootNavigator() {
         headerTitleStyle: { fontFamily: Fonts.displayBold, fontSize: 17 },
         headerShadowVisible: false,
       }}>
-      <Stack.Protected guard={!user}>
-        <Stack.Screen name="sign-in" options={{ headerShown: false }} />
-      </Stack.Protected>
+      {/*
+        Browsing is open. Venues and events are the things people share links
+        to, and a link that opens onto a sign-in wall cannot be how anyone
+        arrives. An account is asked for at the moment it is actually needed —
+        claiming a place, requesting a venue, messaging — which is late enough
+        that the person has already seen what they would be signing up for.
+      */}
+      <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="space/[id]" options={{ title: 'Space' }} />
+      <Stack.Screen name="event/[id]" options={{ title: 'Event' }} />
 
+      {/* Everything that is about a person, or about their own things. */}
       <Stack.Protected guard={!!user}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="host" options={{ headerShown: false }} />
-        <Stack.Screen name="space/[id]" options={{ title: 'Space' }} />
         <Stack.Screen name="thread/[id]" options={{ title: 'Conversation' }} />
         <Stack.Screen name="user/[uid]" options={{ title: 'Profile' }} />
-        <Stack.Screen name="event/[id]" options={{ title: 'Event' }} />
         <Stack.Screen name="request/[spaceId]" options={{ title: 'Request' }} />
       </Stack.Protected>
     </Stack>

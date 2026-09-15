@@ -10,8 +10,9 @@ service firebase.storage {
   match /b/{bucket}/o {
 
     match /spaces/{ownerId}/{spaceId}/{fileName} {
-      // Any signed-in user can see listing photos while browsing.
-      allow read: if request.auth != null;
+      // Public, matching the listings themselves. A listing browsable without
+      // an account whose photos require one is worse than no photos at all.
+      allow read: if true;
 
       // Only the host who owns the listing may upload or replace its photo.
       // Size and type are enforced here rather than trusted from the client,
@@ -28,6 +29,8 @@ service firebase.storage {
     // in can see them — that is the point, they are evidence for a host
     // deciding whether to hand over their space — but only the person
     // themselves can add or remove one.
+    // Photos of someone's past events. Signed-in only: these are evidence for
+    // a host deciding about a person, not open-web content.
     match /users/{uid}/events/{fileName} {
       allow read: if request.auth != null;
 

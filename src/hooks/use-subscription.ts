@@ -15,11 +15,20 @@ export type Subscription<T> = {
 };
 
 function toMessage(error: Error): string {
-  if (error.message.includes('permission-denied')) {
+  // Firestore puts the machine-readable reason on `code`; the message is prose
+  // ("Missing or insufficient permissions"). Matching on the message meant a
+  // rules failure was reported as a connection problem, which sends whoever
+  // sees it to check their wifi instead of their rules.
+  const code = 'code' in error ? String((error as { code?: unknown }).code) : '';
+
+  if (code.includes('permission-denied')) {
     return 'You don’t have access to this. Check that the Firestore rules are published.';
   }
-  if (error.message.includes('index')) {
+  if (code.includes('failed-precondition') || error.message.includes('index')) {
     return 'Firestore needs an index for this query. The console link in the terminal creates it.';
+  }
+  if (code.includes('unavailable')) {
+    return 'Couldn’t reach Firestore. Check your connection and try again.';
   }
   return 'Couldn’t load this. Check your connection and try again.';
 }

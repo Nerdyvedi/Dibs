@@ -26,11 +26,14 @@ export default function TabsLayout() {
       }}
       tabBar={(props) => <TabBar {...props} />}>
       <Tabs.Screen name="index" options={{ title: 'Spaces' }} />
-      <Tabs.Screen
-        name="messages"
-        options={{ title: 'Messages', tabBarBadge: unread || undefined }}
-      />
-      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+      {/* Nothing to show someone signed out — they have no conversations. */}
+      <Tabs.Protected guard={!!user}>
+        <Tabs.Screen
+          name="messages"
+          options={{ title: 'Messages', tabBarBadge: unread || undefined }}
+        />
+      </Tabs.Protected>
+      <Tabs.Screen name="profile" options={{ title: user ? 'Profile' : 'Sign in' }} />
     </Tabs>
   );
 }
