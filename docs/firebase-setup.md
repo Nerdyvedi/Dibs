@@ -130,3 +130,53 @@ Firebase Auth refuses sign-in from any origin not on that list. The
 `*.web.app` and `*.firebaseapp.com` domains are there by default; a custom
 domain is not, and sign-in will fail on it with `auth/unauthorized-domain`
 until it is added.
+
+## 8. Automatic deploys
+
+Merging to `main` builds and deploys; pull requests get their own preview URL
+that expires after a week. The workflows are in `.github/workflows`.
+
+Two things have to exist in the GitHub repository first.
+
+### A service account, as a secret
+
+```bash
+npx firebase-tools init hosting:github
+```
+
+It creates a service account with deploy permission and stores it as a
+repository secret. When it offers to write workflow files, decline — the ones
+in `.github/workflows` already do the job, including the build-time
+configuration it doesn't know about.
+
+Then rename the secret it creates to **`FIREBASE_SERVICE_ACCOUNT`** under
+**Settings → Secrets and variables → Actions**, or edit the workflows to match
+the name it chose.
+
+### The Firebase config, as repository variables
+
+`EXPO_PUBLIC_*` values are inlined into the bundle at build time, so the
+runner needs them — without them it deploys a bundle that cannot reach
+Firebase at all.
+
+Under **Settings → Secrets and variables → Actions → Variables**, add the same
+seven names that are in `.env.local`:
+
+```
+EXPO_PUBLIC_FIREBASE_API_KEY
+EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN
+EXPO_PUBLIC_FIREBASE_PROJECT_ID
+EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET
+EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+EXPO_PUBLIC_FIREBASE_APP_ID
+EXPO_PUBLIC_FIREBASE_DB_ID
+```
+
+Variables rather than secrets: these identify the project and ship in every
+client bundle. Access is controlled by the security rules, not by hiding them,
+and secrets would be masked in the logs for no benefit.
+
+### Rules still deploy by hand
+
+`npm run deploy:rules`. Deliberate — a rules change can lock everybody out, and
+that is worth doing while watching rather than as a side effect of a merge.
