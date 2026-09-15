@@ -50,7 +50,9 @@
     "build:web": "expo export -p web",
     "serve:web": "node scripts/serve-web.mjs",
     "predeploy": "expo export -p web",
-    "deploy": "npm run predeploy && npx firebase-tools deploy --only hosting"
+    "deploy": "npm run predeploy && npx firebase-tools deploy --only hosting",
+    "deploy:rules": "npx firebase-tools deploy --only firestore:rules,storage",
+    "deploy:all": "npm run predeploy && npx firebase-tools deploy"
   },
   "private": true
 }
