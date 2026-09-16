@@ -28,9 +28,11 @@ const GLYPHS: Record<string, string> = {
 type TabBarProps = BottomTabBarProps & {
   /** Per-area overrides — the host area's "index" is a dashboard, not search. */
   glyphs?: Record<string, string>;
+  /** An action rather than a destination, so it is not a route. */
+  onAction?: () => void;
 };
 
-export function TabBar({ state, descriptors, navigation, glyphs }: TabBarProps) {
+export function TabBar({ state, descriptors, navigation, glyphs, onAction }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const isWide = useIsWide();
 
@@ -105,6 +107,18 @@ export function TabBar({ state, descriptors, navigation, glyphs }: TabBarProps) 
               </Pressable>
             );
           })}
+
+          {onAction && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Start something"
+              onPress={onAction}
+              style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+              <Text variant="label" color={Colors.surface}>
+                ＋
+              </Text>
+            </Pressable>
+          )}
         </View>
       </View>
     </View>
@@ -172,6 +186,18 @@ const styles = StyleSheet.create({
   },
   ruleActive: {
     backgroundColor: Colors.ink,
+  },
+  action: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: Spacing.sm,
+    marginBottom: Spacing.xs,
+    borderRadius: Radii.pill,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    backgroundColor: Colors.accent,
   },
   badge: {
     position: 'absolute',

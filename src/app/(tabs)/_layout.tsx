@@ -1,5 +1,7 @@
 import { Tabs } from 'expo-router/js-tabs';
+import { useState } from 'react';
 
+import { StartSheet } from '@/components/start-sheet';
 import { TabBar } from '@/components/tab-bar';
 import { useThreads } from '@/hooks/use-threads';
 import { useAuth } from '@/state/auth';
@@ -15,7 +17,10 @@ export default function TabsLayout() {
     (thread) => thread.organizerId === user?.uid && thread.status === 'new',
   ).length;
 
+  const [starting, setStarting] = useState(false);
+
   return (
+    <>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -24,7 +29,7 @@ export default function TabsLayout() {
         // same product feel like two.
         tabBarPosition: 'top',
       }}
-      tabBar={(props) => <TabBar {...props} />}>
+      tabBar={(props) => <TabBar {...props} onAction={() => setStarting(true)} />}>
       <Tabs.Screen name="index" options={{ title: 'Spaces' }} />
       {/* Nothing to show someone signed out — they have no conversations. */}
       <Tabs.Protected guard={!!user}>
@@ -35,5 +40,7 @@ export default function TabsLayout() {
       </Tabs.Protected>
       <Tabs.Screen name="profile" options={{ title: user ? 'Profile' : 'Sign in' }} />
     </Tabs>
+    <StartSheet visible={starting} onClose={() => setStarting(false)} />
+    </>
   );
 }
