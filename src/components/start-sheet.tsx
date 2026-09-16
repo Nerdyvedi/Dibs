@@ -3,7 +3,6 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing, hardShadow } from '@/constants/theme';
-import { useRequireAuth } from '@/hooks/use-require-auth';
 
 /**
  * The two verbs, in one place.
@@ -14,7 +13,6 @@ import { useRequireAuth } from '@/hooks/use-require-auth';
  */
 export function StartSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const router = useRouter();
-  const requireAuth = useRequireAuth();
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -38,7 +36,7 @@ export function StartSheet({ visible, onClose }: { visible: boolean; onClose: ()
             blurb="A café, a gallery, a backyard, your living room."
             onPress={() => {
               onClose();
-              requireAuth(() => router.push('/host/onboarding'), '/');
+              router.push('/list-your-space');
             }}
           />
 

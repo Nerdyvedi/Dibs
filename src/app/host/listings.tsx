@@ -35,7 +35,7 @@ export default function HostListingsScreen() {
             <Button
               label="+ List a space"
               style={styles.add}
-              onPress={() => router.push('/host/onboarding')}
+              onPress={() => router.push('/list-your-space')}
             />
           </View>
         }

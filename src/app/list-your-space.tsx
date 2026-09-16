@@ -22,6 +22,7 @@ import {
 import { pickPhotosFromLibrary, takePhoto, uploadSpacePhoto } from '@/lib/photos';
 import { createSpace, setSpacePhotos } from '@/lib/spaces';
 import { markAsHost } from '@/lib/users';
+import { useRequireAuth } from '@/hooks/use-require-auth';
 import { useAuth } from '@/state/auth';
 import type { FeeModel, SpaceCategory, TimeSlot, Weekday } from '@/types';
 
@@ -35,11 +36,13 @@ const STEPS = ['Space', 'Details', 'When', 'Money', 'Finish'] as const;
  * right for editing and wrong for a host who has never done this — so the same
  * fields are asked one decision at a time, each with a reason for asking.
  */
-export default function HostOnboardingScreen() {
+export default function ListYourSpaceScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { data: profile } = useUserProfile(user?.uid);
 
+  const requireAuth = useRequireAuth();
+  const [started, setStarted] = useState(false);
   const [step, setStep] = useState(0);
   const [category, setCategory] = useState<SpaceCategory | null>(null);
   const [name, setName] = useState('');
@@ -146,9 +149,49 @@ export default function HostOnboardingScreen() {
     }
   }
 
+  if (!started) {
+    return (
+      <Screen scroll maxWidth={MaxFormWidth} contentStyle={styles.screen}>
+        <Stack.Screen options={{ title: 'Offer your space' }} />
+        <ExitBar onExit={() => router.back()} />
+
+        <Text variant="display" style={styles.introTitle}>
+          Offer your space ✦
+        </Text>
+        <Text variant="body" color={Colors.inkMuted} style={styles.introBlurb}>
+          Organizers in {PROFILE.city} are looking for somewhere to hold book clubs, craft
+          nights and plant swaps. It takes about five minutes.
+        </Text>
+
+        <IntroStep
+          number="1"
+          title="Tell us about the place"
+          blurb="What kind of space it is, roughly where, and how many people fit."
+        />
+        <IntroStep
+          number="2"
+          title="Say when it’s free"
+          blurb="The days and times you’d actually have someone in. You approve every request."
+        />
+        <IntroStep
+          number="3"
+          title="Add photos and publish"
+          blurb="A real photo does more than anything else. Your street address stays private."
+        />
+
+        <Button
+          label="Get started"
+          style={styles.introCta}
+          onPress={() => requireAuth(() => setStarted(true), '/list-your-space')}
+        />
+      </Screen>
+    );
+  }
+
   return (
     <Screen scroll maxWidth={MaxFormWidth} contentStyle={styles.screen}>
-      <Stack.Screen options={{ title: 'List a space' }} />
+      <Stack.Screen options={{ title: 'Offer your space' }} />
+      <ExitBar onExit={() => (step === 0 ? setStarted(false) : setStep(step - 1))} back={step > 0} />
 
       <View style={styles.progress}>
         {STEPS.map((label, index) => (
@@ -426,7 +469,69 @@ function StepBody({
   );
 }
 
+/** Leaving, and going back a step — this flow has no tab bar to escape to. */
+function ExitBar({ onExit, back = false }: { onExit: () => void; back?: boolean }) {
+  return (
+    <View style={styles.exitBar}>
+      <Pressable accessibilityRole="button" onPress={onExit} hitSlop={8}>
+        <Text variant="label">{back ? '← Back' : '✕ Not now'}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function IntroStep({ number, title, blurb }: { number: string; title: string; blurb: string }) {
+  return (
+    <View style={styles.introStep}>
+      <View style={styles.introNumber}>
+        <Text variant="heading">{number}</Text>
+      </View>
+      <View style={styles.introStepText}>
+        <Text variant="heading">{title}</Text>
+        <Text variant="body" color={Colors.inkMuted}>
+          {blurb}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  exitBar: {
+    paddingBottom: Spacing.lg,
+  },
+  introTitle: {
+    marginTop: Spacing.sm,
+  },
+  introBlurb: {
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.xl,
+  },
+  introStep: {
+    flexDirection: 'row',
+    gap: Spacing.lg,
+    paddingVertical: Spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: '#E5DED4',
+  },
+  introNumber: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radii.pill,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    backgroundColor: Colors.brandSoft,
+  },
+  introStepText: {
+    flex: 1,
+    gap: Spacing.xs,
+  },
+  introCta: {
+    marginTop: Spacing.xl,
+    marginBottom: Spacing.xxl,
+  },
   screen: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.lg },
   progress: { flexDirection: 'row', gap: Spacing.xs, marginBottom: Spacing.sm },
   progressSegment: {

@@ -53,7 +53,7 @@ export default function HostDashboardScreen() {
           <Button
             label="Get started"
             style={styles.emptyCta}
-            onPress={() => router.push('/host/onboarding')}
+            onPress={() => router.push('/list-your-space')}
           />
         </Card>
         <AccountFooter email={user?.email} onSignOut={signOut} />
@@ -138,7 +138,7 @@ export default function HostDashboardScreen() {
         label="+ List another space"
         variant="secondary"
         style={styles.addListing}
-        onPress={() => router.push('/host/onboarding')}
+        onPress={() => router.push('/list-your-space')}
       />
 
       <AccountFooter email={user?.email} onSignOut={signOut} />

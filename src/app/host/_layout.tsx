@@ -37,7 +37,6 @@ export default function HostLayout() {
 
       {/* Reachable by navigation, but not tabs in their own right. */}
       <Tabs.Screen name="listing/[id]" options={{ href: null }} />
-      <Tabs.Screen name="onboarding" options={{ href: null }} />
     </Tabs>
   );
 }

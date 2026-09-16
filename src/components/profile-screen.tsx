@@ -122,7 +122,7 @@ export function ProfileScreen() {
         <Button
           label={hosts ? '→ Switch to hosting' : 'Get started'}
           style={styles.hostingCta}
-          onPress={() => router.push(hosts ? '/host' : '/host/onboarding')}
+          onPress={() => router.push(hosts ? '/host' : '/list-your-space')}
         />
       </Card>
 

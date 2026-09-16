@@ -19,7 +19,6 @@ import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing } from '@/constants/theme';
 import { PROFILE } from '@/data/mock';
 import { useGridColumns } from '@/hooks/use-breakpoint';
-import { useRequireAuth } from '@/hooks/use-require-auth';
 import { useSpaces } from '@/hooks/use-spaces';
 import { firebaseTarget } from '@/lib/firebase';
 import { matchesAvailability } from '@/lib/availability';
@@ -37,7 +36,6 @@ export default function FindASpaceScreen() {
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [facet, setFacet] = useState<SearchFacet>('where');
-  const requireAuth = useRequireAuth();
 
   const { data: allSpaces, loading, error, fromCache } = useSpaces(PROFILE.city);
 
@@ -145,7 +143,7 @@ export default function FindASpaceScreen() {
               space" rather than "become a host" because you do not need to be
               a business, which is the assumption that stops them.
             */}
-            <Card style={styles.offerCard} onPress={() => requireAuth(() => router.push('/host/onboarding'), '/')}>
+            <Card style={styles.offerCard} onPress={() => router.push('/list-your-space')}>
               <Text variant="eyebrow" color={Colors.inkMuted}>
                 Got somewhere?
               </Text>
