@@ -9,8 +9,7 @@
     "trailingSlash": false,
     "ignore": [
       "firebase.json",
-      "**/.*",
-      "**/node_modules/**"
+      "**/.*"
     ],
     "headers": [
       {
@@ -33,7 +32,8 @@
         ],
         "// headers": "HTML must not be cached, or a deploy takes hours to reach people."
       }
-    ]
+    ],
+    "// ignore": "No node_modules pattern here. The public directory is dist/, and Expo mirrors source paths into it \u2014 fonts export to dist/assets/node_modules/@expo-google-fonts/... so the usual ignore silently dropped every font file from the upload."
   },
   "firestore": [
     {
