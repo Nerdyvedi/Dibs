@@ -5,9 +5,28 @@ doesn't, and the decisions still open. Updated as they get settled.
 
 ## The idea in one line
 
-Someone with nothing to do on Thursday opens Dibs and finds something worth
-going to — and the thing they find exists because we made it easy for someone
-to put it on.
+An organizer with something to run finds a place to run it in, in days rather
+than months.
+
+## Settled: this is a venue-finding product
+
+The primary user is the **event organizer**, and the primary job is **finding
+and booking a space**. The audience is not the priority.
+
+That decision resolves most of the open questions below, and it means:
+
+- **The front door is venues**, not an events feed.
+- **Events are an output, not the product.** Publishing an agreed booking is
+  useful — it gives the organizer a page to share — but discovery, claiming and
+  following are not what we are building.
+- **Success is bookings**, not attendance. The number that matters is how many
+  organizers found a space and actually held something in it.
+- **Supply is the work.** More venues, better matched, with real availability.
+
+The risk to watch, stated once: a venue-booking tool is used once a month and
+has no reason to be opened in between. Retention lives with whoever has a
+recurring need — which is why recurring organizers, not one-off ones, are the
+users worth keeping.
 
 ## Three actors
 
@@ -204,9 +223,12 @@ From the roadmap, and consistent with how this has been built:
 
 ## What to measure
 
-North Star: **successful Dibs per active user per month** — discovered,
-claimed, attended.
+North Star: **bookings that happen** — requests that a host approved and that
+became a real event, per month.
 
-Until there are attendees, the leading indicators are supply-side: venues
-listed, requests sent, approval rate, and the share of requests that become
-real events.
+Leading indicators, in the order they break:
+
+- Venues listed, and how many are within walking distance of campus
+- Requests sent per active organizer
+- Approval rate, and time to first reply
+- Repeat rate: organizers who book a second time
