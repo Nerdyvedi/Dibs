@@ -11,6 +11,7 @@ import {
 
 import { FilterSheet, type SearchFacet } from '@/components/filter-sheet';
 import { SearchBar } from '@/components/search-bar';
+import { Card } from '@/components/ui/card';
 import { SpaceCard } from '@/components/space-card';
 import { Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
@@ -18,6 +19,7 @@ import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing } from '@/constants/theme';
 import { PROFILE } from '@/data/mock';
 import { useGridColumns } from '@/hooks/use-breakpoint';
+import { useRequireAuth } from '@/hooks/use-require-auth';
 import { useSpaces } from '@/hooks/use-spaces';
 import { firebaseTarget } from '@/lib/firebase';
 import { matchesAvailability } from '@/lib/availability';
@@ -35,6 +37,7 @@ export default function FindASpaceScreen() {
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [facet, setFacet] = useState<SearchFacet>('where');
+  const requireAuth = useRequireAuth();
 
   const { data: allSpaces, loading, error, fromCache } = useSpaces(PROFILE.city);
 
@@ -133,6 +136,40 @@ export default function FindASpaceScreen() {
           </View>
         )}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListFooterComponent={
+          <View style={styles.footer}>
+            {/*
+              The Airbnb slot. Venue supply on a campus is not only cafés —
+              a student with a big living room or a house with a yard is the
+              same kind of supply, and they are in this audience. "Offer your
+              space" rather than "become a host" because you do not need to be
+              a business, which is the assumption that stops them.
+            */}
+            <Card style={styles.offerCard} onPress={() => requireAuth(() => router.push('/host/onboarding'), '/')}>
+              <Text variant="eyebrow" color={Colors.inkMuted}>
+                Got somewhere?
+              </Text>
+              <Text variant="title" style={styles.offerTitle}>
+                Offer your space ✦
+              </Text>
+              <Text variant="body" color={Colors.inkMuted}>
+                A café, a gallery, a backyard, your living room — organizers are looking for
+                somewhere to gather.
+              </Text>
+            </Card>
+
+            {/* Quiet, deliberately: events are the output here, not the product. */}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/events')}
+              hitSlop={8}
+              style={styles.eventsLink}>
+              <Text variant="label" color={Colors.eyebrow}>
+                See what’s on →
+              </Text>
+            </Pressable>
+          </View>
+        }
         ListEmptyComponent={
           <View style={styles.empty}>
             {loading ? (
@@ -186,6 +223,22 @@ const styles = StyleSheet.create({
   clear: {
     alignSelf: 'flex-start',
     paddingTop: Spacing.md,
+  },
+  footer: {
+    paddingTop: Spacing.xxl,
+    paddingBottom: Spacing.xxxl,
+    gap: Spacing.lg,
+  },
+  offerCard: {
+    backgroundColor: Colors.brandSoft,
+    gap: Spacing.xs,
+  },
+  offerTitle: {
+    marginTop: Spacing.xs,
+  },
+  eventsLink: {
+    alignSelf: 'center',
+    padding: Spacing.sm,
   },
   separator: {
     height: Spacing.lg,

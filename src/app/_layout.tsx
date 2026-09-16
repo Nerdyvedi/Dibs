@@ -97,6 +97,7 @@ function RootNavigator() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="space/[id]" options={{ title: 'Space' }} />
       <Stack.Screen name="event/[id]" options={{ title: 'Event' }} />
+      <Stack.Screen name="events" options={{ title: 'What’s on' }} />
 
       {/* Everything that is about a person, or about their own things. */}
       <Stack.Protected guard={!!user}>
