@@ -9,13 +9,14 @@ import {
   View,
 } from 'react-native';
 
-import { FilterSheet } from '@/components/filter-sheet';
+import { FilterSheet, type SearchFacet } from '@/components/filter-sheet';
+import { SearchBar } from '@/components/search-bar';
 import { SpaceCard } from '@/components/space-card';
 import { Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing } from '@/constants/theme';
-import { CATEGORY_EMOJI, CATEGORY_LABELS, PROFILE } from '@/data/mock';
+import { PROFILE } from '@/data/mock';
 import { useGridColumns } from '@/hooks/use-breakpoint';
 import { useSpaces } from '@/hooks/use-spaces';
 import { firebaseTarget } from '@/lib/firebase';
@@ -23,28 +24,17 @@ import { matchesAvailability } from '@/lib/availability';
 import { useFavourites } from '@/state/favourites';
 import type { SpaceCategory, TimeSlot, Weekday } from '@/types';
 
-type CategoryFilter = SpaceCategory | 'all';
-
-const CATEGORY_FILTERS: CategoryFilter[] = [
-  'all',
-  'cafe',
-  'gallery',
-  'shop',
-  'studio',
-  'lobby',
-  'backyard',
-];
-
 export default function FindASpaceScreen() {
   const router = useRouter();
   const { isFavourite, toggleFavourite } = useFavourites();
   const columns = useGridColumns();
 
-  const [category, setCategory] = useState<CategoryFilter>('all');
+  const [category, setCategory] = useState<SpaceCategory | null>(null);
   const [neighbourhood, setNeighbourhood] = useState<string | null>(null);
   const [days, setDays] = useState<Weekday[]>([]);
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [facet, setFacet] = useState<SearchFacet>('where');
 
   const { data: allSpaces, loading, error, fromCache } = useSpaces(PROFILE.city);
 
@@ -62,7 +52,7 @@ export default function FindASpaceScreen() {
   const spaces = useMemo(
     () =>
       allSpaces.filter((space) => {
-        if (category !== 'all' && space.category !== category) return false;
+        if (category && space.category !== category) return false;
         if (neighbourhood && space.neighbourhood !== neighbourhood) return false;
         return matchesAvailability(space.availability, days, slots);
       }),
@@ -73,14 +63,19 @@ export default function FindASpaceScreen() {
     return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
   }
 
-  // Category lives in the always-visible row, so it isn't counted here.
-  const activeFilters =
-    (neighbourhood ? 1 : 0) + (days.length > 0 ? 1 : 0) + (slots.length > 0 ? 1 : 0);
+  const hasSearch =
+    Boolean(category) || Boolean(neighbourhood) || days.length > 0 || slots.length > 0;
 
   function clearFilters() {
+    setCategory(null);
     setNeighbourhood(null);
     setDays([]);
     setSlots([]);
+  }
+
+  function openSearch(next: SearchFacet) {
+    setFacet(next);
+    setFiltersOpen(true);
   }
 
   return (
@@ -106,39 +101,25 @@ export default function FindASpaceScreen() {
                 : `${spaces.length} of ${allSpaces.length} space${allSpaces.length === 1 ? '' : 's'} in ${PROFILE.city}`}
             </Text>
 
-            <View style={styles.filterRow}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.filters}>
-                {CATEGORY_FILTERS.map((value) => (
-                  <Pill
-                    key={value}
-                    label={
-                      value === 'all' ? 'All' : `${CATEGORY_EMOJI[value]} ${CATEGORY_LABELS[value]}`
-                    }
-                    selected={category === value}
-                    onPress={() => setCategory(value)}
-                  />
-                ))}
-              </ScrollView>
+            <SearchBar
+              neighbourhood={neighbourhood}
+              days={days}
+              slots={slots}
+              category={category}
+              onOpen={openSearch}
+            />
 
+            {hasSearch && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={
-                  activeFilters > 0 ? `Filters, ${activeFilters} active` : 'Filters'
-                }
-                onPress={() => setFiltersOpen(true)}
-                style={({ pressed }) => [
-                  styles.filterButton,
-                  activeFilters > 0 && styles.filterButtonActive,
-                  pressed && styles.pressed,
-                ]}>
-                <Text variant="label">
-                  ⚙︎ Filters{activeFilters > 0 ? ` · ${activeFilters}` : ''}
+                onPress={clearFilters}
+                hitSlop={8}
+                style={styles.clear}>
+                <Text variant="label" color={Colors.eyebrow}>
+                  Clear search
                 </Text>
               </Pressable>
-            </View>
+            )}
           </View>
         }
         renderItem={({ item }) => (
@@ -173,6 +154,9 @@ export default function FindASpaceScreen() {
       <FilterSheet
         visible={filtersOpen}
         onClose={() => setFiltersOpen(false)}
+        focus={facet}
+        category={category}
+        onCategory={setCategory}
         neighbourhoods={neighbourhoods}
         neighbourhood={neighbourhood}
         onNeighbourhood={setNeighbourhood}
@@ -199,30 +183,9 @@ const styles = StyleSheet.create({
   subtitle: {
     marginTop: Spacing.xs,
   },
-  filters: {
-    gap: Spacing.sm,
-    paddingTop: Spacing.sm,
-    paddingRight: Spacing.lg,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    marginTop: Spacing.lg,
-  },
-  filterButton: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radii.pill,
-    borderWidth: Border.width,
-    borderColor: Border.color,
-    backgroundColor: Colors.surface,
-  },
-  filterButtonActive: {
-    backgroundColor: Colors.brandSoft,
-  },
-  pressed: {
-    opacity: 0.7,
+  clear: {
+    alignSelf: 'flex-start',
+    paddingTop: Spacing.md,
   },
   separator: {
     height: Spacing.lg,

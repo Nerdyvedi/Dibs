@@ -10,11 +10,21 @@ import {
   WEEKDAYS,
   WEEKDAY_LABELS,
 } from '@/lib/availability';
-import type { TimeSlot, Weekday } from '@/types';
+import { CATEGORY_EMOJI, CATEGORY_LABELS } from '@/data/mock';
+import type { SpaceCategory, TimeSlot, Weekday } from '@/types';
+
+const CATEGORIES: SpaceCategory[] = ['cafe', 'gallery', 'shop', 'studio', 'lobby', 'backyard'];
+
+/** Which part of the search was tapped, so the sheet opens on it. */
+export type SearchFacet = 'where' | 'when' | 'what';
 
 type FilterSheetProps = {
   visible: boolean;
   onClose: () => void;
+  /** The facet the person tapped; its section is shown first. */
+  focus?: SearchFacet;
+  category: SpaceCategory | null;
+  onCategory: (value: SpaceCategory | null) => void;
   neighbourhoods: string[];
   neighbourhood: string | null;
   onNeighbourhood: (value: string | null) => void;
@@ -28,17 +38,18 @@ type FilterSheetProps = {
 };
 
 /**
- * Neighbourhood and availability filters, kept out of the way until asked for.
+ * The three questions an organizer is actually asking — where, when, and what
+ * kind of place — as one sheet.
  *
- * These used to sit permanently above the results as three rows of chips —
- * roughly a screen of controls before the first space. Most people take the
- * first thing that fits; only some want to narrow by day. This follows the
- * pattern Airbnb uses: one row of categories always visible, everything else
- * behind a button that says how many filters are on.
+ * Whichever part of the search bar was tapped is shown first, so tapping
+ * "When" does not open onto a list of neighbourhoods.
  */
 export function FilterSheet({
   visible,
   onClose,
+  focus = 'where',
+  category,
+  onCategory,
   neighbourhoods,
   neighbourhood,
   onNeighbourhood,
@@ -57,7 +68,9 @@ export function FilterSheet({
 
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Text variant="title">Filters</Text>
+            <Text variant="title">
+              {focus === 'when' ? 'When' : focus === 'what' ? 'What kind of place' : 'Where'}
+            </Text>
             <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8}>
               <Text variant="heading" color={Colors.inkMuted}>
                 ✕
@@ -66,6 +79,29 @@ export function FilterSheet({
           </View>
 
           <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+            {focus === 'what' && (
+              <View style={styles.section}>
+                <Text variant="eyebrow" color={Colors.inkFaint}>
+                  What kind of place
+                </Text>
+                <View style={styles.pills}>
+                  <Pill
+                    label="Any kind"
+                    selected={category === null}
+                    onPress={() => onCategory(null)}
+                  />
+                  {CATEGORIES.map((value) => (
+                    <Pill
+                      key={value}
+                      label={`${CATEGORY_EMOJI[value]} ${CATEGORY_LABELS[value]}`}
+                      selected={category === value}
+                      onPress={() => onCategory(value)}
+                    />
+                  ))}
+                </View>
+              </View>
+            )}
+
             {neighbourhoods.length > 1 && (
               <View style={styles.section}>
                 <Text variant="eyebrow" color={Colors.inkFaint}>
@@ -120,6 +156,29 @@ export function FilterSheet({
                 ))}
               </View>
             </View>
+
+            {focus !== 'what' && (
+              <View style={styles.section}>
+                <Text variant="eyebrow" color={Colors.inkFaint}>
+                  What kind of place
+                </Text>
+                <View style={styles.pills}>
+                  <Pill
+                    label="Any kind"
+                    selected={category === null}
+                    onPress={() => onCategory(null)}
+                  />
+                  {CATEGORIES.map((value) => (
+                    <Pill
+                      key={value}
+                      label={`${CATEGORY_EMOJI[value]} ${CATEGORY_LABELS[value]}`}
+                      selected={category === value}
+                      onPress={() => onCategory(value)}
+                    />
+                  ))}
+                </View>
+              </View>
+            )}
           </ScrollView>
 
           <View style={styles.footer}>
