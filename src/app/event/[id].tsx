@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { PageNav } from '@/components/page-nav';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
@@ -144,6 +145,37 @@ export default function EventScreen() {
         </Card>
       )}
 
+      {/*
+        An event link is the only thing that reaches people who have never
+        heard of this. Under a venue-first product its job is not to convert
+        twenty readers into attendees — it is to convert one of them into an
+        organizer, who then needs a space.
+      */}
+      {!isOrganizer && (
+        <Card style={styles.recruitCard}>
+          <Text variant="eyebrow" color={Colors.inkMuted}>
+            Running something yourself?
+          </Text>
+          <Text variant="title" style={styles.recruitTitle}>
+            Find a space ✦
+          </Text>
+          <Text variant="body" color={Colors.inkMuted}>
+            Cafés, galleries, studios and backyards that lend their room to things like this.
+          </Text>
+          <Button label="Find a space" style={styles.recruitCta} onPress={() => router.push('/')} />
+        </Card>
+      )}
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/events')}
+        hitSlop={8}
+        style={styles.eventsLink}>
+        <Text variant="label" color={Colors.eyebrow}>
+          See what else is on →
+        </Text>
+      </Pressable>
+
       <View style={styles.footer} />
     </Screen>
   );
@@ -198,6 +230,22 @@ const styles = StyleSheet.create({
   },
   organizerCopy: {
     marginTop: Spacing.xs,
+  },
+  recruitCard: {
+    marginTop: Spacing.xxl,
+    backgroundColor: Colors.brandSoft,
+    gap: Spacing.xs,
+  },
+  recruitTitle: {
+    marginTop: Spacing.xs,
+  },
+  recruitCta: {
+    marginTop: Spacing.lg,
+  },
+  eventsLink: {
+    alignSelf: 'center',
+    marginTop: Spacing.lg,
+    padding: Spacing.sm,
   },
   footer: {
     height: Spacing.xxxl,
