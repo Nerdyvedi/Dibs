@@ -1,6 +1,6 @@
 # Data model
 
-Firestore collections behind Dibs. Enforced by `firestore.rules`;
+Firestore collections behind The Space Fix. Enforced by `firestore.rules`;
 the TypeScript equivalents live in `src/types.ts`.
 
 ## One account, three actors
@@ -32,7 +32,7 @@ collection into what an anonymous visitor may read and what needs a session.
 | --- | --- | --- |
 | Venue listings | **Read** | A café's listing is marketing. Gating it means a link into the app shows a wall. |
 | Venue photos | **Read** | A listing without its photo is worse than no listing. |
-| Public events | **Read** | The shared link is the growth loop; it has to work for someone who has never heard of Dibs. |
+| Public events | **Read** | The shared link is the growth loop; it has to work for someone who has never heard of The Space Fix. |
 | Invite-only events | **Read with the id** | Unlisted rather than secret, the same as an unlisted video. Never returned by a query. |
 | Guest lists | No | Who is going to a party is not public information, even when the party is. |
 | Profiles | No | Bio, handle and past-event photos are for people in the marketplace, not for scraping. |

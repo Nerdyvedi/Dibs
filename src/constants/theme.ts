@@ -1,5 +1,5 @@
 /**
- * Dibs design tokens.
+ * The Space Fix design tokens.
  *
  * Derived from the product mockups: warm cream canvas, mustard brand bar,
  * thick near-black outlines with a hard offset shadow, chunky serif display

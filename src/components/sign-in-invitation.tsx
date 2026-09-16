@@ -13,7 +13,7 @@ export function SignInInvitation() {
 
   return (
     <Screen scroll maxWidth={MaxFormWidth} contentStyle={styles.screen}>
-      <Text variant="display">Dibs ✦</Text>
+      <Text variant="display">The Space Fix ✦</Text>
       <Text variant="body" color={Colors.inkMuted} style={styles.intro}>
         Browse everything without an account. You’ll need one to claim a place,
         ask a venue for a date, or run something yourself.

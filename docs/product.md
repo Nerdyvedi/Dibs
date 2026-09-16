@@ -1,4 +1,4 @@
-# Dibs — product notes
+# The Space Fix — product notes
 
 Airbnb for events. A working document: what we're building, what exists, what
 doesn't, and the decisions still open. Updated as they get settled.
@@ -54,7 +54,7 @@ event runner instead. Ours is the one to keep; just be careful reading theirs.
    nothing.
 3. **Organizer → Audience.** Publish the event, invite people to it. Not built.
 4. **Audience → Event.** Discover something nearby and claim a place. Not
-   built. This is the Dibs moment and the North Star.
+   built. This is the The Space Fix moment and the North Star.
 
 Flows 1 and 2 are the supply engine. Flows 3 and 4 are the consumer product.
 The same event object sits in the middle of all four.
@@ -179,7 +179,7 @@ In rough order of how much it blocks:
 Two credible orders, and they imply different products:
 
 **A. Consumer first.** Ingest events that already exist, ship discovery and
-claiming, prove people open Dibs when bored. Fast to a demo, and the roadmap's
+claiming, prove people open The Space Fix when bored. Fast to a demo, and the roadmap's
 own ordering. The risk: the inventory isn't ours, everyone can scrape Partiful,
 and there's nothing an attendee can't get elsewhere.
 

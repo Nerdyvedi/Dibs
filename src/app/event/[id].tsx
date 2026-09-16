@@ -20,10 +20,10 @@ import { useClaims, useEvent } from '@/hooks/use-events';
 import { useAuth } from '@/state/auth';
 
 /**
- * A published event, as an attendee sees it.
+ * A published event, as someone sent the link sees it.
  *
- * Places remaining are the headline rather than a detail — the product is
- * named for the fact that they run out.
+ * Places remaining lead rather than capacity: what a person needs to know is
+ * whether there is room, not how big the room is.
  */
 export default function EventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -139,7 +139,7 @@ export default function EventScreen() {
           <Text variant="caption" style={styles.organizerCopy}>
             {event.visibility === 'invite'
               ? 'Only people with the link can see it. Share the address of this page to invite someone.'
-              : 'Listed in Dibs for anyone in ' + (event.city || 'your city') + '.'}
+              : 'Listed on The Space Fix for anyone in ' + (event.city || 'your city') + '.'}
           </Text>
         </Card>
       )}

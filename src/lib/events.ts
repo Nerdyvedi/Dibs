@@ -15,7 +15,7 @@ import {
 } from 'firebase/firestore';
 
 import { getDb } from '@/lib/firebase';
-import type { Claim, DibsEvent, EventDraft, EventVisibility } from '@/types';
+import type { Claim, EventDraft, EventVisibility, SpaceEvent } from '@/types';
 
 function toDate(value: unknown): Date | null {
   return value && typeof value === 'object' && 'toDate' in value
@@ -23,7 +23,7 @@ function toDate(value: unknown): Date | null {
     : null;
 }
 
-function toEvent(snapshot: QueryDocumentSnapshot<DocumentData>): DibsEvent {
+function toEvent(snapshot: QueryDocumentSnapshot<DocumentData>): SpaceEvent {
   const data = snapshot.data();
   return {
     id: snapshot.id,
@@ -65,7 +65,7 @@ function toClaim(snapshot: QueryDocumentSnapshot<DocumentData>): Claim {
  */
 export function watchPublicEvents(
   city: string,
-  onChange: (events: DibsEvent[]) => void,
+  onChange: (events: SpaceEvent[]) => void,
   onError: (error: Error) => void,
 ): () => void {
   const events = query(
@@ -93,7 +93,7 @@ export function watchPublicEvents(
 
 export function watchEvent(
   eventId: string,
-  onChange: (event: DibsEvent | null) => void,
+  onChange: (event: SpaceEvent | null) => void,
   onError: (error: Error) => void,
 ): () => void {
   return onSnapshot(
@@ -106,7 +106,7 @@ export function watchEvent(
 /** Everything one organizer is running, for their profile and dashboard. */
 export function watchEventsByOrganizer(
   organizerId: string,
-  onChange: (events: DibsEvent[]) => void,
+  onChange: (events: SpaceEvent[]) => void,
   onError: (error: Error) => void,
 ): () => void {
   const events = query(collection(getDb(), 'events'), where('organizerId', '==', organizerId));

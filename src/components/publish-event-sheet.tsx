@@ -99,7 +99,7 @@ export function PublishEventSheet({
               </View>
               <Text variant="caption">
                 {visibility === 'public'
-                  ? 'Listed in Dibs. Anyone can claim a place until it’s full.'
+                  ? 'Listed on The Space Fix. Anyone can claim a place until it’s full.'
                   : 'Not listed anywhere. Only people you send the link to can claim a place.'}
               </Text>
             </View>

@@ -1,4 +1,4 @@
-/** Domain model for Dibs. Mirrors the Firestore shape planned for step 2. */
+/** Domain model for The Space Fix. Mirrors the Firestore shape planned for step 2. */
 
 export type SpaceCategory = 'cafe' | 'gallery' | 'shop' | 'studio' | 'lobby' | 'backyard';
 
@@ -165,7 +165,7 @@ export function counterpartOf(
  */
 export type EventVisibility = 'public' | 'invite';
 
-export interface DibsEvent {
+export interface SpaceEvent {
   id: string;
   title: string;
   description: string;
@@ -204,7 +204,7 @@ export interface DibsEvent {
 }
 
 /** An event as submitted, before Firestore assigns an id. */
-export type EventDraft = Omit<DibsEvent, 'id' | 'createdAt'>;
+export type EventDraft = Omit<SpaceEvent, 'id' | 'createdAt'>;
 
 /** One attendee holding a place. The document id is their uid. */
 export interface Claim {

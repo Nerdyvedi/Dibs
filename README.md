@@ -1,8 +1,8 @@
-# Dibs
+# The Space Fix
 
 Find event spaces and services.
 
-Dibs connects grassroots event organizers — content creators, book
+The Space Fix connects grassroots event organizers — content creators, book
 clubs, plant swaps — with small businesses that have space sitting idle:
 cafés, galleries, studios, backyards. Incumbents like Peerspace and Giggster
 are built around commercial bookings and miss this segment entirely.

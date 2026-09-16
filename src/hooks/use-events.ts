@@ -6,17 +6,17 @@ import {
   watchEventsByOrganizer,
   watchPublicEvents,
 } from '@/lib/events';
-import type { Claim, DibsEvent } from '@/types';
+import type { Claim, SpaceEvent } from '@/types';
 
 import { useSubscription, type Subscription } from './use-subscription';
 
-const NO_EVENTS: DibsEvent[] = [];
+const NO_EVENTS: SpaceEvent[] = [];
 const NO_CLAIMS: Claim[] = [];
 
 /** What's on in a city, soonest first. */
-export function usePublicEvents(city: string): Subscription<DibsEvent[]> {
+export function usePublicEvents(city: string): Subscription<SpaceEvent[]> {
   const subscribe = useCallback(
-    (onChange: (events: DibsEvent[]) => void, onError: (error: Error) => void) =>
+    (onChange: (events: SpaceEvent[]) => void, onError: (error: Error) => void) =>
       watchPublicEvents(city, onChange, onError),
     [city],
   );
@@ -24,9 +24,9 @@ export function usePublicEvents(city: string): Subscription<DibsEvent[]> {
   return useSubscription(subscribe, [city], NO_EVENTS);
 }
 
-export function useEvent(eventId: string | undefined): Subscription<DibsEvent | null> {
+export function useEvent(eventId: string | undefined): Subscription<SpaceEvent | null> {
   const subscribe = useCallback(
-    (onChange: (event: DibsEvent | null) => void, onError: (error: Error) => void) =>
+    (onChange: (event: SpaceEvent | null) => void, onError: (error: Error) => void) =>
       eventId ? watchEvent(eventId, onChange, onError) : () => {},
     [eventId],
   );
@@ -34,9 +34,9 @@ export function useEvent(eventId: string | undefined): Subscription<DibsEvent | 
   return useSubscription(eventId ? subscribe : null, [eventId], null);
 }
 
-export function useOrganizerEvents(organizerId: string | undefined): Subscription<DibsEvent[]> {
+export function useOrganizerEvents(organizerId: string | undefined): Subscription<SpaceEvent[]> {
   const subscribe = useCallback(
-    (onChange: (events: DibsEvent[]) => void, onError: (error: Error) => void) =>
+    (onChange: (events: SpaceEvent[]) => void, onError: (error: Error) => void) =>
       organizerId ? watchEventsByOrganizer(organizerId, onChange, onError) : () => {},
     [organizerId],
   );

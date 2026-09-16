@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Dibs",
-    "slug": "dibs",
+    "name": "The Space Fix",
+    "slug": "the-space-fix",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "dibs",
+    "scheme": "thespacefix",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"

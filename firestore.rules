@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Dibs security rules.
+// The Space Fix security rules.
 //
 // Shape of the data is documented in docs/data-model.md. The guiding rule:
 // nothing is world-readable, a document is writable only by the person it
@@ -68,7 +68,7 @@ service cloud.firestore {
     // discovery filters on visibility, and only the organizer knows the id.
     match /events/{eventId} {
       // Public, so a shared link works for someone who has never heard of
-      // Dibs. Invite-only events are unlisted rather than secret — readable by
+      // The Space Fix. Invite-only events are unlisted rather than secret — readable by
       // anyone holding the id, never returned by a query, since discovery
       // filters on visibility.
       allow read: if true;

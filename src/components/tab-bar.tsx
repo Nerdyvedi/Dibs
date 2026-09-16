@@ -55,7 +55,7 @@ export function TabBar({ state, descriptors, navigation, glyphs }: TabBarProps) 
             <Text variant="spaceName" color={Colors.brand}>
               ●
             </Text>{' '}
-            Dibs
+            The Space Fix
           </Text>
         )}
 

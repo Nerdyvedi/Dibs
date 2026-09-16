@@ -92,6 +92,6 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Dibs is being served from dist/`);
+  console.log(`The Space Fix is being served from dist/`);
   console.log(`  http://localhost:${PORT}`);
 });
