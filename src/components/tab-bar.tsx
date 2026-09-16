@@ -1,4 +1,5 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text as RNText, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -28,11 +29,14 @@ const GLYPHS: Record<string, string> = {
 type TabBarProps = BottomTabBarProps & {
   /** Per-area overrides — the host area's "index" is a dashboard, not search. */
   glyphs?: Record<string, string>;
-  /** An action rather than a destination, so it is not a route. */
-  onAction?: () => void;
+  /**
+   * A rendered glyph for a tab, where an emoji will not do — the account tab
+   * shows the person's own avatar rather than a generic face.
+   */
+  glyphNodes?: Record<string, ReactNode>;
 };
 
-export function TabBar({ state, descriptors, navigation, glyphs, onAction }: TabBarProps) {
+export function TabBar({ state, descriptors, navigation, glyphs, glyphNodes }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const isWide = useIsWide();
 
@@ -85,10 +89,12 @@ export function TabBar({ state, descriptors, navigation, glyphs, onAction }: Tab
                   }
                 }}
                 style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
-                <View>
-                  <RNText style={[styles.glyph, !focused && styles.glyphMuted]}>
-                    {glyphs?.[route.name] ?? GLYPHS[route.name] ?? '•'}
-                  </RNText>
+                <View style={!focused && styles.glyphMuted}>
+                  {glyphNodes?.[route.name] ?? (
+                    <RNText style={styles.glyph}>
+                      {glyphs?.[route.name] ?? GLYPHS[route.name] ?? '•'}
+                    </RNText>
+                  )}
                   {badge != null && (
                     <View style={styles.badge}>
                       <Text variant="label" color={Colors.surface} style={styles.badgeText}>
@@ -108,17 +114,6 @@ export function TabBar({ state, descriptors, navigation, glyphs, onAction }: Tab
             );
           })}
 
-          {onAction && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Start something"
-              onPress={onAction}
-              style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-              <Text variant="label" color={Colors.surface}>
-                ＋
-              </Text>
-            </Pressable>
-          )}
         </View>
       </View>
     </View>
@@ -186,18 +181,6 @@ const styles = StyleSheet.create({
   },
   ruleActive: {
     backgroundColor: Colors.ink,
-  },
-  action: {
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: Spacing.sm,
-    marginBottom: Spacing.xs,
-    borderRadius: Radii.pill,
-    borderWidth: Border.width,
-    borderColor: Border.color,
-    backgroundColor: Colors.accent,
   },
   badge: {
     position: 'absolute',

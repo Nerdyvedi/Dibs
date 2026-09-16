@@ -1,8 +1,8 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { useState } from 'react';
 
-import { StartSheet } from '@/components/start-sheet';
 import { TabBar } from '@/components/tab-bar';
+import { Avatar } from '@/components/ui/avatar';
+import { Colors } from '@/constants/theme';
 import { useThreads } from '@/hooks/use-threads';
 import { useAuth } from '@/state/auth';
 
@@ -17,10 +17,7 @@ export default function TabsLayout() {
     (thread) => thread.organizerId === user?.uid && thread.status === 'new',
   ).length;
 
-  const [starting, setStarting] = useState(false);
-
   return (
-    <>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -29,7 +26,24 @@ export default function TabsLayout() {
         // same product feel like two.
         tabBarPosition: 'top',
       }}
-      tabBar={(props) => <TabBar {...props} onAction={() => setStarting(true)} />}>
+      tabBar={(props) => (
+        <TabBar
+          {...props}
+          glyphNodes={
+            user
+              ? {
+                  profile: (
+                    <Avatar
+                      initial={(user.displayName?.trim() || user.email || '?').charAt(0)}
+                      size={24}
+                      tint={Colors.brand}
+                    />
+                  ),
+                }
+              : undefined
+          }
+        />
+      )}>
       <Tabs.Screen name="index" options={{ title: 'Spaces' }} />
       {/* Nothing to show someone signed out — they have no conversations. */}
       <Tabs.Protected guard={!!user}>
@@ -40,7 +54,5 @@ export default function TabsLayout() {
       </Tabs.Protected>
       <Tabs.Screen name="profile" options={{ title: user ? 'Profile' : 'Sign in' }} />
     </Tabs>
-    <StartSheet visible={starting} onClose={() => setStarting(false)} />
-    </>
   );
 }
