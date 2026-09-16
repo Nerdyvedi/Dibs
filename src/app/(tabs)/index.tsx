@@ -93,13 +93,13 @@ export default function FindASpaceScreen() {
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text variant="display">Where’s your event happening? ✦</Text>
+            <Text variant="display">Let’s organise your event ✦</Text>
             <Text variant="caption" style={styles.subtitle}>
               {loading
                 ? `Looking for places in ${PROFILE.city}…`
                 : offline
                   ? 'Offline — showing cached data'
-                : `${spaces.length} place${spaces.length === 1 ? '' : 's'} in ${PROFILE.city} that lend their room`}
+                : `${spaces.length} place${spaces.length === 1 ? '' : 's'} in ${PROFILE.city} that lend their space`}
             </Text>
 
             <SearchBar
