@@ -36,6 +36,8 @@ function toMessage(error: unknown): string {
       return 'There’s already an account with that email from an earlier sign-in method.';
     case 'auth/operation-not-allowed':
       return 'Google sign-in isn’t enabled on this project yet.';
+    case 'auth/unauthorized-domain':
+      return 'This domain isn’t authorised for sign-in in the Firebase console yet.';
     case 'auth/network-request-failed':
       return 'Couldn’t reach Google. Check your connection.';
     default:

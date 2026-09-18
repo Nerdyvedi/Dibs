@@ -1,5 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getReactNativePersistence, type Persistence } from 'firebase/auth';
+import {
+  getReactNativePersistence,
+  type Persistence,
+  type PopupRedirectResolver,
+} from 'firebase/auth';
 
 /**
  * Native persistence. Metro resolves @firebase/auth to its "react-native"
@@ -10,3 +14,9 @@ import { getReactNativePersistence, type Persistence } from 'firebase/auth';
  * throws.
  */
 export const persistence: Persistence = getReactNativePersistence(AsyncStorage);
+
+/**
+ * No popup on a phone. Sign-in is web-only until there is a development build
+ * with a native Google module, so there is nothing to resolve here.
+ */
+export const popupResolver: PopupRedirectResolver | undefined = undefined;

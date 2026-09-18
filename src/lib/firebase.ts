@@ -2,7 +2,7 @@ import { getApp, getApps, initializeApp, type FirebaseOptions } from 'firebase/a
 import { initializeAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 
-import { persistence } from './auth-persistence';
+import { persistence, popupResolver } from './auth-persistence';
 
 /**
  * Firebase config comes from EXPO_PUBLIC_* environment variables, which Expo
@@ -56,15 +56,17 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
  * restarts. `getAuth` would default to in-memory persistence on React Native,
  * silently signing everyone out whenever the app is closed.
  *
- * The persistence implementation is platform-specific — see auth-persistence.ts
- * and its .web.ts counterpart.
+ * The cost of not using `getAuth` is that we owe Auth every dependency it
+ * would otherwise infer, including the popup resolver Google sign-in needs.
+ * Both are platform-specific — see auth-persistence.ts and its .web.ts
+ * counterpart.
  */
 let authInstance: Auth | undefined;
 let firestoreInstance: Firestore | undefined;
 
 export function getAuthInstance(): Auth {
   assertConfigured();
-  authInstance ??= initializeAuth(app, { persistence });
+  authInstance ??= initializeAuth(app, { persistence, popupRedirectResolver: popupResolver });
   return authInstance;
 }
 
