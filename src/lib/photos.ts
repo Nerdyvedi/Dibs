@@ -83,6 +83,24 @@ async function compress(uri: string): Promise<string> {
 }
 
 /**
+ * Uploads someone's profile portrait and returns its download URL.
+ *
+ * A fixed filename, unlike listing and event photos: a person has one face,
+ * and replacing it should not leave the old one in the bucket.
+ */
+export async function uploadAvatar(uid: string, localUri: string): Promise<string> {
+  const compressed = await compress(localUri);
+
+  const response = await fetch(compressed);
+  const blob = await response.blob();
+
+  const storageRef = ref(getStorage(app), `users/${uid}/avatar.jpg`);
+  await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
+
+  return getDownloadURL(storageRef);
+}
+
+/**
  * Uploads a photo of an event this person ran, and returns its download URL.
  *
  * Keyed by timestamp rather than overwriting a fixed name, since these

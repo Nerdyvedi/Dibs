@@ -3,12 +3,14 @@ import { Tabs } from 'expo-router/js-tabs';
 import { TabBar } from '@/components/tab-bar';
 import { Avatar } from '@/components/ui/avatar';
 import { Colors } from '@/constants/theme';
+import { useUserProfile } from '@/hooks/use-user-profile';
 import { useThreads } from '@/hooks/use-threads';
 import { useAuth } from '@/state/auth';
 
 export default function TabsLayout() {
   const { user } = useAuth();
   const { data: threads } = useThreads(user?.uid);
+  const { data: profile } = useUserProfile(user?.uid);
 
   // Requests for spaces this account hosts are the hosting side's work, and
   // are counted there — otherwise this badge sends people to an inbox that
@@ -34,6 +36,7 @@ export default function TabsLayout() {
               ? {
                   profile: (
                     <Avatar
+                      photoUrl={profile?.photoUrl}
                       initial={(user.displayName?.trim() || user.email || '?').charAt(0)}
                       size={24}
                       tint={Colors.brand}

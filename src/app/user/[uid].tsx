@@ -65,7 +65,7 @@ export default function PublicProfileScreen() {
       <PageNav />
 
       <Card>
-        <Avatar initial={name.charAt(0)} size={56} tint={Colors.brand} />
+        <Avatar photoUrl={profile.photoUrl} initial={name.charAt(0)} size={92} tint={Colors.brand} />
         <Text variant="title" style={styles.name}>
           {name}
         </Text>

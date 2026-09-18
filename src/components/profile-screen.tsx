@@ -7,6 +7,7 @@ import { InstagramLink } from '@/components/instagram-link';
 import { ProfileEditor } from '@/components/profile-editor';
 
 import { Avatar } from '@/components/ui/avatar';
+import { pickPhotosFromLibrary, uploadAvatar } from '@/lib/photos';
 import { Button } from '@/components/ui/button';
 import { Card, StatTile } from '@/components/ui/card';
 import { Badge } from '@/components/ui/pill';
@@ -39,6 +40,22 @@ export function ProfileScreen() {
   const { data: myListings } = useMySpaces(user?.uid);
   const { data: threads } = useThreads(user?.uid);
   const [editing, setEditing] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  /** Replaces the portrait in place, so the change is visible immediately. */
+  async function changePhoto() {
+    if (!user) return;
+    try {
+      const picked = await pickPhotosFromLibrary(1);
+      if (picked.length === 0) return;
+
+      setUploading(true);
+      const url = await uploadAvatar(user.uid, picked[0].uri);
+      await updateUserProfile(user.uid, { photoUrl: url });
+    } finally {
+      setUploading(false);
+    }
+  }
 
   const favourites = spaces.filter((space) => favouriteIds.includes(space.id));
   const displayName = user?.displayName?.trim() || profile?.name || 'You';
@@ -64,16 +81,51 @@ export function ProfileScreen() {
 
       <Card style={styles.identityCard}>
         <View style={styles.identityTop}>
-          <Avatar initial={displayName.charAt(0)} size={56} tint={Colors.brand} />
-          <Pressable
-            style={styles.editButton}
-            accessibilityRole="button"
-            onPress={() => setEditing(true)}>
-            <Text variant="label">✎ Edit profile</Text>
-          </Pressable>
+          <View style={styles.portrait}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Change your photo"
+              onPress={changePhoto}
+              disabled={uploading}>
+              <Avatar
+                photoUrl={profile?.photoUrl}
+                initial={displayName.charAt(0)}
+                size={92}
+                tint={Colors.brand}
+              />
+              <View style={styles.portraitBadge}>
+                <Text variant="label" color={Colors.surface}>
+                  {uploading ? '…' : '✎'}
+                </Text>
+              </View>
+            </Pressable>
+
+            <Text variant="title" style={styles.name}>
+              {displayName}
+            </Text>
+            {profile?.city ? <Text variant="caption">📍 {profile.city}</Text> : null}
+          </View>
+
+          {/* Beside the portrait on wide screens, beneath it on a phone. */}
+          <View style={styles.facts}>
+            <Fact value={organized.length} label={organized.length === 1 ? 'Event' : 'Events'} />
+            <Fact value={myListings.length} label={myListings.length === 1 ? 'Space' : 'Spaces'} />
+            <Fact
+              value={profile?.joinedAt ? profile.joinedAt.getFullYear() : '—'}
+              label="Joined"
+            />
+          </View>
         </View>
-        <Text variant="title" style={styles.name}>
-          {displayName}
+
+        <Pressable
+          style={styles.editButton}
+          accessibilityRole="button"
+          onPress={() => setEditing(true)}>
+          <Text variant="label">✎ Edit profile</Text>
+        </Pressable>
+
+        <Text variant="eyebrow" style={styles.aboutLabel}>
+          About me
         </Text>
         {profile?.bio ? (
           <Text variant="body" color={Colors.inkMuted}>
@@ -202,6 +254,16 @@ export function ProfileScreen() {
   );
 }
 
+/** One number and its label, in the column beside the portrait. */
+function Fact({ value, label }: { value: number | string; label: string }) {
+  return (
+    <View style={styles.fact}>
+      <Text variant="title">{value}</Text>
+      <Text variant="caption">{label}</Text>
+    </View>
+  );
+}
+
 function SectionHeading({ title }: { title: string }) {
   return (
     <View style={styles.sectionHeading}>
@@ -223,8 +285,38 @@ const styles = StyleSheet.create({
   },
   identityTop: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.xl,
+  },
+  portrait: {
+    alignItems: 'flex-start',
+    gap: Spacing.xs,
+  },
+  portraitBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 28,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radii.pill,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    backgroundColor: Colors.accent,
+  },
+  facts: {
     gap: Spacing.md,
+    minWidth: 110,
+  },
+  fact: {
+    gap: 0,
+  },
+  aboutLabel: {
+    marginTop: Spacing.xl,
+    marginBottom: Spacing.sm,
   },
   editButton: {
     paddingHorizontal: Spacing.lg,

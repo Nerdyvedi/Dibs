@@ -229,6 +229,8 @@ export interface UserProfile {
   name: string;
   /** Written by the person; empty until they fill it in. */
   bio: string;
+  /** Uploaded portrait. Absent until they add one; the initial stands in. */
+  photoUrl?: string;
   /** Handle only, stored without the @ or any URL wrapping. */
   instagram: string;
   /** Download URLs for photos of events this person has run. */

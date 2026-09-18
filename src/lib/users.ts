@@ -26,6 +26,7 @@ export function watchUserProfile(
         uid,
         name: data.name ?? '',
         bio: data.bio ?? '',
+        photoUrl: data.photoUrl,
         instagram: data.instagram ?? '',
         eventPhotos: data.eventPhotos ?? [],
         role: (data.role ?? 'organizer') as UserRole,
@@ -56,7 +57,7 @@ export async function createUserProfile(
 /** Edits from the profile screen. */
 export async function updateUserProfile(
   uid: string,
-  changes: { name?: string; bio?: string; instagram?: string },
+  changes: { name?: string; bio?: string; instagram?: string; photoUrl?: string },
 ): Promise<void> {
   await setDoc(doc(getDb(), 'users', uid), changes, { merge: true });
 }
