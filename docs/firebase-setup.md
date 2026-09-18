@@ -224,7 +224,38 @@ Variables rather than secrets: these identify the project and ship in every
 client bundle. Access is controlled by the security rules, not by hiding them,
 and secrets would be masked in the logs for no benefit.
 
-### Rules still deploy by hand
+### Rules deploy with the site
 
-`npm run deploy:rules`. Deliberate — a rules change can lock everybody out, and
-that is worth doing while watching rather than as a side effect of a merge.
+The Deploy workflow publishes `firestore.rules` and `storage.rules` on every
+push to `main`, after the build succeeds and before the site goes out.
+
+They were manual for a while, on the reasoning that a rules change can lock
+everybody out and deserves watching. That reasoning was wrong in practice, and
+in a specific way worth recording: the failure it actually produced was not a
+bad rules change, it was **no** rules change. The `questions` collection
+shipped and stayed broken with permission denied, because publishing was
+something a person had to remember after the fact. Code and rules drifting
+apart is the likelier accident, and a merge is exactly when they should move
+together.
+
+Rules go out *before* hosting, because our changes are additive and a bundle
+that reads a new collection must not arrive ahead of the rules permitting it.
+For a change that instead *removes* an allowance, deploy in the other order by
+hand — publish the site first, then the rules — or the live bundle will be
+denied for the length of one deploy.
+
+Pull requests deliberately do not deploy rules. Rules are project-wide, with no
+per-channel copy, so a preview build publishing them would apply an unreviewed
+branch's rules to the live site.
+
+`npm run deploy:rules` stays for emergencies, which mostly means rolling back
+faster than a revert-and-redeploy cycle:
+
+```bash
+npm run deploy:rules
+```
+
+The CI service account needs the **Firebase Rules Admin** role
+(`roles/firebaserules.admin`) on the project. The account created by
+`firebase init hosting:github` only gets hosting permissions, so this has to be
+granted once in Google Cloud console → IAM.

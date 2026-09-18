@@ -2,6 +2,10 @@ name: Preview
 
 # Every pull request gets its own URL, so a change can be looked at before it
 # is merged rather than after it is live.
+#
+# Deliberately no rules deployment here, unlike the main workflow. Rules are
+# project-wide — there is no per-channel copy — so publishing them from a pull
+# request would apply an unreviewed branch's rules to the live site.
 on:
   pull_request:
 

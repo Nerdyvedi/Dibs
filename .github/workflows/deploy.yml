@@ -1,8 +1,11 @@
 name: Deploy
 
-# Merging to main ships. Rules deploy alongside the site so the two cannot
-# drift — a build that assumes public reads must not go out ahead of the rules
-# that allow them.
+# Merging to main ships: security rules first, then the site. The two cannot
+# drift, because neither can be released without the other.
+#
+# This comment used to describe that as though it were true. It was not — the
+# rules step did not exist, and publishing them was a manual command someone
+# had to remember after every change that needed one.
 on:
   push:
     branches: [main]
@@ -40,6 +43,32 @@ jobs:
           EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
           EXPO_PUBLIC_FIREBASE_APP_ID: ${{ vars.EXPO_PUBLIC_FIREBASE_APP_ID }}
           EXPO_PUBLIC_FIREBASE_DB_ID: ${{ vars.EXPO_PUBLIC_FIREBASE_DB_ID }}
+
+      # Rules before the site, and only after the build has succeeded.
+      #
+      # Before, because our changes are additive — a bundle that reads a new
+      # collection must not go out ahead of the rules that permit it. That is
+      # what happened with `questions`: the button shipped and failed with
+      # permission denied for days, because publishing rules was a thing a
+      # human had to remember.
+      #
+      # After the build, because a broken build should stop the deploy before
+      # anything reaches production, rules included.
+      #
+      # This step only runs on main. Pull requests deploy to a preview channel
+      # and must never touch the rules the live site is running on.
+      - name: Write the service account key
+        run: printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+        env:
+          # Through the environment rather than inline, so the key's contents
+          # are never part of a shell command line.
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_COMMON_GROUNDS_8EAEB }}
+
+      - name: Deploy security rules
+        run: npx firebase-tools deploy --only firestore:rules,storage --non-interactive
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          GCLOUD_PROJECT: common-grounds-8eaeb
 
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
