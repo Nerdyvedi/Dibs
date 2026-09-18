@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet } from 'react-native';
 
@@ -19,8 +19,7 @@ import { useAuth } from '@/state/auth';
  * account has to make one, which is a known cost of this choice.
  */
 export default function SignInScreen() {
-  const { signInWithGoogle } = useAuth();
-  const router = useRouter();
+  const { user, signInWithGoogle } = useAuth();
   // Where to go once signed in — the venue or event they came from.
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
 
@@ -32,14 +31,26 @@ export default function SignInScreen() {
     setBusy(true);
     try {
       await signInWithGoogle();
-      if (redirect) {
-        router.replace(redirect as never);
-      }
-      // Otherwise the root layout decides where to land.
+      // Leaving is the redirect below, once the session lands.
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Something went wrong.');
       setBusy(false);
     }
+  }
+
+  /**
+   * A finished sign-in has to move, and nothing else will move it.
+   *
+   * The Google popup returns to this screen, and this screen is public — no
+   * guard flips, so the router has no reason to navigate. Reacting to the
+   * session rather than to the button also covers arriving here already signed
+   * in, and the browser's back button landing on it afterwards.
+   *
+   * Protected routes would redirect too, but only to the anchor route, which
+   * would lose the venue the person was in the middle of asking for.
+   */
+  if (user) {
+    return <Redirect href={(redirect as Href | undefined) ?? '/'} />;
   }
 
   if (!isFirebaseConfigured) {
