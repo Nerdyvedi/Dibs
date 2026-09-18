@@ -255,7 +255,15 @@ faster than a revert-and-redeploy cycle:
 npm run deploy:rules
 ```
 
-The CI service account needs the **Firebase Rules Admin** role
-(`roles/firebaserules.admin`) on the project. The account created by
-`firebase init hosting:github` only gets hosting permissions, so this has to be
-granted once in Google Cloud console → IAM.
+The account created by `firebase init hosting:github` only gets hosting
+permissions, so the CI service account needs two roles granted once in Google
+Cloud console → IAM:
+
+| Role | Why |
+| --- | --- |
+| **Firebase Rules Admin** (`roles/firebaserules.admin`) | Publishing rulesets. |
+| **Cloud Storage for Firebase Viewer** (`roles/firebasestorage.viewer`) | The CLI reads the project's default bucket before deploying storage rules, even when `firebase.json` names the bucket. Read-only is enough. |
+
+Viewer rather than admin on the second one: the deploy only needs to *look up*
+the bucket. Writing the storage ruleset is a `firebaserules.*` operation, which
+the first role already covers.
