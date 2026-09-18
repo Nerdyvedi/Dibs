@@ -8,7 +8,6 @@ import { ProfileEditor } from '@/components/profile-editor';
 
 import { Avatar } from '@/components/ui/avatar';
 import { pickPhotosFromLibrary, uploadAvatar } from '@/lib/photos';
-import { Button } from '@/components/ui/button';
 import { Card, StatTile } from '@/components/ui/card';
 import { Badge } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
@@ -32,7 +31,7 @@ import { useFavourites } from '@/state/favourites';
  */
 export function ProfileScreen() {
   const router = useRouter();
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const { favouriteIds } = useFavourites();
   const { data: profile } = useUserProfile(user?.uid);
 
@@ -59,7 +58,6 @@ export function ProfileScreen() {
 
   const favourites = spaces.filter((space) => favouriteIds.includes(space.id));
   const displayName = user?.displayName?.trim() || profile?.name || 'You';
-  const hosts = myListings.length > 0;
 
   // Everything below is counted from this account's own approved requests.
   // These were invented numbers before, identical on every profile, which made
@@ -156,27 +154,13 @@ export function ProfileScreen() {
         </View>
       </Card>
 
-      {/* The way across to the other half of the product. Same account. */}
-      <Card style={styles.hostingCard}>
-        <Text variant="eyebrow" color={Colors.inkMuted}>
-          {hosts ? 'You host too' : 'Have a space?'}
-        </Text>
-        <Text variant="title" style={styles.hostingTitle}>
-          {hosts
-            ? `${myListings.length} space${myListings.length === 1 ? '' : 's'} listed`
-            : 'List your space ✦'}
-        </Text>
-        <Text variant="body" color={Colors.inkMuted}>
-          {hosts
-            ? 'Review requests and keep your listings current.'
-            : 'Cafés, galleries, studios and backyards — organizers are looking for somewhere to gather.'}
-        </Text>
-        <Button
-          label={hosts ? '→ Switch to hosting' : 'Get started'}
-          style={styles.hostingCta}
-          onPress={() => router.push(hosts ? '/host' : '/list-your-space')}
-        />
-      </Card>
+      {/*
+        The card that used to sit here pitched listing a space, which the
+        header already does above it — and for someone who already hosts it
+        offered the only way across to the hosting side, halfway down a page
+        about themselves. Both jobs belong to the header: the promoted action
+        becomes "Switch to hosting" once you have a listing.
+      */}
 
       <Text variant="eyebrow" style={styles.galleryLabel}>
         Photos from your events
@@ -237,7 +221,8 @@ export function ProfileScreen() {
         ))
       )}
 
-      <Button label="Sign out" variant="secondary" style={styles.signOut} onPress={signOut} />
+      {/* Logging out lives in the header menu now, with the other actions
+          that are about the account rather than about the person. */}
 
       <ProfileEditor
         visible={editing}
@@ -348,17 +333,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: Spacing.sm,
   },
-  hostingCard: {
-    marginTop: Spacing.lg,
-    backgroundColor: Colors.brandSoft,
-    gap: Spacing.xs,
-  },
-  hostingTitle: {
-    marginTop: Spacing.xs,
-  },
-  hostingCta: {
-    marginTop: Spacing.lg,
-  },
   sectionHeading: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -377,9 +351,5 @@ const styles = StyleSheet.create({
   },
   spaceText: {
     gap: 2,
-  },
-  signOut: {
-    marginTop: Spacing.xl,
-    marginBottom: Spacing.xxl,
   },
 });

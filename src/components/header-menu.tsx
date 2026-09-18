@@ -41,6 +41,17 @@ const SIDES: Record<
 };
 
 /**
+ * Once someone has a listing, asking them to make one is noise — the useful
+ * door is the one to the other half of the product. This was a card halfway
+ * down their profile, which is not where anyone looks for a way across.
+ */
+const SWITCH_TO_HOSTING = {
+  label: 'Switch to hosting',
+  blurb: 'Review requests and keep your listings current.',
+  href: '/host' as Href,
+};
+
+/**
  * The top-right cluster, in the shape Airbnb uses: the one thing we want to
  * advertise sits in the open, and everything else lives behind a menu.
  *
@@ -51,13 +62,19 @@ const SIDES: Record<
  */
 export function HeaderActions({ side = 'organizer' }: { side?: HeaderSide }) {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { data: profile } = useUserProfile(user?.uid);
   const isWide = useIsWide();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
-  const { label, blurb, href, profileHref } = SIDES[side];
+  const { profileHref, ...ask } = SIDES[side];
+
+  // The same signal the root layout uses to decide where the app opens, so
+  // "is this person a host" has one answer across the app.
+  const hosts = profile?.role === 'host' || profile?.role === 'both';
+  const { label, blurb, href } =
+    side === 'organizer' && hosts ? SWITCH_TO_HOSTING : ask;
 
   // The avatar replaced a tab with an underline, so it keeps a way of showing
   // that you are already looking at your own profile.
@@ -151,10 +168,28 @@ export function HeaderActions({ side = 'organizer' }: { side?: HeaderSide }) {
 
             <View style={styles.divider} />
 
-            {/* Signed in, this is the profile tab's job — no second copy. */}
             {!user && <Row label="Log in or sign up" onPress={() => go('/sign-in')} />}
             <Row label="Refer a venue" onPress={() => go('/refer')} />
             <Row label="Help centre" onPress={() => go('/help')} />
+
+            {/*
+              Last, behind a rule, and away from everything else — logging out
+              is the one row here you can't undo with the back button. It used
+              to be a full-width button at the bottom of your own profile,
+              which is a strange thing to find while reading about yourself.
+            */}
+            {user && (
+              <>
+                <View style={styles.divider} />
+                <Row
+                  label="Log out"
+                  onPress={() => {
+                    setOpen(false);
+                    signOut();
+                  }}
+                />
+              </>
+            )}
           </View>
         </View>
       </Modal>
