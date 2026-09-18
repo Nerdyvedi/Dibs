@@ -1,0 +1,207 @@
+import { useRouter, type Href } from 'expo-router';
+import { useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text as RNText, View } from 'react-native';
+
+import { Text } from '@/components/ui/text';
+import { Border, Colors, Radii, Spacing, hardShadow } from '@/constants/theme';
+import { useIsWide } from '@/hooks/use-breakpoint';
+import { useAuth } from '@/state/auth';
+
+/**
+ * The top-right cluster, in the shape Airbnb uses: the one thing we want to
+ * advertise sits in the open, and everything else lives behind a menu.
+ *
+ * Signing in used to be a tab, which gave the most prominent row on the screen
+ * to a chore. Nobody opens a marketplace in order to log in. What belongs
+ * there is the ask — offer your space — because venue supply is the thing this
+ * product is short of, and the person who can fix that is already here looking
+ * at somebody else's café.
+ *
+ * Signing in is not gone, just demoted: it is in the menu, and it still
+ * interrupts anyone who tries to do something that needs an account.
+ */
+export function HeaderActions() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const isWide = useIsWide();
+  const [open, setOpen] = useState(false);
+
+  function go(href: Href) {
+    setOpen(false);
+    router.push(href);
+  }
+
+  return (
+    <View style={styles.actions}>
+      {/* On a phone this would crowd the wordmark, and it is the first item in
+          the menu anyway. */}
+      {isWide && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/list-your-space')}
+          style={({ pressed }) => [styles.inlineLink, pressed && styles.pressedLink]}>
+          <Text variant="label">Offer your space</Text>
+        </Pressable>
+      )}
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Menu"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [styles.menuButton, pressed && styles.pressedButton]}>
+        <RNText style={styles.burger}>☰</RNText>
+      </Pressable>
+
+      <Modal
+        visible={open}
+        transparent
+        animationType={isWide ? 'fade' : 'slide'}
+        onRequestClose={() => setOpen(false)}>
+        <View style={styles.backdrop}>
+          <Pressable
+            style={styles.backdropFill}
+            accessibilityLabel="Close menu"
+            onPress={() => setOpen(false)}
+          />
+
+          <View style={[styles.sheet, isWide ? styles.sheetWide : styles.sheetNarrow]}>
+            {/*
+              The promoted row, with the blurb that the plain rows do not get.
+              "Offer your space" rather than "become a host": you do not need to
+              be a business, and "host" implies you do — which is the assumption
+              that stops a student with a big living room.
+            */}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => go('/list-your-space')}
+              style={({ pressed }) => [styles.promoted, pressed && styles.pressedRow]}>
+              <View style={styles.promotedText}>
+                <Text variant="heading">Offer your space</Text>
+                <Text variant="caption">
+                  A café, a gallery, a backyard, your own living room.
+                </Text>
+              </View>
+              <RNText style={styles.promotedGlyph}>✦</RNText>
+            </Pressable>
+
+            <View style={styles.divider} />
+
+            {/* Signed in, this is the profile tab's job — no second copy. */}
+            {!user && <Row label="Log in or sign up" onPress={() => go('/sign-in')} />}
+            <Row label="Refer a venue" onPress={() => go('/refer')} />
+            <Row label="Help centre" onPress={() => go('/help')} />
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+function Row({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.pressedRow]}>
+      <Text variant="body">{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  inlineLink: {
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radii.pill,
+  },
+  pressedLink: {
+    backgroundColor: Colors.brandSoft,
+  },
+  menuButton: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radii.pill,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    backgroundColor: Colors.surface,
+    ...hardShadow(2),
+  },
+  pressedButton: {
+    transform: [{ translateX: 1 }, { translateY: 1 }],
+    boxShadow: `1px 1px 0px ${Colors.ink}`,
+  },
+  burger: {
+    fontSize: 17,
+    lineHeight: 20,
+    color: Colors.ink,
+  },
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(28, 25, 23, 0.35)',
+  },
+  backdropFill: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  sheet: {
+    backgroundColor: Colors.background,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    paddingVertical: Spacing.sm,
+    ...hardShadow(4),
+  },
+  // A dropdown near the button that opened it, roughly where it appears.
+  sheetWide: {
+    position: 'absolute',
+    top: 72,
+    right: Spacing.xl,
+    width: 320,
+    borderRadius: Radii.lg,
+  },
+  // No room to anchor anything on a phone, so it arrives from the bottom.
+  sheetNarrow: {
+    marginTop: 'auto',
+    borderTopLeftRadius: Radii.xl,
+    borderTopRightRadius: Radii.xl,
+    paddingBottom: Spacing.xl,
+  },
+  promoted: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+  },
+  promotedText: {
+    flex: 1,
+    gap: 2,
+  },
+  promotedGlyph: {
+    fontSize: 19,
+    color: Colors.brand,
+  },
+  row: {
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+  },
+  pressedRow: {
+    backgroundColor: Colors.brandSoft,
+  },
+  divider: {
+    height: 1,
+    marginVertical: Spacing.sm,
+    marginHorizontal: Spacing.lg,
+    backgroundColor: '#E5DED4',
+  },
+});

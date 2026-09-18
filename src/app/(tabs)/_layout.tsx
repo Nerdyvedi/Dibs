@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router/js-tabs';
 
+import { HeaderActions } from '@/components/header-menu';
 import { TabBar } from '@/components/tab-bar';
 import { Avatar } from '@/components/ui/avatar';
 import { Colors } from '@/constants/theme';
@@ -31,6 +32,7 @@ export default function TabsLayout() {
       tabBar={(props) => (
         <TabBar
           {...props}
+          actions={<HeaderActions />}
           glyphNodes={
             user
               ? {
@@ -48,14 +50,20 @@ export default function TabsLayout() {
         />
       )}>
       <Tabs.Screen name="index" options={{ title: 'Spaces' }} />
-      {/* Nothing to show someone signed out — they have no conversations. */}
+      {/*
+        Nothing here for someone signed out: no conversations, and no profile.
+        Signing in was a tab titled "Sign in", which spent the most prominent
+        row on the screen on a chore — nobody opens a marketplace in order to
+        log in. It lives in the header menu now, and still interrupts anyone
+        who tries to do something that actually needs an account.
+      */}
       <Tabs.Protected guard={!!user}>
         <Tabs.Screen
           name="messages"
           options={{ title: 'Messages', tabBarBadge: unread || undefined }}
         />
+        <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
       </Tabs.Protected>
-      <Tabs.Screen name="profile" options={{ title: user ? 'Profile' : 'Sign in' }} />
     </Tabs>
   );
 }

@@ -1,9 +1,10 @@
 import { ProfileScreen } from '@/components/profile-screen';
-import { SignInInvitation } from '@/components/sign-in-invitation';
-import { useAuth } from '@/state/auth';
 
-/** Profile when there is an account, an invitation to make one when not. */
+/**
+ * The tab only exists for someone signed in — the layout guards it — so there
+ * is no signed-out branch here any more. The invitation that used to live in
+ * this slot is now the sign-in page itself.
+ */
 export default function AccountTab() {
-  const { user } = useAuth();
-  return user ? <ProfileScreen /> : <SignInInvitation />;
+  return <ProfileScreen />;
 }

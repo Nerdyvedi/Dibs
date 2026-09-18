@@ -69,7 +69,7 @@ export default function SignInScreen() {
   }
 
   return (
-    <Screen maxWidth={MaxFormWidth} contentStyle={styles.screen}>
+    <Screen scroll maxWidth={MaxFormWidth} contentStyle={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
 
       <Text variant="display">The Space Fix ✦</Text>
@@ -77,6 +77,24 @@ export default function SignInScreen() {
         One tap, no password. We use your Google name and photo so a host can see who’s asking
         for their space.
       </Text>
+
+      {/*
+        What an account is for, which this page owes anyone who arrived by
+        being interrupted. It used to be a whole tab of its own; this is the
+        only place that argument needs to be made.
+      */}
+      <Card style={styles.reasons}>
+        <Text variant="heading">With an account you can</Text>
+        <Text variant="body" color={Colors.inkMuted}>
+          ✉️ Ask a café, gallery or backyard for a date
+        </Text>
+        <Text variant="body" color={Colors.inkMuted}>
+          🗓 Agree a date and publish the event
+        </Text>
+        <Text variant="body" color={Colors.inkMuted}>
+          🏠 List a space of your own
+        </Text>
+      </Card>
 
       <Card style={styles.card}>
         {busy ? (
@@ -115,8 +133,12 @@ const styles = StyleSheet.create({
   gap: {
     marginTop: Spacing.sm,
   },
-  card: {
+  reasons: {
     marginTop: Spacing.xl,
+    gap: Spacing.sm,
+  },
+  card: {
+    marginTop: Spacing.lg,
     gap: Spacing.lg,
   },
   spinner: {

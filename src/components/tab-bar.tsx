@@ -34,9 +34,22 @@ type TabBarProps = BottomTabBarProps & {
    * shows the person's own avatar rather than a generic face.
    */
   glyphNodes?: Record<string, ReactNode>;
+  /**
+   * The top-right cluster. Passed in rather than built here because it is not
+   * the same on both sides of the product: the hosting area has no reason to
+   * advertise offering a space to someone who already has.
+   */
+  actions?: ReactNode;
 };
 
-export function TabBar({ state, descriptors, navigation, glyphs, glyphNodes }: TabBarProps) {
+export function TabBar({
+  state,
+  descriptors,
+  navigation,
+  glyphs,
+  glyphNodes,
+  actions,
+}: TabBarProps) {
   const insets = useSafeAreaInsets();
   const isWide = useIsWide();
 
@@ -53,68 +66,83 @@ export function TabBar({ state, descriptors, navigation, glyphs, glyphNodes }: T
     return StyleSheet.flatten(tabBarItemStyle)?.display !== 'none';
   });
 
+  /**
+   * One tab is not a choice, so there is nothing to navigate. Signed out, the
+   * organizer side is down to a single tab and the bar becomes what it should
+   * be at that point: a wordmark and a way in.
+   */
+  const showTabs = routes.length > 1;
+
   return (
     <View style={[styles.bar, { paddingTop: insets.top + Spacing.sm }]}>
       <View style={[styles.inner, isWide && styles.innerWide]}>
-        {isWide && (
+        {/* The whole bar on a wide screen; the first of two rows on a phone. */}
+        <View style={[styles.brandRow, isWide && styles.brandRowWide]}>
           <Text variant="spaceName" style={styles.wordmark}>
             <Text variant="spaceName" color={Colors.brand}>
               ●
             </Text>{' '}
             The Space Fix
           </Text>
-        )}
+          {!isWide && actions}
+        </View>
 
-        <View style={styles.tabs}>
-          {routes.map((route) => {
+        {showTabs && (
+          <View style={styles.tabs}>
+            {routes.map((route) => {
             const { options } = descriptors[route.key];
             const label = String(options.title ?? route.name);
             const focused = route.key === activeKey;
             const badge = options.tabBarBadge;
 
-            return (
-              <Pressable
-                key={route.key}
-                accessibilityRole="button"
-                accessibilityState={{ selected: focused }}
-                accessibilityLabel={label}
-                onPress={() => {
-                  const event = navigation.emit({
-                    type: 'tabPress',
-                    target: route.key,
-                    canPreventDefault: true,
-                  });
-                  if (!focused && !event.defaultPrevented) {
-                    navigation.navigate(route.name, route.params);
-                  }
-                }}
-                style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
-                <View style={!focused && styles.glyphMuted}>
-                  {glyphNodes?.[route.name] ?? (
-                    <RNText style={styles.glyph}>
-                      {glyphs?.[route.name] ?? GLYPHS[route.name] ?? '•'}
-                    </RNText>
-                  )}
-                  {badge != null && (
-                    <View style={styles.badge}>
-                      <Text variant="label" color={Colors.surface} style={styles.badgeText}>
-                        {String(badge)}
-                      </Text>
-                    </View>
-                  )}
-                </View>
+              return (
+                <Pressable
+                  key={route.key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: focused }}
+                  accessibilityLabel={label}
+                  onPress={() => {
+                    const event = navigation.emit({
+                      type: 'tabPress',
+                      target: route.key,
+                      canPreventDefault: true,
+                    });
+                    if (!focused && !event.defaultPrevented) {
+                      navigation.navigate(route.name, route.params);
+                    }
+                  }}
+                  style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
+                  <View style={!focused && styles.glyphMuted}>
+                    {glyphNodes?.[route.name] ?? (
+                      <RNText style={styles.glyph}>
+                        {glyphs?.[route.name] ?? GLYPHS[route.name] ?? '•'}
+                      </RNText>
+                    )}
+                    {badge != null && (
+                      <View style={styles.badge}>
+                        <Text variant="label" color={Colors.surface} style={styles.badgeText}>
+                          {String(badge)}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
 
-                <Text variant="label" color={focused ? Colors.ink : Colors.inkMuted} style={styles.label}>
-                  {label}
-                </Text>
+                  <Text
+                    variant="label"
+                    color={focused ? Colors.ink : Colors.inkMuted}
+                    style={styles.label}>
+                    {label}
+                  </Text>
 
-                {/* The active rule sits inside the tab so it tracks its width. */}
-                <View style={[styles.rule, focused && styles.ruleActive]} />
-              </Pressable>
-            );
-          })}
+                  {/* The active rule sits inside the tab so it tracks its width. */}
+                  <View style={[styles.rule, focused && styles.ruleActive]} />
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
 
-        </View>
+        {isWide && actions}
       </View>
     </View>
   );
@@ -139,6 +167,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.xl,
     paddingHorizontal: Spacing.lg,
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+    paddingBottom: Spacing.sm,
+  },
+  // On a wide screen this is one of three things in a row, so it stops
+  // stretching and simply wraps the wordmark.
+  brandRowWide: {
+    paddingBottom: 0,
   },
   wordmark: {
     fontSize: 19,
