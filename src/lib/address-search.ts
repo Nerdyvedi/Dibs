@@ -12,6 +12,21 @@ export type AddressSuggestion = {
   street: string;
 };
 
+/**
+ * The city's register answers in block capitals — "4823 BALTIMORE AVE" — which
+ * is correct and reads like a shout in a form someone is filling in.
+ *
+ * Tokens containing a digit are left alone, because "4TH" title-cased becomes
+ * "4Th". Everything else gets one capital.
+ */
+export function tidyCase(text: string): string {
+  return text
+    .toLowerCase()
+    .split(' ')
+    .map((word) => (/\d/.test(word) ? word : word.charAt(0).toUpperCase() + word.slice(1)))
+    .join(' ');
+}
+
 /** What a picked suggestion becomes once the city has confirmed it. */
 export type ResolvedAddress = {
   /** Normalized by the city, e.g. "4823 BALTIMORE AVE". */
@@ -48,7 +63,17 @@ export async function suggestAddresses(
 ): Promise<AddressSuggestion[]> {
   const trimmed = query.trim();
   // Below this there is nothing to go on, and it wastes someone's quota.
-  if (trimmed.length < 4) return [];
+  if (trimmed.length < 3) return [];
+
+  /**
+   * The house number the person has typed so far, if they led with one.
+   *
+   * Photon is fuzzy enough to answer "482 balti" with "4800 Spruce Street",
+   * which is confidently wrong — a worse outcome than an empty list, because
+   * it invites a wrong pick. If a number was typed, every suggestion has to
+   * start with it.
+   */
+  const typedNumber = (trimmed.match(/^\d+/) ?? [''])[0];
 
   const url =
     `${PHOTON_SEARCH_URL}?q=${encodeURIComponent(trimmed)}` +
@@ -66,6 +91,7 @@ export async function suggestAddresses(
     const street = props.street ?? props.name;
     if (!props.housenumber || !street) continue;
     if (props.city !== 'Philadelphia') continue;
+    if (typedNumber && !props.housenumber.startsWith(typedNumber)) continue;
 
     const label = `${props.housenumber} ${street}`;
     if (seen.has(label)) continue;
@@ -115,7 +141,7 @@ export async function resolvePhiladelphiaAddress(
         : null;
 
     return {
-      line1: first.properties.street_address,
+      line1: tidyCase(first.properties.street_address),
       postalCode: first.properties.zip_code ?? '',
       pin,
     };

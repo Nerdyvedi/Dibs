@@ -43,14 +43,21 @@ export function AddressAutocomplete({
   const [searching, setSearching] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [unknown, setUnknown] = useState(false);
-  /** Suppresses the dropdown right after a pick, so it doesn't reopen. */
-  const justPicked = useRef(false);
+  /**
+   * The value this component itself last wrote into the field.
+   *
+   * A one-shot "just picked" flag was not enough: choosing a suggestion writes
+   * the field twice — once with the label, then again with the city's tidied
+   * version — and the flag was spent on the first write, so the second reopened
+   * the dropdown on top of the address that had only just been chosen.
+   * Remembering the value rather than the event survives both writes, and any
+   * re-render in between.
+   */
+  const committed = useRef<string | null>(null);
 
   useEffect(() => {
-    if (justPicked.current) {
-      justPicked.current = false;
-      return;
-    }
+    if (committed.current !== null && value === committed.current) return;
+    committed.current = null;
 
     if (value.trim().length < 4) {
       setSuggestions([]);
@@ -80,7 +87,7 @@ export function AddressAutocomplete({
   }, [value]);
 
   async function pick(suggestion: AddressSuggestion) {
-    justPicked.current = true;
+    committed.current = suggestion.label;
     setSuggestions([]);
     setUnknown(false);
     onChangeText(suggestion.label);
@@ -89,6 +96,7 @@ export function AddressAutocomplete({
     try {
       const resolved = await resolvePhiladelphiaAddress(suggestion.label);
       if (resolved) {
+        committed.current = resolved.line1;
         onChangeText(resolved.line1);
         onResolved(resolved);
       } else {
