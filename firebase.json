@@ -52,9 +52,12 @@
       "indexes": "firestore.indexes.json"
     }
   ],
-  "storage": {
-    "bucket": "common-grounds-8eaeb.firebasestorage.app",
-    "rules": "storage.rules",
-    "// bucket": "Named rather than inferred, so it is written down which bucket these rules govern. This repo has already lost an afternoon to an implicit default — the Firestore database that is called 'default' rather than '(default)' — and being explicit is cheap. It does NOT avoid the CLI's defaultBucket lookup, which it performs regardless; the deploy identity still needs firebasestorage.defaultBucket.get, which roles/firebasestorage.viewer provides."
-  }
+  "storage": [
+    {
+      "target": "main",
+      "rules": "storage.rules"
+    }
+  ],
+  "// storage": "A deploy target rather than the single-bucket form. The single form makes the CLI ask Firebase which bucket is the default, and this project has no default-bucket registration — that call returns 404 even though the bucket plainly exists and holds our files. A target names the bucket outright in .firebaserc, so there is nothing to look up. It also documents which bucket these rules govern, which this repo has reason to care about: it already lost an afternoon to the Firestore database named 'default' rather than '(default)'."
+
 }

@@ -64,26 +64,15 @@ jobs:
           # are never part of a shell command line.
           SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_COMMON_GROUNDS_8EAEB }}
 
-      # Firestore only. Storage rules cannot be published from here yet, and
-      # the reason is specific enough to be worth writing down rather than
-      # rediscovering: the bucket exists and holds our files, but Firebase has
-      # no *default bucket* registered for the project. Asked directly, the
-      # API is unambiguous:
+      # Both rule files, with storage addressed through a deploy target.
       #
-      #   GET firebasestorage.googleapis.com/v1alpha/projects/.../defaultBucket
-      #   -> 404 {"status":"NOT_FOUND"}
-      #
-      # A Cloud Storage bucket and a Firebase default-bucket registration are
-      # two different things. The client SDK never needs the second — it is
-      # handed the bucket name in config, which is why uploads work — but the
-      # CLI resolves the default bucket before deploying storage rules, and
-      # cannot.
-      #
-      # Fixing it means completing Get Started under Storage in the Firebase
-      # console. Until then storage.rules is maintained in the console, and
-      # adding `,storage` here is a one-word change.
+      # The plain single-bucket form makes the CLI ask Firebase which bucket
+      # is the project default, and this project has no default-bucket
+      # registration — that call returns 404 even though the bucket exists and
+      # holds our files. A target names the bucket outright in .firebaserc, so
+      # there is nothing to resolve.
       - name: Deploy security rules
-        run: npx firebase-tools deploy --only firestore:rules --non-interactive
+        run: npx firebase-tools deploy --only firestore:rules,storage --non-interactive
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
           GCLOUD_PROJECT: common-grounds-8eaeb

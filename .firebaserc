@@ -1,5 +1,14 @@
 {
   "projects": {
     "default": "common-grounds-8eaeb"
+  },
+  "targets": {
+    "common-grounds-8eaeb": {
+      "storage": {
+        "main": [
+          "common-grounds-8eaeb.firebasestorage.app"
+        ]
+      }
+    }
   }
 }
