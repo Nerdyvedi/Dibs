@@ -108,10 +108,6 @@ export function ProfileScreen() {
           <View style={styles.facts}>
             <Fact value={organized.length} label={organized.length === 1 ? 'Event' : 'Events'} />
             <Fact value={myListings.length} label={myListings.length === 1 ? 'Space' : 'Spaces'} />
-            <Fact
-              value={profile?.joinedAt ? profile.joinedAt.getFullYear() : '—'}
-              label="Joined"
-            />
           </View>
         </View>
 
@@ -137,12 +133,6 @@ export function ProfileScreen() {
           </Pressable>
         )}
         {profile?.instagram ? <InstagramLink handle={profile.instagram} /> : null}
-
-        {user?.email && (
-          <Text variant="caption" style={styles.email}>
-            {user.email}
-          </Text>
-        )}
 
         <Text variant="eyebrow" style={styles.statsLabel}>
           Public stats
@@ -313,9 +303,6 @@ const styles = StyleSheet.create({
   },
   name: {
     marginTop: Spacing.md,
-  },
-  email: {
-    marginTop: Spacing.xs,
   },
   galleryLabel: {
     marginTop: Spacing.xl,
