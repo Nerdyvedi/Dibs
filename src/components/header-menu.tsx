@@ -1,10 +1,12 @@
-import { useRouter, type Href } from 'expo-router';
+import { usePathname, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text as RNText, View } from 'react-native';
 
+import { Avatar } from '@/components/ui/avatar';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing, hardShadow } from '@/constants/theme';
 import { useIsWide } from '@/hooks/use-breakpoint';
+import { useUserProfile } from '@/hooks/use-user-profile';
 import { useAuth } from '@/state/auth';
 
 /**
@@ -23,8 +25,14 @@ import { useAuth } from '@/state/auth';
 export function HeaderActions() {
   const router = useRouter();
   const { user } = useAuth();
+  const { data: profile } = useUserProfile(user?.uid);
   const isWide = useIsWide();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
+
+  // The avatar replaced a tab with an underline, so it keeps a way of showing
+  // that you are already looking at your own profile.
+  const onProfile = pathname === '/profile';
 
   function go(href: Href) {
     setOpen(false);
@@ -38,9 +46,38 @@ export function HeaderActions() {
       {isWide && (
         <Pressable
           accessibilityRole="button"
+          // Named explicitly: the accessibility tree showed this button with
+          // no name at all, so a screen reader announced only "button".
+          accessibilityLabel="Offer your space"
           onPress={() => router.push('/list-your-space')}
           style={({ pressed }) => [styles.inlineLink, pressed && styles.pressedLink]}>
           <Text variant="label">Offer your space</Text>
+        </Pressable>
+      )}
+
+      {/*
+        Your own face, on the right, where Airbnb keeps it. It was a centre tab
+        titled "Profile", which put a private destination in the row meant for
+        moving between parts of the marketplace — and spent a third of that row
+        on it.
+      */}
+      {user && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Your profile"
+          accessibilityState={{ selected: onProfile }}
+          onPress={() => router.push('/profile')}
+          style={({ pressed }) => [
+            styles.avatarButton,
+            onProfile && styles.avatarButtonActive,
+            pressed && styles.pressedButton,
+          ]}>
+          <Avatar
+            photoUrl={profile?.photoUrl}
+            initial={(user.displayName?.trim() || user.email || '?').charAt(0)}
+            size={36}
+            tint={Colors.brand}
+          />
         </Pressable>
       )}
 
@@ -122,6 +159,16 @@ const styles = StyleSheet.create({
   },
   pressedLink: {
     backgroundColor: Colors.brandSoft,
+  },
+  // The Avatar draws its own outline, so this only has to hold it and make
+  // room for the active ring.
+  avatarButton: {
+    borderRadius: Radii.pill,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  avatarButtonActive: {
+    borderColor: Colors.ink,
   },
   menuButton: {
     width: 40,

@@ -2,16 +2,12 @@ import { Tabs } from 'expo-router/js-tabs';
 
 import { HeaderActions } from '@/components/header-menu';
 import { TabBar } from '@/components/tab-bar';
-import { Avatar } from '@/components/ui/avatar';
-import { Colors } from '@/constants/theme';
-import { useUserProfile } from '@/hooks/use-user-profile';
 import { useThreads } from '@/hooks/use-threads';
 import { useAuth } from '@/state/auth';
 
 export default function TabsLayout() {
   const { user } = useAuth();
   const { data: threads } = useThreads(user?.uid);
-  const { data: profile } = useUserProfile(user?.uid);
 
   // Requests for spaces this account hosts are the hosting side's work, and
   // are counted there — otherwise this badge sends people to an inbox that
@@ -29,26 +25,7 @@ export default function TabsLayout() {
         // same product feel like two.
         tabBarPosition: 'top',
       }}
-      tabBar={(props) => (
-        <TabBar
-          {...props}
-          actions={<HeaderActions />}
-          glyphNodes={
-            user
-              ? {
-                  profile: (
-                    <Avatar
-                      photoUrl={profile?.photoUrl}
-                      initial={(user.displayName?.trim() || user.email || '?').charAt(0)}
-                      size={24}
-                      tint={Colors.brand}
-                    />
-                  ),
-                }
-              : undefined
-          }
-        />
-      )}>
+      tabBar={(props) => <TabBar {...props} actions={<HeaderActions />} />}>
       <Tabs.Screen name="index" options={{ title: 'Spaces' }} />
       {/*
         Nothing here for someone signed out: no conversations, and no profile.
@@ -62,7 +39,12 @@ export default function TabsLayout() {
           name="messages"
           options={{ title: 'Messages', tabBarBadge: unread || undefined }}
         />
-        <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+        {/*
+          Reachable, but not a tab: the avatar in the header goes here. The
+          centre row is for moving around the marketplace, and your own
+          profile is not part of it.
+        */}
+        <Tabs.Screen name="profile" options={{ href: null }} />
       </Tabs.Protected>
     </Tabs>
   );

@@ -30,11 +30,6 @@ type TabBarProps = BottomTabBarProps & {
   /** Per-area overrides — the host area's "index" is a dashboard, not search. */
   glyphs?: Record<string, string>;
   /**
-   * A rendered glyph for a tab, where an emoji will not do — the account tab
-   * shows the person's own avatar rather than a generic face.
-   */
-  glyphNodes?: Record<string, ReactNode>;
-  /**
    * The top-right cluster. Passed in rather than built here because it is not
    * the same on both sides of the product: the hosting area has no reason to
    * advertise offering a space to someone who already has.
@@ -42,14 +37,7 @@ type TabBarProps = BottomTabBarProps & {
   actions?: ReactNode;
 };
 
-export function TabBar({
-  state,
-  descriptors,
-  navigation,
-  glyphs,
-  glyphNodes,
-  actions,
-}: TabBarProps) {
+export function TabBar({ state, descriptors, navigation, glyphs, actions }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const isWide = useIsWide();
 
@@ -90,10 +78,10 @@ export function TabBar({
         {showTabs && (
           <View style={styles.tabs}>
             {routes.map((route) => {
-            const { options } = descriptors[route.key];
-            const label = String(options.title ?? route.name);
-            const focused = route.key === activeKey;
-            const badge = options.tabBarBadge;
+              const { options } = descriptors[route.key];
+              const label = String(options.title ?? route.name);
+              const focused = route.key === activeKey;
+              const badge = options.tabBarBadge;
 
               return (
                 <Pressable
@@ -113,11 +101,9 @@ export function TabBar({
                   }}
                   style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
                   <View style={!focused && styles.glyphMuted}>
-                    {glyphNodes?.[route.name] ?? (
-                      <RNText style={styles.glyph}>
-                        {glyphs?.[route.name] ?? GLYPHS[route.name] ?? '•'}
-                      </RNText>
-                    )}
+                    <RNText style={styles.glyph}>
+                      {glyphs?.[route.name] ?? GLYPHS[route.name] ?? '•'}
+                    </RNText>
                     {badge != null && (
                       <View style={styles.badge}>
                         <Text variant="label" color={Colors.surface} style={styles.badgeText}>
