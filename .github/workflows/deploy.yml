@@ -6,6 +6,10 @@ name: Deploy
 on:
   push:
     branches: [main]
+  # EXPO_PUBLIC_* values are baked into the bundle, so changing one in
+  # repository variables changes nothing until something rebuilds. Without this
+  # the only way to pick up a config change is an empty commit.
+  workflow_dispatch:
 
 jobs:
   deploy:
