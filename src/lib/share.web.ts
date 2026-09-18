@@ -28,10 +28,39 @@ export async function shareInvite({ message, url }: Invite): Promise<ShareResult
       await navigator.clipboard.writeText(text);
       return 'copied';
     } catch {
-      // Clipboard access can be refused outright, and there is nothing left
-      // to try — the screen shows the message so it can still be copied by hand.
+      // The async clipboard is permission-gated and some embedders deny it
+      // outright, so fall through rather than give up.
     }
   }
 
-  return 'unavailable';
+  return copyTheOldWay(text) ? 'copied' : 'unavailable';
+}
+
+/**
+ * execCommand('copy'), which is deprecated and still the most widely permitted
+ * way to put text on the clipboard: it rides the click's own user activation
+ * instead of asking for a permission that can be refused.
+ *
+ * Only reached when the modern API has already failed. The screen still shows
+ * the message either way, so the worst case is copying it by hand.
+ */
+function copyTheOldWay(text: string): boolean {
+  if (typeof document === 'undefined') return false;
+
+  const scratch = document.createElement('textarea');
+  scratch.value = text;
+  // Off-screen rather than hidden: display:none cannot hold a selection.
+  scratch.style.position = 'fixed';
+  scratch.style.top = '-1000px';
+  scratch.setAttribute('readonly', 'true');
+  document.body.appendChild(scratch);
+
+  try {
+    scratch.select();
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    scratch.remove();
+  }
 }
