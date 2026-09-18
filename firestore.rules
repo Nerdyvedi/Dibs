@@ -117,6 +117,22 @@ service cloud.firestore {
       }
     }
 
+    // Questions asked from inside the listing flow, which go to us rather than
+    // to another user. Write-only from the client: the person can send one and
+    // cannot read anyone's, including their own — there is no reply surface in
+    // the app yet, so offering reads would imply a conversation that does not
+    // exist. Answering happens in the console until that changes.
+    match /questions/{questionId} {
+      allow create: if signedIn()
+        && request.resource.data.uid == uid()
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 2000;
+
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
     // A request to use a space, and the conversation that follows.
     match /threads/{threadId} {
       function isParticipant() {
