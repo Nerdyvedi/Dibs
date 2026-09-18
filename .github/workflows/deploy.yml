@@ -64,21 +64,22 @@ jobs:
           # are never part of a shell command line.
           SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_COMMON_GROUNDS_8EAEB }}
 
-      # Firestore only, deliberately. Cloud Storage has never been provisioned
-      # on this project — the CLI reports "Firebase Storage has not been set
-      # up" — so there is no bucket for storage.rules to attach to and the
-      # deploy fails outright. Add `,storage` back the day someone clicks Get
-      # Started in the console; storage.rules is already written and waiting.
+      # Firestore only for now. The bucket exists and holds files, but the
+      # CLI reports Storage as not set up when asked to deploy its rules; the
+      # diagnostic below is chasing why. storage.rules is written and applied
+      # in the console, just not published from here yet.
       - name: Deploy security rules
         run: npx firebase-tools deploy --only firestore:rules --non-interactive
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          GCLOUD_PROJECT: common-grounds-8eaeb
 
-      # TEMPORARY diagnostic. The bucket demonstrably exists and has files in
-      # it, yet the CLI reports Storage as not set up — so this prints the raw
-      # API exchange rather than its interpretation of it. Non-blocking on
+      # TEMPORARY diagnostic, to be removed once read. Prints the raw API
+      # exchange rather than the CLI's interpretation of it. Non-blocking on
       # purpose: it must not hold up a deploy while we read the answer.
       - name: Diagnose storage rules deploy
         continue-on-error: true
-        run: npx firebase-tools deploy --only storage --non-interactive --debug 2>&1 | tail -60
+        run: npx firebase-tools deploy --only storage --non-interactive --debug 2>&1 | tail -80
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
           GCLOUD_PROJECT: common-grounds-8eaeb
