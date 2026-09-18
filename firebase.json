@@ -13,26 +13,36 @@
     ],
     "headers": [
       {
-        "source": "/_expo/static/**",
-        "headers": [
-          {
-            "key": "Cache-Control",
-            "value": "public, max-age=31536000, immutable"
-          }
-        ],
-        "// headers": "Asset filenames carry a content hash, so they can be cached hard."
-      },
-      {
-        "source": "**/*.@(html|json)",
+        "source": "**",
         "headers": [
           {
             "key": "Cache-Control",
             "value": "no-cache"
           }
         ],
-        "// headers": "HTML must not be cached, or a deploy takes hours to reach people."
+        "// source": "Deny by default, then allow caching for the hashed paths below. The previous rule here was '**/*.@(html|json)', which never matched anything: header globs are tested against the request path before rewrites, and cleanUrls means the request is /sign-in, never /sign-in.html. So every page fell through to Hosting's default max-age=3600 and a deploy took an hour to reach anyone who had already visited.",
+        "// no-cache": "Not 'no-store' — the browser still keeps the file and revalidates with its ETag, so an unchanged page costs a 304 rather than a re-download."
+      },
+      {
+        "source": "/_expo/static/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      },
+      {
+        "source": "/assets/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
       }
     ],
+    "// headers": "Order matters: matching header rules are applied in the order they are defined, so the specific rules follow the catch-all in order to override it. Both paths here carry a content hash in every filename (entry-<hash>.js, Fraunces_700Bold.<hash>.ttf), so a changed file is a changed URL and caching it for a year is safe.",
     "// ignore": "No node_modules pattern here. The public directory is dist/, and Expo mirrors source paths into it \u2014 fonts export to dist/assets/node_modules/@expo-google-fonts/... so the usual ignore silently dropped every font file from the upload."
   },
   "firestore": [
