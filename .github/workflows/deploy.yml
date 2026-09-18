@@ -64,8 +64,13 @@ jobs:
           # are never part of a shell command line.
           SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_COMMON_GROUNDS_8EAEB }}
 
+      # Firestore only, deliberately. Cloud Storage has never been provisioned
+      # on this project — the CLI reports "Firebase Storage has not been set
+      # up" — so there is no bucket for storage.rules to attach to and the
+      # deploy fails outright. Add `,storage` back the day someone clicks Get
+      # Started in the console; storage.rules is already written and waiting.
       - name: Deploy security rules
-        run: npx firebase-tools deploy --only firestore:rules,storage --non-interactive
+        run: npx firebase-tools deploy --only firestore:rules --non-interactive
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
           GCLOUD_PROJECT: common-grounds-8eaeb
