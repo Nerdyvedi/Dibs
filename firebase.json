@@ -53,6 +53,8 @@
     }
   ],
   "storage": {
-    "rules": "storage.rules"
+    "bucket": "common-grounds-8eaeb.firebasestorage.app",
+    "rules": "storage.rules",
+    "// bucket": "Named rather than inferred. Without it the CLI resolves the project's default bucket first, which needs firebasestorage.defaultBucket.get — a permission the deploy identity has no other reason to hold. Saying which bucket we mean is both clearer and one less thing to grant."
   }
 }
