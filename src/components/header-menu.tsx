@@ -9,20 +9,47 @@ import { useIsWide } from '@/hooks/use-breakpoint';
 import { useUserProfile } from '@/hooks/use-user-profile';
 import { useAuth } from '@/state/auth';
 
+/** Which side of the product the header is sitting on. */
+export type HeaderSide = 'organizer' | 'host';
+
+/**
+ * The promoted action, per side — and it is the same slot doing the same job
+ * both times: the thing this person is not doing yet.
+ *
+ * Browsing venues, the ask is to offer one, because venue supply is what the
+ * product is short of and the person who can fix that is already here looking
+ * at somebody else's café. Running a venue, the ask is to organise something,
+ * because a host who also runs events is one account rather than two — and it
+ * doubles as the way back across, which the hosting side otherwise lacked.
+ */
+const SIDES: Record<
+  HeaderSide,
+  { label: string; blurb: string; href: Href; profileHref: Href }
+> = {
+  organizer: {
+    label: 'Offer your space',
+    blurb: 'A café, a gallery, a backyard, your own living room.',
+    href: '/list-your-space',
+    profileHref: '/profile',
+  },
+  host: {
+    label: 'Organise your event',
+    blurb: 'Need somewhere yourself? Browse spaces the way an organizer does.',
+    href: '/',
+    profileHref: '/host/profile',
+  },
+};
+
 /**
  * The top-right cluster, in the shape Airbnb uses: the one thing we want to
  * advertise sits in the open, and everything else lives behind a menu.
  *
  * Signing in used to be a tab, which gave the most prominent row on the screen
- * to a chore. Nobody opens a marketplace in order to log in. What belongs
- * there is the ask — offer your space — because venue supply is the thing this
- * product is short of, and the person who can fix that is already here looking
- * at somebody else's café.
- *
- * Signing in is not gone, just demoted: it is in the menu, and it still
- * interrupts anyone who tries to do something that needs an account.
+ * to a chore. Nobody opens a marketplace in order to log in. It is not gone,
+ * just demoted: it is in the menu, and it still interrupts anyone who tries to
+ * do something that needs an account.
  */
-export function HeaderActions() {
+export function HeaderActions({ side = 'organizer' }: { side?: HeaderSide }) {
   const router = useRouter();
   const { user } = useAuth();
   const { data: profile } = useUserProfile(user?.uid);
@@ -30,9 +57,11 @@ export function HeaderActions() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
+  const { label, blurb, href, profileHref } = SIDES[side];
+
   // The avatar replaced a tab with an underline, so it keeps a way of showing
   // that you are already looking at your own profile.
-  const onProfile = pathname === '/profile';
+  const onProfile = pathname === profileHref;
 
   function go(href: Href) {
     setOpen(false);
@@ -48,10 +77,10 @@ export function HeaderActions() {
           accessibilityRole="button"
           // Named explicitly: the accessibility tree showed this button with
           // no name at all, so a screen reader announced only "button".
-          accessibilityLabel="Offer your space"
-          onPress={() => router.push('/list-your-space')}
+          accessibilityLabel={label}
+          onPress={() => router.push(href)}
           style={({ pressed }) => [styles.inlineLink, pressed && styles.pressedLink]}>
-          <Text variant="label">Offer your space</Text>
+          <Text variant="label">{label}</Text>
         </Pressable>
       )}
 
@@ -66,7 +95,7 @@ export function HeaderActions() {
           accessibilityRole="button"
           accessibilityLabel="Your profile"
           accessibilityState={{ selected: onProfile }}
-          onPress={() => router.push('/profile')}
+          onPress={() => router.push(profileHref)}
           style={({ pressed }) => [
             styles.avatarButton,
             onProfile && styles.avatarButtonActive,
@@ -111,13 +140,11 @@ export function HeaderActions() {
             */}
             <Pressable
               accessibilityRole="button"
-              onPress={() => go('/list-your-space')}
+              onPress={() => go(href)}
               style={({ pressed }) => [styles.promoted, pressed && styles.pressedRow]}>
               <View style={styles.promotedText}>
-                <Text variant="heading">Offer your space</Text>
-                <Text variant="caption">
-                  A café, a gallery, a backyard, your own living room.
-                </Text>
+                <Text variant="heading">{label}</Text>
+                <Text variant="caption">{blurb}</Text>
               </View>
               <RNText style={styles.promotedGlyph}>✦</RNText>
             </Pressable>
