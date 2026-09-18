@@ -264,6 +264,23 @@ Cloud console → IAM:
 | **Firebase Rules Admin** (`roles/firebaserules.admin`) | Publishing rulesets. |
 | **Cloud Storage for Firebase Viewer** (`roles/firebasestorage.viewer`) | The CLI reads the project's default bucket before deploying storage rules, even when `firebase.json` names the bucket. Read-only is enough. |
 
+Only `firestore:rules` is published automatically. Storage rules are not, and
+the reason is worth knowing because everything looks correct: the bucket
+exists and holds our files, but Firebase has no *default bucket* registered
+for the project. Asked directly the API says so plainly:
+
+```
+GET firebasestorage.googleapis.com/v1alpha/projects/common-grounds-8eaeb/defaultBucket
+404 {"error":{"code":404,"message":"Requested entity was not found."}}
+```
+
+A Cloud Storage bucket and a Firebase default-bucket registration are separate
+things. The client SDK never needs the second — the bucket name comes from
+config — which is why uploads work fine. The CLI does need it, and cannot
+deploy storage rules without it. Completing **Get Started** under Storage in
+the Firebase console registers it; after that, add `,storage` back to the
+deploy step.
+
 Viewer rather than admin on the second one: the deploy only needs to *look up*
 the bucket. Writing the storage ruleset is a `firebaserules.*` operation, which
 the first role already covers.

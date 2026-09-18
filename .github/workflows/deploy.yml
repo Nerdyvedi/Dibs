@@ -64,22 +64,26 @@ jobs:
           # are never part of a shell command line.
           SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_COMMON_GROUNDS_8EAEB }}
 
-      # Firestore only for now. The bucket exists and holds files, but the
-      # CLI reports Storage as not set up when asked to deploy its rules; the
-      # diagnostic below is chasing why. storage.rules is written and applied
-      # in the console, just not published from here yet.
+      # Firestore only. Storage rules cannot be published from here yet, and
+      # the reason is specific enough to be worth writing down rather than
+      # rediscovering: the bucket exists and holds our files, but Firebase has
+      # no *default bucket* registered for the project. Asked directly, the
+      # API is unambiguous:
+      #
+      #   GET firebasestorage.googleapis.com/v1alpha/projects/.../defaultBucket
+      #   -> 404 {"status":"NOT_FOUND"}
+      #
+      # A Cloud Storage bucket and a Firebase default-bucket registration are
+      # two different things. The client SDK never needs the second — it is
+      # handed the bucket name in config, which is why uploads work — but the
+      # CLI resolves the default bucket before deploying storage rules, and
+      # cannot.
+      #
+      # Fixing it means completing Get Started under Storage in the Firebase
+      # console. Until then storage.rules is maintained in the console, and
+      # adding `,storage` here is a one-word change.
       - name: Deploy security rules
         run: npx firebase-tools deploy --only firestore:rules --non-interactive
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
-          GCLOUD_PROJECT: common-grounds-8eaeb
-
-      # TEMPORARY diagnostic, to be removed once read. Prints the raw API
-      # exchange rather than the CLI's interpretation of it. Non-blocking on
-      # purpose: it must not hold up a deploy while we read the answer.
-      - name: Diagnose storage rules deploy
-        continue-on-error: true
-        run: npx firebase-tools deploy --only storage --non-interactive --debug 2>&1 | tail -80
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
           GCLOUD_PROJECT: common-grounds-8eaeb
