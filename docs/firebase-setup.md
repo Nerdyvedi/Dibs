@@ -20,12 +20,16 @@ Create a file named `.env.local` in the project root:
 
 ```
 EXPO_PUBLIC_FIREBASE_API_KEY=...
-EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=thespacefix.com
 EXPO_PUBLIC_FIREBASE_PROJECT_ID=your-project
 EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=your-project.firebasestorage.app
 EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
 EXPO_PUBLIC_FIREBASE_APP_ID=1:...:web:...
 ```
+
+Every value comes from the console except `AUTH_DOMAIN`, which the console
+reports as `<project>.firebaseapp.com`. We override it on purpose — see
+[serving the sign-in helper from our own domain](#serving-the-sign-in-helper-from-our-own-domain).
 
 If the console shows your database with a name other than `(default)` —
 including one literally called `default` — add its id as well:
@@ -48,8 +52,52 @@ server** after creating or changing this file.
 
 ## 3. Enable Authentication
 
-In the console: **Authentication → Get started → Sign-in method → Email/Password
-→ Enable**. Leave "Email link (passwordless sign-in)" off.
+In the console: **Authentication → Get started → Sign-in method**, and enable
+two providers:
+
+- **Google** — the only way into the app. It asks for a project support email;
+  your own is fine.
+- **Email/Password** — not offered anywhere in the app, and deliberately
+  enabled anyway, because `npm run seed` and `npm run diagnose` sign in with it.
+  Turning it off breaks both scripts. Leave "Email link (passwordless
+  sign-in)" off.
+
+Then **Authentication → Settings → Authorized domains**. `localhost` and
+`<project>.firebaseapp.com` are there by default; the custom domain is not.
+Sign-in from an unlisted domain fails with `auth/unauthorized-domain` no matter
+how correct the code is, so add `thespacefix.com`.
+
+### Serving the sign-in helper from our own domain
+
+By default `authDomain` is `<project>.firebaseapp.com`, which has two costs:
+Google's consent screen asks the person to "continue to
+common-grounds-8eaeb.firebaseapp.com" — someone else's project, as far as a
+café owner can tell — and the sign-in helper is then a third-party origin, so
+`signInWithRedirect` breaks under the storage partitioning that Safari 16.1+,
+Firefox 109+ and Chrome M115+ all now apply. Popups survive that; redirects do
+not, which closes off the fallback we would want on mobile Safari.
+
+Firebase Hosting serves the helper at `/__/auth/*` on **every** domain attached
+to the project, including the custom one, so the fix is to point `authDomain`
+at the domain that already serves the app:
+
+```
+EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=thespacefix.com
+```
+
+It has to be the app's own domain, not a subdomain like `auth.thespacefix.com`.
+A subdomain is a different origin, so it would still be third-party storage —
+it would fix the wording on the consent screen and none of the rest, while
+costing a DNS record and a certificate.
+
+Two things have to be true before that value goes live, or sign-in fails with
+`redirect_uri_mismatch`:
+
+1. **Google Cloud console → APIs & Services → Credentials**, open the OAuth
+   2.0 Web client Firebase created, and add
+   `https://thespacefix.com/__/auth/handler` to **Authorized redirect URIs**.
+   The trailing `/__/auth/handler` matters.
+2. `thespacefix.com` is in Authorized domains, per above.
 
 ## 4. Create the Firestore database
 
