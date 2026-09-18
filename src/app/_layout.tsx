@@ -98,6 +98,7 @@ function RootNavigator() {
       <Stack.Screen name="space/[id]" options={{ title: 'Space' }} />
       <Stack.Screen name="event/[id]" options={{ title: 'Event' }} />
       <Stack.Screen name="events" options={{ title: 'What’s on' }} />
+      <Stack.Screen name="help" options={{ title: 'Help centre' }} />
       {/*
         Its own space, with no tab bar: a flow you finish or leave. Public,
         because the first screen is the pitch — an account is asked for when
