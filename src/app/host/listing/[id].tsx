@@ -35,6 +35,8 @@ import {
   watchSpaceAddress,
 } from '@/lib/spaces';
 import { useAuth } from '@/state/auth';
+import { PinMap } from '@/components/pin-map';
+import { type LatLng } from '@/lib/geocode';
 import type {
   Exclusivity,
   FeeModel,
@@ -72,6 +74,7 @@ export default function ListingEditorScreen() {
   const [addressLine2, setAddressLine2] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [addressNotes, setAddressNotes] = useState('');
+  const [pin, setPin] = useState<LatLng | null>(null);
   const [description, setDescription] = useState('');
   const [greatFor, setGreatFor] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -108,6 +111,9 @@ export default function ListingEditorScreen() {
       setAddressLine2(address.line2 ?? '');
       setPostalCode(address.postalCode ?? '');
       setAddressNotes(address.notes);
+      setPin(
+        address.lat != null && address.lng != null ? { lat: address.lat, lng: address.lng } : null,
+      );
     });
   }, [id, isNew]);
 
@@ -207,6 +213,9 @@ export default function ListingEditorScreen() {
         ...(addressLine2.trim() ? { line2: addressLine2.trim() } : {}),
         postalCode: postalCode.trim(),
         notes: addressNotes.trim(),
+        // Carried explicitly: setSpaceAddress replaces the whole document, so
+        // anything not named here is deleted on the next save.
+        ...(pin ? { lat: pin.lat, lng: pin.lng } : {}),
       };
 
       // The upload needs a space id, so a new listing is created first and the
@@ -532,6 +541,12 @@ export default function ListingEditorScreen() {
             onChangeText={setAddressNotes}
             placeholder="Corner entrance, ring the bell after close."
           />
+          <Text variant="caption">
+            {pin ? 'Drag the pin if it’s off.' : 'Drop a pin on your door.'}
+          </Text>
+          <View style={styles.mapFrame}>
+            <PinMap value={pin} onChange={setPin} />
+          </View>
         </View>
 
         {error && (
@@ -656,6 +671,12 @@ const styles = StyleSheet.create({
   },
   privateCopy: {
     marginTop: -Spacing.xs,
+  },
+  mapFrame: {
+    borderRadius: Radii.md,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    overflow: 'hidden',
   },
   spinner: {
     paddingVertical: Spacing.md,

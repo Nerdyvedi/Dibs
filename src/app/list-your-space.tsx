@@ -1,7 +1,16 @@
 import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 
+import { PinMap } from '@/components/pin-map';
 import { QuestionButton } from '@/components/question-button';
 import { SpaceImage } from '@/components/space-image';
 import { Button } from '@/components/ui/button';
@@ -12,6 +21,7 @@ import { Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Stepper } from '@/components/ui/stepper';
 import { Text } from '@/components/ui/text';
+import { OSM_FIXTHEMAP_URL } from '@/constants/maps';
 import { Border, Colors, MaxFormWidth, Radii, Spacing } from '@/constants/theme';
 import {
   CATEGORY_EMOJI,
@@ -24,6 +34,7 @@ import {
 } from '@/data/mock';
 import { NEIGHBOURHOODS, OTHER_NEIGHBOURHOOD } from '@/data/neighbourhoods';
 import { addressIssue, formatAddress } from '@/lib/address';
+import { locateZip, type LatLng } from '@/lib/geocode';
 import { useUserProfile } from '@/hooks/use-user-profile';
 import {
   TIME_SLOTS,
@@ -80,12 +91,32 @@ export default function ListYourSpaceScreen() {
   const [addressLine2, setAddressLine2] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [addressNotes, setAddressNotes] = useState('');
+  const [pin, setPin] = useState<LatLng | null>(null);
+  /** Where the ZIP put the map, which the pin may then be dragged away from. */
+  const [zipCentre, setZipCentre] = useState<LatLng | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   /** What goes on the listing: the pill, or what they typed instead. */
   const chosenNeighbourhood =
     neighbourhood === OTHER_NEIGHBOURHOOD ? otherNeighbourhood.trim() : neighbourhood;
+
+  /**
+   * Centre the map once a ZIP is complete — the ZIP only, never the street.
+   * Runs on a finished five-digit value rather than per keystroke, because
+   * the geocoding policy forbids building autocomplete on the public API.
+   */
+  useEffect(() => {
+    if (!/^\d{5}$/.test(postalCode.trim())) return;
+
+    let current = true;
+    locateZip(postalCode).then((found) => {
+      if (current && found) setZipCentre(found);
+    });
+    return () => {
+      current = false;
+    };
+  }, [postalCode]);
 
   function toggle<T>(list: T[], value: T): T[] {
     return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
@@ -164,6 +195,7 @@ export default function ListYourSpaceScreen() {
           ...(addressLine2.trim() ? { line2: addressLine2.trim() } : {}),
           postalCode: postalCode.trim(),
           notes: addressNotes.trim(),
+          ...(pin ? { lat: pin.lat, lng: pin.lng } : {}),
         },
       );
 
@@ -384,6 +416,28 @@ export default function ListYourSpaceScreen() {
             maxLength={5}
             autoComplete="postal-code"
           />
+          <View style={styles.block}>
+            <Text variant="eyebrow" color={Colors.inkFaint}>
+              Is the pin in the right spot?
+            </Text>
+            <Text variant="caption">
+              {pin
+                ? 'Drag it again if it’s off. Only an organizer you’ve approved ever sees this.'
+                : 'Drag or tap to put it on your door. We don’t look your street up — you know which entrance is yours.'}
+            </Text>
+            <View style={styles.mapFrame}>
+              <PinMap value={pin} onChange={setPin} center={zipCentre} />
+            </View>
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => Linking.openURL(OSM_FIXTHEMAP_URL)}
+              hitSlop={6}>
+              <Text variant="caption" color={Colors.eyebrow}>
+                Map wrong? Report it to OpenStreetMap →
+              </Text>
+            </Pressable>
+          </View>
+
           <Field
             label="How do they get in? (optional)"
             value={addressNotes}
@@ -393,7 +447,7 @@ export default function ListYourSpaceScreen() {
             style={styles.multiline}
           />
           <Text variant="caption">
-            The last one matters more than it looks — a locked front door with no note is the
+            That last one matters more than it looks — a locked front door with no note is the
             most common way an evening starts badly.
           </Text>
         </StepBody>
@@ -719,6 +773,12 @@ const styles = StyleSheet.create({
   card: { marginTop: Spacing.lg, gap: Spacing.lg },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   options: { gap: Spacing.md },
+  mapFrame: {
+    borderRadius: Radii.md,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    overflow: 'hidden',
+  },
   block: { gap: Spacing.sm },
   gap: { marginTop: Spacing.sm },
   multiline: { minHeight: 90, textAlignVertical: 'top' },

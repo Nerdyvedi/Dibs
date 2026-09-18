@@ -66,6 +66,14 @@ export interface SpaceAddress {
   postalCode?: string;
   /** How to find the door: which entrance, which buzzer, round the back. */
   notes: string;
+  /**
+   * The pin the host dropped on their own door. As private as the rest of
+   * this document — a coordinate to the fifth decimal *is* the address, so it
+   * lives here rather than on the public listing, and never leaves our
+   * database. Absent until someone places it.
+   */
+  lat?: number;
+  lng?: number;
 }
 
 export interface Space {
