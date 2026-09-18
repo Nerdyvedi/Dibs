@@ -71,6 +71,14 @@ jobs:
       # Started in the console; storage.rules is already written and waiting.
       - name: Deploy security rules
         run: npx firebase-tools deploy --only firestore:rules --non-interactive
+
+      # TEMPORARY diagnostic. The bucket demonstrably exists and has files in
+      # it, yet the CLI reports Storage as not set up — so this prints the raw
+      # API exchange rather than its interpretation of it. Non-blocking on
+      # purpose: it must not hold up a deploy while we read the answer.
+      - name: Diagnose storage rules deploy
+        continue-on-error: true
+        run: npx firebase-tools deploy --only storage --non-interactive --debug 2>&1 | tail -60
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
           GCLOUD_PROJECT: common-grounds-8eaeb
