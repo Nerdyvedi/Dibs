@@ -1,22 +1,22 @@
 import {
-  createUserWithEmailAndPassword,
+  GoogleAuthProvider,
   onAuthStateChanged,
-  signInWithEmailAndPassword,
+  signInWithPopup,
   signOut as firebaseSignOut,
-  updateProfile,
   type User,
 } from 'firebase/auth';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 
 import { getAuthInstance, isFirebaseConfigured } from '@/lib/firebase';
 import { createUserProfile } from '@/lib/users';
+import { PROFILE } from '@/data/mock';
 
 type AuthValue = {
   user: User | null;
   /** True until the persisted session has been restored. */
   initializing: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
-  signUp: (name: string, email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -27,20 +27,17 @@ function toMessage(error: unknown): string {
   const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
 
   switch (code) {
-    case 'auth/invalid-email':
-      return 'That email address doesn’t look right.';
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-    case 'auth/user-not-found':
-      return 'Email or password is incorrect.';
-    case 'auth/email-already-in-use':
-      return 'There’s already an account with that email.';
-    case 'auth/weak-password':
-      return 'Passwords need to be at least 6 characters.';
-    case 'auth/too-many-requests':
-      return 'Too many attempts. Wait a moment and try again.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Sign-in was cancelled.';
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.';
+    case 'auth/account-exists-with-different-credential':
+      return 'There’s already an account with that email from an earlier sign-in method.';
+    case 'auth/operation-not-allowed':
+      return 'Google sign-in isn’t enabled on this project yet.';
     case 'auth/network-request-failed':
-      return 'Couldn’t reach Firebase. Check your connection.';
+      return 'Couldn’t reach Google. Check your connection.';
     default:
       return error instanceof Error ? error.message : 'Something went wrong. Try again.';
   }
@@ -67,27 +64,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       initializing,
-      async signIn(email, password) {
-        try {
-          await signInWithEmailAndPassword(getAuthInstance(), email.trim(), password);
-        } catch (error) {
-          throw new Error(toMessage(error));
-        }
-      },
-      async signUp(name, email, password) {
-        try {
-          const credential = await createUserWithEmailAndPassword(
-            getAuthInstance(),
-            email.trim(),
-            password,
+      /**
+       * Google is the only way in.
+       *
+       * It uses a browser popup, which means web only — on a device this needs
+       * a development build and a native Google module. Browsing does not
+       * require an account, so the phone still works for everything public.
+       *
+       * The Email/Password provider stays enabled in Firebase because the seed
+       * and diagnostic scripts sign in with it; it simply isn't offered here.
+       */
+      async signInWithGoogle() {
+        if (Platform.OS !== 'web') {
+          throw new Error(
+            'Signing in needs a browser for now. Open thespacefix.com to sign in.',
           );
-          await updateProfile(credential.user, { displayName: name.trim() });
-          // The profile document backs the role that decides where the app
-          // opens; without it a new account has no server-side identity.
-          await createUserProfile(credential.user.uid, name.trim(), 'Philadelphia');
-          // onAuthStateChanged fires before the profile update lands, so push
-          // the updated user through explicitly.
-          setUser({ ...credential.user, displayName: name.trim() } as User);
+        }
+
+        try {
+          const provider = new GoogleAuthProvider();
+          const credential = await signInWithPopup(getAuthInstance(), provider);
+
+          // Google gives us a name and a portrait, so a profile arrives
+          // complete rather than as a letter on a circle. merge: true means
+          // this never overwrites edits made later.
+          await createUserProfile(credential.user.uid, {
+            name: credential.user.displayName?.trim() || 'Someone',
+            city: PROFILE.city,
+            ...(credential.user.photoURL ? { photoUrl: credential.user.photoURL } : {}),
+          });
         } catch (error) {
           throw new Error(toMessage(error));
         }

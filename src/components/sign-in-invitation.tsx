@@ -15,23 +15,27 @@ export function SignInInvitation() {
     <Screen scroll maxWidth={MaxFormWidth} contentStyle={styles.screen}>
       <Text variant="display">The Space Fix ✦</Text>
       <Text variant="body" color={Colors.inkMuted} style={styles.intro}>
-        Browse everything without an account. You’ll need one to claim a place,
-        ask a venue for a date, or run something yourself.
+        Browse everything without an account. You’ll need one to ask a venue for a date, or to
+        list a space of your own.
       </Text>
 
       <Card style={styles.card}>
         <Text variant="heading">With an account you can</Text>
         <Text variant="body" color={Colors.inkMuted} style={styles.line}>
-          ✦ Claim a place before it’s gone
+          ✉️ Ask a café, gallery or backyard for a date
         </Text>
         <Text variant="body" color={Colors.inkMuted}>
-          ✉️ Ask a café, gallery or backyard for a date
+          🗓 Agree a date and publish the event
         </Text>
         <Text variant="body" color={Colors.inkMuted}>
           🏠 List a space of your own
         </Text>
 
-        <Button label="Sign in or create an account" style={styles.cta} onPress={() => router.push('/sign-in')} />
+        <Button
+          label="Continue with Google"
+          style={styles.cta}
+          onPress={() => router.push('/sign-in')}
+        />
       </Card>
     </Screen>
   );

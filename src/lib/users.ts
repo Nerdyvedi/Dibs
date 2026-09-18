@@ -44,12 +44,17 @@ export function watchUserProfile(
 /** Called after sign-up so the account has a profile from the start. */
 export async function createUserProfile(
   uid: string,
-  name: string,
-  city: string,
+  fields: { name: string; city: string; photoUrl?: string },
 ): Promise<void> {
   await setDoc(
     doc(getDb(), 'users', uid),
-    { name, city, role: 'organizer' satisfies UserRole, createdAt: serverTimestamp() },
+    {
+      ...fields,
+      role: 'organizer' satisfies UserRole,
+      createdAt: serverTimestamp(),
+    },
+    // This runs on every Google sign-in, not only the first, so it must not
+    // overwrite a name or photo the person has since changed themselves.
     { merge: true },
   );
 }

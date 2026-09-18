@@ -1,48 +1,43 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Field } from '@/components/ui/field';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Colors, MaxFormWidth, Spacing } from '@/constants/theme';
 import { isFirebaseConfigured } from '@/lib/firebase';
 import { useAuth } from '@/state/auth';
 
-type Mode = 'signIn' | 'signUp';
-
+/**
+ * One way in: Google.
+ *
+ * No password to invent, no reset flow, no verification email — and it hands
+ * over a name and a portrait, so a host reading a request sees a person rather
+ * than an email address. The trade is that a venue owner without a Google
+ * account has to make one, which is a known cost of this choice.
+ */
 export default function SignInScreen() {
-  const { signIn, signUp } = useAuth();
+  const { signInWithGoogle } = useAuth();
   const router = useRouter();
-  // Where to go once signed in — the event or venue they came from.
+  // Where to go once signed in — the venue or event they came from.
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
-  const [mode, setMode] = useState<Mode>('signIn');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const isSignUp = mode === 'signUp';
 
   async function submit() {
     setError(null);
     setBusy(true);
     try {
-      if (isSignUp) {
-        await signUp(name, email, password);
-      } else {
-        await signIn(email, password);
-      }
+      await signInWithGoogle();
       if (redirect) {
         router.replace(redirect as never);
       }
       // Otherwise the root layout decides where to land.
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Something went wrong.');
-    } finally {
       setBusy(false);
     }
   }
@@ -65,71 +60,38 @@ export default function SignInScreen() {
   return (
     <Screen maxWidth={MaxFormWidth} contentStyle={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Text variant="display">The Space Fix ✦</Text>
-        <Text variant="body" color={Colors.inkMuted} style={styles.gap}>
-          {isSignUp
-            ? 'Create an account to start booking spaces.'
-            : 'Sign in to pick up where you left off.'}
-        </Text>
 
-        <Card style={styles.card}>
-          {isSignUp && (
-            <Field
-              label="Name"
-              value={name}
-              onChangeText={setName}
-              placeholder="Jo"
-              autoCapitalize="words"
-              autoComplete="name"
-            />
-          )}
-          <Field
-            label="Email"
-            value={email}
-            onChangeText={setEmail}
-            placeholder="you@example.com"
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            inputMode="email"
-          />
-          <Field
-            label="Password"
-            value={password}
-            onChangeText={setPassword}
-            placeholder="At least 6 characters"
-            autoCapitalize="none"
-            autoComplete={isSignUp ? 'new-password' : 'current-password'}
-            secureTextEntry
-            onSubmitEditing={submit}
-          />
+      <Text variant="display">The Space Fix ✦</Text>
+      <Text variant="body" color={Colors.inkMuted} style={styles.gap}>
+        One tap, no password. We use your Google name and photo so a host can see who’s asking
+        for their space.
+      </Text>
 
-          {error && (
-            <Text variant="label" color={Colors.accent}>
-              {error}
-            </Text>
-          )}
+      <Card style={styles.card}>
+        {busy ? (
+          <ActivityIndicator color={Colors.ink} style={styles.spinner} />
+        ) : (
+          <Button label="Continue with Google" onPress={submit} />
+        )}
 
-          {busy ? (
-            <ActivityIndicator color={Colors.ink} style={styles.spinner} />
-          ) : (
-            <Button label={isSignUp ? 'Create account' : 'Sign in'} onPress={submit} />
-          )}
-        </Card>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            setMode(isSignUp ? 'signIn' : 'signUp');
-            setError(null);
-          }}
-          style={styles.switch}>
-          <Text variant="label" color={Colors.eyebrow}>
-            {isSignUp ? 'Already have an account? Sign in' : 'New here? Create an account'}
+        {error && (
+          <Text variant="label" color={Colors.accent}>
+            {error}
           </Text>
-        </Pressable>
-      </KeyboardAvoidingView>
+        )}
+
+        {Platform.OS !== 'web' && (
+          <Text variant="caption">
+            Signing in needs a browser for now — open thespacefix.com. Browsing works here
+            without an account.
+          </Text>
+        )}
+      </Card>
+
+      <Text variant="caption" style={styles.footnote}>
+        Browsing spaces and events needs no account. You’ll need one to ask a venue for a date or
+        to list a space of your own.
+      </Text>
     </Screen>
   );
 }
@@ -149,9 +111,8 @@ const styles = StyleSheet.create({
   spinner: {
     paddingVertical: Spacing.md,
   },
-  switch: {
-    alignSelf: 'center',
+  footnote: {
     marginTop: Spacing.xl,
-    padding: Spacing.sm,
+    textAlign: 'center',
   },
 });
