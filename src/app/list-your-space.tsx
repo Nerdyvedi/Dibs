@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 
+import { AddressAutocomplete } from '@/components/address-autocomplete';
 import { PinMap } from '@/components/pin-map';
 import { QuestionButton } from '@/components/question-button';
 import { SpaceImage } from '@/components/space-image';
@@ -105,8 +106,13 @@ export default function ListYourSpaceScreen() {
    * Centre the map once a ZIP is complete — the ZIP only, never the street.
    * Runs on a finished five-digit value rather than per keystroke, because
    * the geocoding policy forbids building autocomplete on the public API.
+   *
+   * Skipped entirely once there is a pin. Picking an address already gave us
+   * the parcel, and the map ignores a centre when it has a pin, so the
+   * request would be a wasted call against a donated service.
    */
   useEffect(() => {
+    if (pin) return;
     if (!/^\d{5}$/.test(postalCode.trim())) return;
 
     let current = true;
@@ -116,7 +122,7 @@ export default function ListYourSpaceScreen() {
     return () => {
       current = false;
     };
-  }, [postalCode]);
+  }, [postalCode, pin]);
 
   function toggle<T>(list: T[], value: T): T[] {
     return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
@@ -393,12 +399,18 @@ export default function ListYourSpaceScreen() {
         <StepBody
           title="Where is it?"
           blurb="Only shared with an organizer once you approve their request. It never appears on your public listing.">
-          <Field
-            label="Street address"
+          {/*
+            Picking an address fills the ZIP and drops the pin on the parcel,
+            so the typing stops at "4823 balt". Everything below still works by
+            hand if the lookup is unavailable.
+          */}
+          <AddressAutocomplete
             value={addressLine1}
             onChangeText={setAddressLine1}
-            placeholder="4823 Baltimore Ave"
-            autoComplete="street-address"
+            onResolved={(resolved) => {
+              if (resolved.postalCode) setPostalCode(resolved.postalCode);
+              if (resolved.pin) setPin(resolved.pin);
+            }}
           />
           <Field
             label="Floor, suite or unit (optional)"
