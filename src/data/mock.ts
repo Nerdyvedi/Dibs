@@ -7,7 +7,7 @@
  * once the listing research is done.
  */
 
-import type { FeeModel, Profile, Space, SpaceAddress, SpaceCategory } from '@/types';
+import type { Exclusivity, FeeModel, Profile, Space, SpaceAddress, SpaceCategory } from '@/types';
 
 /**
  * A listing before it reaches Firestore. `ownerId` is assigned at seed time
@@ -25,6 +25,30 @@ export const CATEGORY_LABELS: Record<SpaceCategory, string> = {
   studio: 'Studio',
   lobby: 'Lobby',
   backyard: 'Backyard',
+};
+
+/**
+ * The venue answer to Airbnb's "entire place / a room / a shared room".
+ *
+ * Phrased from the organizer's side — what they get — because that is the
+ * question being answered, even though a host is the one picking.
+ */
+export const EXCLUSIVITY_LABELS: Record<Exclusivity, string> = {
+  whole: 'The whole place',
+  room: 'A room of its own',
+  corner: 'Part of the room',
+};
+
+export const EXCLUSIVITY_BLURBS: Record<Exclusivity, string> = {
+  whole: 'Yours for the evening. Either you close to the public, or there is no public — a studio, a backyard, a living room.',
+  room: 'A back room, a basement, an upstairs. Your own four walls while the rest of the place carries on.',
+  corner: 'A corner or a section, with your regulars still in. Good for a craft night, hard for anything that needs quiet.',
+};
+
+export const EXCLUSIVITY_EMOJI: Record<Exclusivity, string> = {
+  whole: '🔑',
+  room: '🚪',
+  corner: '🪑',
 };
 
 export const CATEGORY_EMOJI: Record<SpaceCategory, string> = {
@@ -60,6 +84,7 @@ export const SPACES: SeedSpace[] = [
     name: 'Rowhouse Roasters',
     emoji: '☕️',
     category: 'cafe',
+    exclusivity: 'corner',
     neighbourhood: 'Cedar Park',
     city: 'Philadelphia',
     capacity: 28,
@@ -83,6 +108,7 @@ export const SPACES: SeedSpace[] = [
     name: 'Kiln & Co.',
     emoji: '🏺',
     category: 'studio',
+    exclusivity: 'whole',
     neighbourhood: 'Fishtown',
     city: 'Philadelphia',
     capacity: 16,
@@ -106,6 +132,7 @@ export const SPACES: SeedSpace[] = [
     name: 'Marginalia Books',
     emoji: '📚',
     category: 'shop',
+    exclusivity: 'corner',
     neighbourhood: 'Queen Village',
     city: 'Philadelphia',
     capacity: 24,
@@ -129,6 +156,7 @@ export const SPACES: SeedSpace[] = [
     name: 'Green Line Gallery',
     emoji: '🎨',
     category: 'gallery',
+    exclusivity: 'whole',
     neighbourhood: 'Old City',
     city: 'Philadelphia',
     capacity: 30,
@@ -152,6 +180,7 @@ export const SPACES: SeedSpace[] = [
     name: 'Fern & Fig',
     emoji: '🌿',
     category: 'shop',
+    exclusivity: 'room',
     neighbourhood: 'Northern Liberties',
     city: 'Philadelphia',
     capacity: 18,
@@ -175,6 +204,7 @@ export const SPACES: SeedSpace[] = [
     name: 'Clover Court',
     emoji: '🏛️',
     category: 'lobby',
+    exclusivity: 'room',
     neighbourhood: 'Rittenhouse',
     city: 'Philadelphia',
     capacity: 45,
@@ -198,6 +228,7 @@ export const SPACES: SeedSpace[] = [
     name: 'Passyunk Backyard',
     emoji: '🌳',
     category: 'backyard',
+    exclusivity: 'whole',
     neighbourhood: 'East Passyunk',
     city: 'Philadelphia',
     capacity: 35,
@@ -221,6 +252,7 @@ export const SPACES: SeedSpace[] = [
     name: 'Studio Baltimore',
     emoji: '🪴',
     category: 'studio',
+    exclusivity: 'whole',
     neighbourhood: 'Kingsessing',
     city: 'Philadelphia',
     capacity: 20,

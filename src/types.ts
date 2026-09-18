@@ -39,12 +39,32 @@ export interface Availability {
 }
 
 /**
+ * How much of the place an event actually gets.
+ *
+ * The single most useful thing to know before booking, and the thing hosts
+ * never think to mention. Most café events are "we'll put you in the back
+ * while we stay open", which is fine for a craft night and wrong for a
+ * reading — and an organizer who finds that out on the day has been misled by
+ * a listing that told the truth about everything else.
+ */
+export type Exclusivity = 'whole' | 'room' | 'corner';
+
+/**
  * Street address. Held in a private subcollection, not on the space itself:
  * several space types are someone's home, so the exact location is shared
  * only with organizers whose request has been approved.
+ *
+ * Split into parts rather than one blob because a blob cannot be checked. An
+ * address missing its number is the difference between an organizer finding
+ * the door and standing on the wrong block.
  */
 export interface SpaceAddress {
+  /** Number and street, e.g. "4823 Baltimore Ave". */
   line1: string;
+  /** Suite, floor, unit — often how you actually get in. */
+  line2?: string;
+  postalCode?: string;
+  /** How to find the door: which entrance, which buzzer, round the back. */
   notes: string;
 }
 
@@ -58,6 +78,12 @@ export interface Space {
    */
   photos: string[];
   category: SpaceCategory;
+  /**
+   * Absent on listings written before this was asked. Left absent rather than
+   * defaulted: guessing "corner" would libel a backyard, guessing "whole"
+   * would promise a café it cannot keep.
+   */
+  exclusivity?: Exclusivity;
   neighbourhood: string;
   city: string;
   capacity: number;

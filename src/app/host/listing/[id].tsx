@@ -11,7 +11,14 @@ import { Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, MaxFormWidth, Radii, Spacing } from '@/constants/theme';
-import { CATEGORY_EMOJI, CATEGORY_LABELS, FEE_LABELS, PROFILE } from '@/data/mock';
+import {
+  CATEGORY_EMOJI,
+  CATEGORY_LABELS,
+  EXCLUSIVITY_EMOJI,
+  EXCLUSIVITY_LABELS,
+  FEE_LABELS,
+  PROFILE,
+} from '@/data/mock';
 import { useSpace } from '@/hooks/use-spaces';
 import {
   TIME_SLOTS,
@@ -28,10 +35,18 @@ import {
   watchSpaceAddress,
 } from '@/lib/spaces';
 import { useAuth } from '@/state/auth';
-import type { FeeModel, SpaceCategory, TimeSlot, Weekday } from '@/types';
+import type {
+  Exclusivity,
+  FeeModel,
+  SpaceAddress,
+  SpaceCategory,
+  TimeSlot,
+  Weekday,
+} from '@/types';
 
 const CATEGORIES: SpaceCategory[] = ['cafe', 'gallery', 'shop', 'studio', 'lobby', 'backyard'];
 const FEE_MODELS: FeeModel[] = ['free', 'revShare', 'flat'];
+const EXCLUSIVITIES: Exclusivity[] = ['whole', 'room', 'corner'];
 
 /** Create (`/host/listing/new`) and edit (`/host/listing/:id`) in one screen. */
 export default function ListingEditorScreen() {
@@ -44,6 +59,9 @@ export default function ListingEditorScreen() {
 
   const [name, setName] = useState('');
   const [category, setCategory] = useState<SpaceCategory>('cafe');
+  // Nullable: a listing written before this was asked has no answer, and
+  // inventing one would misrepresent the space.
+  const [exclusivity, setExclusivity] = useState<Exclusivity | null>(null);
   const [neighbourhood, setNeighbourhood] = useState('');
   const [capacity, setCapacity] = useState('');
   const [feeModel, setFeeModel] = useState<FeeModel>('free');
@@ -51,6 +69,8 @@ export default function ListingEditorScreen() {
   const [days, setDays] = useState<Weekday[]>([]);
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [addressLine1, setAddressLine1] = useState('');
+  const [addressLine2, setAddressLine2] = useState('');
+  const [postalCode, setPostalCode] = useState('');
   const [addressNotes, setAddressNotes] = useState('');
   const [description, setDescription] = useState('');
   const [greatFor, setGreatFor] = useState('');
@@ -66,6 +86,7 @@ export default function ListingEditorScreen() {
     if (!existing) return;
     setName(existing.name);
     setCategory(existing.category);
+    setExclusivity(existing.exclusivity ?? null);
     setNeighbourhood(existing.neighbourhood);
     setCapacity(String(existing.capacity));
     setFeeModel(existing.fee.model);
@@ -84,6 +105,8 @@ export default function ListingEditorScreen() {
     return watchSpaceAddress(id, (address) => {
       if (!address) return;
       setAddressLine1(address.line1);
+      setAddressLine2(address.line2 ?? '');
+      setPostalCode(address.postalCode ?? '');
       setAddressNotes(address.notes);
     });
   }, [id, isNew]);
@@ -160,6 +183,7 @@ export default function ListingEditorScreen() {
       name: name.trim(),
       emoji: CATEGORY_EMOJI[category],
       category,
+      ...(exclusivity ? { exclusivity } : {}),
       neighbourhood: neighbourhood.trim(),
       city: PROFILE.city,
       capacity: capacityNumber,
@@ -178,7 +202,12 @@ export default function ListingEditorScreen() {
     setError(null);
     setBusy(true);
     try {
-      const address = { line1: addressLine1.trim(), notes: addressNotes.trim() };
+      const address: SpaceAddress = {
+        line1: addressLine1.trim(),
+        ...(addressLine2.trim() ? { line2: addressLine2.trim() } : {}),
+        postalCode: postalCode.trim(),
+        notes: addressNotes.trim(),
+      };
 
       // The upload needs a space id, so a new listing is created first and the
       // photo attached in a second write.
@@ -363,6 +392,25 @@ export default function ListingEditorScreen() {
           </ScrollView>
         </View>
 
+        <View>
+          <Text variant="eyebrow" color={Colors.inkFaint}>
+            What an event gets
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.pills}>
+            {EXCLUSIVITIES.map((value) => (
+              <Pill
+                key={value}
+                label={`${EXCLUSIVITY_EMOJI[value]} ${EXCLUSIVITY_LABELS[value]}`}
+                selected={exclusivity === value}
+                onPress={() => setExclusivity(value)}
+              />
+            ))}
+          </ScrollView>
+        </View>
+
         <Field
           label="Neighbourhood"
           value={neighbourhood}
@@ -462,6 +510,21 @@ export default function ListingEditorScreen() {
             value={addressLine1}
             onChangeText={setAddressLine1}
             placeholder="4823 Baltimore Ave"
+          />
+          <Field
+            label="Floor, suite or unit (optional)"
+            value={addressLine2}
+            onChangeText={setAddressLine2}
+            placeholder="2nd floor"
+          />
+          <Field
+            label="ZIP code"
+            value={postalCode}
+            onChangeText={setPostalCode}
+            placeholder="19143"
+            keyboardType="number-pad"
+            inputMode="numeric"
+            maxLength={5}
           />
           <Field
             label="Finding it (optional)"

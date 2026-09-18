@@ -13,6 +13,7 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 
+import { formatAddress } from '@/lib/address';
 import { getDb } from '@/lib/firebase';
 import { getSpaceAddress, markDateBooked, releaseDate } from '@/lib/spaces';
 import type { Message, RequestStatus, Space, SpaceRequest, Thread } from '@/types';
@@ -181,9 +182,7 @@ export async function approveThread(
   dateISO?: string,
 ): Promise<void> {
   const address = await getSpaceAddress(spaceId);
-  const formatted = address
-    ? [address.line1, address.notes].filter(Boolean).join(' · ')
-    : undefined;
+  const formatted = address ? formatAddress(address) : undefined;
 
   await updateDoc(doc(getDb(), 'threads', threadId), {
     status: 'approved' satisfies RequestStatus,

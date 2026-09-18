@@ -21,7 +21,14 @@ import {
   StatusTints,
   hardShadow,
 } from '@/constants/theme';
-import { CATEGORY_LABELS, FEE_EMOJI, feeLabel } from '@/data/mock';
+import {
+  CATEGORY_LABELS,
+  EXCLUSIVITY_BLURBS,
+  EXCLUSIVITY_EMOJI,
+  EXCLUSIVITY_LABELS,
+  FEE_EMOJI,
+  feeLabel,
+} from '@/data/mock';
 import { useIsWide } from '@/hooks/use-breakpoint';
 import { useRequireAuth } from '@/hooks/use-require-auth';
 import { formatAvailability } from '@/lib/availability';
@@ -119,6 +126,14 @@ export default function SpaceDetailScreen() {
           </Text>
 
           <View style={styles.badges}>
+            {/* First, because it is the thing most likely to make an event the
+                wrong fit — ahead of price or capacity. */}
+            {space.exclusivity && (
+              <Badge
+                label={`${EXCLUSIVITY_EMOJI[space.exclusivity]} ${EXCLUSIVITY_LABELS[space.exclusivity]}`}
+                tint={CategoryTints[space.category]}
+              />
+            )}
             <Badge label={`👥 Up to ${space.capacity}`} tint={StatusTints.approved} />
             <Badge
               label={`${FEE_EMOJI[space.fee.model]} ${feeLabel(space.fee)}`}
@@ -129,6 +144,12 @@ export default function SpaceDetailScreen() {
               tint={StatusTints.flat}
             />
           </View>
+
+          {space.exclusivity && (
+            <Text variant="body" color={Colors.inkMuted} style={styles.description}>
+              {EXCLUSIVITY_BLURBS[space.exclusivity]}
+            </Text>
+          )}
 
           <Text variant="body" color={Colors.inkMuted} style={styles.description}>
             {space.description}

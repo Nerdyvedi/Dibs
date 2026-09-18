@@ -17,7 +17,7 @@ import {
 
 import { EMPTY_AVAILABILITY, parseLegacyAvailability } from '@/lib/availability';
 import { getDb } from '@/lib/firebase';
-import type { Space, SpaceAddress, SpaceCategory, SpaceDraft } from '@/types';
+import type { Exclusivity, Space, SpaceAddress, SpaceCategory, SpaceDraft } from '@/types';
 
 function toSpace(snapshot: QueryDocumentSnapshot<DocumentData>): Space {
   const data = snapshot.data();
@@ -26,6 +26,8 @@ function toSpace(snapshot: QueryDocumentSnapshot<DocumentData>): Space {
     name: data.name ?? '',
     emoji: data.emoji ?? '📍',
     category: (data.category ?? 'cafe') as SpaceCategory,
+    // Left undefined when absent rather than defaulted — see the field's note.
+    ...(data.exclusivity ? { exclusivity: data.exclusivity as Exclusivity } : {}),
     neighbourhood: data.neighbourhood ?? '',
     city: data.city ?? '',
     capacity: data.capacity ?? 0,
