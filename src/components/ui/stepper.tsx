@@ -8,8 +8,21 @@ type StepperProps = {
   onChange: (value: number) => void;
   min?: number;
   max?: number;
+  /**
+   * How much each tap moves. One is right for a headcount someone is holding
+   * under a venue's limit; a venue saying how many it holds is estimating, and
+   * making them tap thirty times to say "thirty" is worse than the precision
+   * is worth.
+   */
+  step?: number;
   /** Shown under the control, e.g. "This space holds 24". */
   hint?: string;
+  /**
+   * Replaces `hint` at the ceiling. The default suits an organizer bumping
+   * into a venue's limit; a host setting that limit is not hitting anyone's
+   * ceiling but their own, so they say something else.
+   */
+  maxHint?: string;
 };
 
 /**
@@ -19,7 +32,15 @@ type StepperProps = {
  * and made capacity uncheckable. A number can be held below the space's
  * capacity, which is the one constraint a host cares about most.
  */
-export function Stepper({ value, onChange, min = 1, max = 999, hint }: StepperProps) {
+export function Stepper({
+  value,
+  onChange,
+  min = 1,
+  max = 999,
+  step = 1,
+  hint,
+  maxHint = 'That’s the most this space holds.',
+}: StepperProps) {
   const atMin = value <= min;
   const atMax = value >= max;
 
@@ -30,7 +51,7 @@ export function Stepper({ value, onChange, min = 1, max = 999, hint }: StepperPr
           accessibilityRole="button"
           accessibilityLabel="Fewer people"
           disabled={atMin}
-          onPress={() => onChange(Math.max(min, value - 1))}
+          onPress={() => onChange(Math.max(min, value - step))}
           style={({ pressed }) => [
             styles.button,
             atMin && styles.disabled,
@@ -48,7 +69,7 @@ export function Stepper({ value, onChange, min = 1, max = 999, hint }: StepperPr
           accessibilityRole="button"
           accessibilityLabel="More people"
           disabled={atMax}
-          onPress={() => onChange(Math.min(max, value + 1))}
+          onPress={() => onChange(Math.min(max, value + step))}
           style={({ pressed }) => [
             styles.button,
             atMax && styles.disabled,
@@ -60,7 +81,7 @@ export function Stepper({ value, onChange, min = 1, max = 999, hint }: StepperPr
 
       {hint ? (
         <Text variant="caption" color={atMax ? Colors.accent : Colors.inkMuted}>
-          {atMax ? `That’s the most this space holds.` : hint}
+          {atMax ? maxHint : hint}
         </Text>
       ) : null}
     </View>

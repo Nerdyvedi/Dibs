@@ -2,15 +2,28 @@ import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { QuestionButton } from '@/components/question-button';
 import { SpaceImage } from '@/components/space-image';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
+import { OptionCard } from '@/components/ui/option-card';
 import { Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
+import { Stepper } from '@/components/ui/stepper';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, MaxFormWidth, Radii, Spacing } from '@/constants/theme';
-import { CATEGORY_EMOJI, CATEGORY_LABELS, FEE_LABELS, PROFILE } from '@/data/mock';
+import {
+  CATEGORY_EMOJI,
+  CATEGORY_LABELS,
+  EXCLUSIVITY_BLURBS,
+  EXCLUSIVITY_EMOJI,
+  EXCLUSIVITY_LABELS,
+  FEE_LABELS,
+  PROFILE,
+} from '@/data/mock';
+import { NEIGHBOURHOODS, OTHER_NEIGHBOURHOOD } from '@/data/neighbourhoods';
+import { addressIssue, formatAddress } from '@/lib/address';
 import { useUserProfile } from '@/hooks/use-user-profile';
 import {
   TIME_SLOTS,
@@ -24,12 +37,17 @@ import { createSpace, setSpacePhotos } from '@/lib/spaces';
 import { markAsHost } from '@/lib/users';
 import { useRequireAuth } from '@/hooks/use-require-auth';
 import { useAuth } from '@/state/auth';
-import type { FeeModel, SpaceCategory, TimeSlot, Weekday } from '@/types';
+import type { Exclusivity, FeeModel, SpaceCategory, TimeSlot, Weekday } from '@/types';
 
 const CATEGORIES: SpaceCategory[] = ['cafe', 'gallery', 'shop', 'studio', 'lobby', 'backyard'];
 const FEE_MODELS: FeeModel[] = ['free', 'revShare', 'flat'];
+const EXCLUSIVITIES: Exclusivity[] = ['whole', 'room', 'corner'];
 
-const STEPS = ['Space', 'Details', 'When', 'Money', 'Finish'] as const;
+const STEPS = ['Space', 'Access', 'Basics', 'Where', 'When', 'Money', 'Finish'] as const;
+
+/** Sensible middle for a room that hasn't said yet, and a step worth a tap. */
+const DEFAULT_CAPACITY = 20;
+const CAPACITY_STEP = 5;
 
 /**
  * First-listing flow. The listing editor asks for everything at once, which is
@@ -45,9 +63,12 @@ export default function ListYourSpaceScreen() {
   const [started, setStarted] = useState(false);
   const [step, setStep] = useState(0);
   const [category, setCategory] = useState<SpaceCategory | null>(null);
+  const [exclusivity, setExclusivity] = useState<Exclusivity | null>(null);
   const [name, setName] = useState('');
   const [neighbourhood, setNeighbourhood] = useState('');
-  const [capacity, setCapacity] = useState('');
+  /** Only used when they pick "Somewhere else" off the list. */
+  const [otherNeighbourhood, setOtherNeighbourhood] = useState('');
+  const [capacity, setCapacity] = useState(DEFAULT_CAPACITY);
   const [description, setDescription] = useState('');
   const [days, setDays] = useState<Weekday[]>([]);
   const [slots, setSlots] = useState<TimeSlot[]>([]);
@@ -56,8 +77,15 @@ export default function ListYourSpaceScreen() {
   // Held locally: the listing has no id to store photos under until it exists.
   const [photoUris, setPhotoUris] = useState<string[]>([]);
   const [addressLine1, setAddressLine1] = useState('');
+  const [addressLine2, setAddressLine2] = useState('');
+  const [postalCode, setPostalCode] = useState('');
+  const [addressNotes, setAddressNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  /** What goes on the listing: the pill, or what they typed instead. */
+  const chosenNeighbourhood =
+    neighbourhood === OTHER_NEIGHBOURHOOD ? otherNeighbourhood.trim() : neighbourhood;
 
   function toggle<T>(list: T[], value: T): T[] {
     return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
@@ -66,13 +94,15 @@ export default function ListYourSpaceScreen() {
   /** Each step states what it needs before it will let you past. */
   function blockingIssue(): string | null {
     if (step === 0 && !category) return 'Pick what kind of space this is.';
-    if (step === 1) {
+    if (step === 1 && !exclusivity) return 'Pick how much of the place an event gets.';
+    if (step === 2) {
       if (!name.trim()) return 'Give your space a name.';
-      if (!neighbourhood.trim()) return 'Which neighbourhood is it in?';
-      const parsed = Number.parseInt(capacity, 10);
-      if (Number.isNaN(parsed) || parsed <= 0) return 'Roughly how many people fit?';
+      if (!chosenNeighbourhood) return 'Which neighbourhood is it in?';
     }
-    if (step === 2 && days.length === 0) return 'Pick at least one day you could host.';
+    // The address is required now rather than an optional afterthought: a
+    // listing nobody can be sent to is not a listing.
+    if (step === 3) return addressIssue(addressLine1, postalCode);
+    if (step === 4 && days.length === 0) return 'Pick at least one day you could host.';
     return null;
   }
 
@@ -112,9 +142,10 @@ export default function ListYourSpaceScreen() {
           name: name.trim(),
           emoji: CATEGORY_EMOJI[category],
           category,
-          neighbourhood: neighbourhood.trim(),
+          ...(exclusivity ? { exclusivity } : {}),
+          neighbourhood: chosenNeighbourhood,
           city: profile?.city || PROFILE.city,
-          capacity: Number.parseInt(capacity, 10),
+          capacity,
           fee: {
             model: feeModel,
             ...(feeModel !== 'free' && !Number.isNaN(amount) ? { amount } : {}),
@@ -128,7 +159,12 @@ export default function ListYourSpaceScreen() {
           name: user.displayName?.trim() || 'Host',
           avatarEmoji: CATEGORY_EMOJI[category],
         },
-        addressLine1.trim() ? { line1: addressLine1.trim(), notes: '' } : undefined,
+        {
+          line1: addressLine1.trim(),
+          ...(addressLine2.trim() ? { line2: addressLine2.trim() } : {}),
+          postalCode: postalCode.trim(),
+          notes: addressNotes.trim(),
+        },
       );
 
       if (photoUris.length > 0) {
@@ -166,17 +202,17 @@ export default function ListYourSpaceScreen() {
         <IntroStep
           number="1"
           title="Tell us about the place"
-          blurb="What kind of space it is, roughly where, and how many people fit."
+          blurb="What kind of space it is, how much of it an event gets, and where it is. Mostly tapping, barely any typing."
         />
         <IntroStep
           number="2"
-          title="Say when it’s free"
-          blurb="The days and times you’d actually have someone in. You approve every request."
+          title="Say when it’s free and what you charge"
+          blurb="The days and times you’d actually have someone in. You approve every request individually."
         />
         <IntroStep
           number="3"
           title="Add photos and publish"
-          blurb="A real photo does more than anything else. Your street address stays private."
+          blurb="A real photo does more than anything else. Your street address stays private until you approve someone."
         />
 
         <Button
@@ -191,7 +227,11 @@ export default function ListYourSpaceScreen() {
   return (
     <Screen scroll maxWidth={MaxFormWidth} contentStyle={styles.screen}>
       <Stack.Screen options={{ title: 'Offer your space' }} />
-      <ExitBar onExit={() => (step === 0 ? setStarted(false) : setStep(step - 1))} back={step > 0} />
+      <ExitBar
+        onExit={() => (step === 0 ? setStarted(false) : setStep(step - 1))}
+        back={step > 0}
+        context={STEPS[step]}
+      />
 
       <View style={styles.progress}>
         {STEPS.map((label, index) => (
@@ -225,25 +265,81 @@ export default function ListYourSpaceScreen() {
         </StepBody>
       )}
 
+      {/*
+        The venue answer to Airbnb's "what type of place will guests have".
+        It is the thing hosts never think to mention and organizers most need
+        to know — most café events are a corner of a room that stays open,
+        which is fine for a craft night and wrong for a reading.
+      */}
       {step === 1 && (
         <StepBody
+          title="What will organizers get?"
+          blurb="Be straight about this one. It decides which events are a fit, and saves you turning down the ones that aren't.">
+          <View style={styles.options}>
+            {EXCLUSIVITIES.map((value) => (
+              <OptionCard
+                key={value}
+                title={EXCLUSIVITY_LABELS[value]}
+                blurb={EXCLUSIVITY_BLURBS[value]}
+                glyph={EXCLUSIVITY_EMOJI[value]}
+                selected={exclusivity === value}
+                onPress={() => setExclusivity(value)}
+              />
+            ))}
+          </View>
+        </StepBody>
+      )}
+
+      {step === 2 && (
+        <StepBody
           title="The basics"
-          blurb="Organizers see the neighbourhood, never your street address.">
+          blurb="Organizers see the name and the neighbourhood. The street address comes next, and stays private.">
           <Field label="Name" value={name} onChangeText={setName} placeholder="Rowhouse Roasters" />
-          <Field
-            label="Neighbourhood"
-            value={neighbourhood}
-            onChangeText={setNeighbourhood}
-            placeholder="Cedar Park"
-          />
-          <Field
-            label="How many people fit"
-            value={capacity}
-            onChangeText={setCapacity}
-            placeholder="28"
-            keyboardType="number-pad"
-            inputMode="numeric"
-          />
+
+          <View style={styles.block}>
+            <Text variant="eyebrow" color={Colors.inkFaint}>
+              Neighbourhood
+            </Text>
+            <View style={styles.pills}>
+              {NEIGHBOURHOODS.map((area) => (
+                <Pill
+                  key={area}
+                  label={area}
+                  selected={neighbourhood === area}
+                  onPress={() => setNeighbourhood(area)}
+                />
+              ))}
+              <Pill
+                label={OTHER_NEIGHBOURHOOD}
+                selected={neighbourhood === OTHER_NEIGHBOURHOOD}
+                onPress={() => setNeighbourhood(OTHER_NEIGHBOURHOOD)}
+              />
+            </View>
+            {neighbourhood === OTHER_NEIGHBOURHOOD && (
+              <Field
+                label="Which one"
+                value={otherNeighbourhood}
+                onChangeText={setOtherNeighbourhood}
+                placeholder="Mantua"
+              />
+            )}
+          </View>
+
+          <View style={styles.block}>
+            <Text variant="eyebrow" color={Colors.inkFaint}>
+              How many people fit
+            </Text>
+            <Stepper
+              value={capacity}
+              onChange={setCapacity}
+              min={CAPACITY_STEP}
+              max={400}
+              step={CAPACITY_STEP}
+              hint="Roughly is fine. Organizers can never ask for more than this."
+              maxHint="That’s the ceiling here. Message us if you need more."
+            />
+          </View>
+
           <Field
             label="What it's like (optional)"
             value={description}
@@ -255,7 +351,55 @@ export default function ListYourSpaceScreen() {
         </StepBody>
       )}
 
-      {step === 2 && (
+      {/*
+        Its own step, and required. It used to be one optional field at the
+        bottom of the photos screen, which meant most listings had no address
+        at all — and the address is what the organizer is handed the moment
+        their request is approved.
+      */}
+      {step === 3 && (
+        <StepBody
+          title="Where is it?"
+          blurb="Only shared with an organizer once you approve their request. It never appears on your public listing.">
+          <Field
+            label="Street address"
+            value={addressLine1}
+            onChangeText={setAddressLine1}
+            placeholder="4823 Baltimore Ave"
+            autoComplete="street-address"
+          />
+          <Field
+            label="Floor, suite or unit (optional)"
+            value={addressLine2}
+            onChangeText={setAddressLine2}
+            placeholder="2nd floor"
+          />
+          <Field
+            label="ZIP code"
+            value={postalCode}
+            onChangeText={setPostalCode}
+            placeholder="19143"
+            keyboardType="number-pad"
+            inputMode="numeric"
+            maxLength={5}
+            autoComplete="postal-code"
+          />
+          <Field
+            label="How do they get in? (optional)"
+            value={addressNotes}
+            onChangeText={setAddressNotes}
+            placeholder="Corner entrance, ring the bell after close."
+            multiline
+            style={styles.multiline}
+          />
+          <Text variant="caption">
+            The last one matters more than it looks — a locked front door with no note is the
+            most common way an evening starts badly.
+          </Text>
+        </StepBody>
+      )}
+
+      {step === 4 && (
         <StepBody
           title="When could you host?"
           blurb="Rough is fine — you approve every request individually anyway.">
@@ -288,7 +432,7 @@ export default function ListYourSpaceScreen() {
         </StepBody>
       )}
 
-      {step === 3 && (
+      {step === 5 && (
         <StepBody
           title="What do you charge?"
           blurb="Three options, so organizers know the terms before they ask.">
@@ -322,7 +466,7 @@ export default function ListYourSpaceScreen() {
         </StepBody>
       )}
 
-      {step === 4 && category && (
+      {step === 6 && category && (
         <StepBody
           title="Almost there"
           blurb="A photo does more than anything else to get a request.">
@@ -388,16 +532,6 @@ export default function ListYourSpaceScreen() {
             </Text>
           )}
 
-          <View style={styles.privateBlock}>
-            <Text variant="eyebrow">Private — only shared once you approve someone</Text>
-            <Field
-              label="Street address"
-              value={addressLine1}
-              onChangeText={setAddressLine1}
-              placeholder="4823 Baltimore Ave"
-            />
-          </View>
-
           <Card style={styles.summary} flat>
             <Text variant="eyebrow" color={Colors.inkFaint}>
               Organizers will see
@@ -406,13 +540,32 @@ export default function ListYourSpaceScreen() {
               {name || 'Your space'}
             </Text>
             <Text variant="caption">
-              📍 {neighbourhood || '—'}, {profile?.city || PROFILE.city}
+              📍 {chosenNeighbourhood || '—'}, {profile?.city || PROFILE.city}
             </Text>
             <Text variant="caption">
-              👥 up to {capacity || '—'} · {FEE_LABELS[feeModel]} ·{' '}
-              {formatAvailability({ days, slots })}
+              👥 up to {capacity} · {FEE_LABELS[feeModel]} · {formatAvailability({ days, slots })}
             </Text>
+            {exclusivity && (
+              <Text variant="caption">
+                {EXCLUSIVITY_EMOJI[exclusivity]} {EXCLUSIVITY_LABELS[exclusivity]}
+              </Text>
+            )}
           </Card>
+
+          <View style={styles.privateBlock}>
+            <Text variant="eyebrow">Stays private</Text>
+            <Text variant="body" color={Colors.inkMuted}>
+              {formatAddress({
+                line1: addressLine1.trim(),
+                line2: addressLine2.trim() || undefined,
+                postalCode: postalCode.trim(),
+                notes: addressNotes.trim(),
+              })}
+            </Text>
+            <Text variant="caption">
+              Handed over the moment you approve a request, and not before.
+            </Text>
+          </View>
         </StepBody>
       )}
 
@@ -469,13 +622,27 @@ function StepBody({
   );
 }
 
-/** Leaving, and going back a step — this flow has no tab bar to escape to. */
-function ExitBar({ onExit, back = false }: { onExit: () => void; back?: boolean }) {
+/**
+ * Leaving, going back a step, and asking us something — this flow has no tab
+ * bar to escape to, and the person in it is doing us a favour.
+ */
+function ExitBar({
+  onExit,
+  back = false,
+  context,
+}: {
+  onExit: () => void;
+  back?: boolean;
+  context?: string;
+}) {
   return (
     <View style={styles.exitBar}>
       <Pressable accessibilityRole="button" onPress={onExit} hitSlop={8}>
         <Text variant="label">{back ? '← Back' : '✕ Not now'}</Text>
       </Pressable>
+      {/* Only inside the flow: before "Get started" there is no account to
+          attribute a question to, and nothing yet to be confused by. */}
+      {context ? <QuestionButton context={context} /> : null}
     </View>
   );
 }
@@ -498,6 +665,10 @@ function IntroStep({ number, title, blurb }: { number: string; title: string; bl
 
 const styles = StyleSheet.create({
   exitBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
     paddingBottom: Spacing.lg,
   },
   introTitle: {
@@ -547,6 +718,8 @@ const styles = StyleSheet.create({
   stepTitle: { marginBottom: Spacing.xs },
   card: { marginTop: Spacing.lg, gap: Spacing.lg },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  options: { gap: Spacing.md },
+  block: { gap: Spacing.sm },
   gap: { marginTop: Spacing.sm },
   multiline: { minHeight: 90, textAlignVertical: 'top' },
   photoStrip: {
