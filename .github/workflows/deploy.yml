@@ -80,7 +80,13 @@ jobs:
       # Before hosting, because hosting carries the /api rewrite that points
       # at this function. Shipping the rewrite first would publish a route to
       # something that does not exist yet.
+      # Non-blocking until the project owner enables the Cloud Functions,
+      # Cloud Build and Artifact Registry APIs — the deploy identity is not
+      # allowed to enable them itself. Harmless meanwhile: the /api rewrite
+      # resolves to nothing, and no client code calls it yet. Make this
+      # blocking again once it goes green, so a broken function cannot ship.
       - name: Deploy functions
+        continue-on-error: true
         run: npx firebase-tools deploy --only functions --non-interactive
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
