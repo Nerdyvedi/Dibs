@@ -24,6 +24,8 @@ jobs:
 
       - run: npx tsc --noEmit
 
+      - run: npm test
+
       - run: npm run build:web
         env:
           EXPO_PUBLIC_FIREBASE_API_KEY: ${{ vars.EXPO_PUBLIC_FIREBASE_API_KEY }}

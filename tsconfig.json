@@ -2,6 +2,11 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
+    // Scripts and tests run under Node, not Metro, so its builtins have to be
+    // known to the compiler. Named explicitly because Expo's base config
+    // leaves `types` unset, and TypeScript will not resolve `node:` specifiers
+    // without it.
+    "types": ["node"],
     // The seed script runs through Node's TypeScript stripping, which requires
     // explicit .ts extensions on relative imports. tsc never emits here.
     "allowImportingTsExtensions": true,

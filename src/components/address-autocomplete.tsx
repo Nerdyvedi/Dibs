@@ -4,15 +4,8 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Field } from '@/components/ui/field';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing } from '@/constants/theme';
-import {
-  resolvePhiladelphiaAddress,
-  suggestAddresses,
-  type AddressSuggestion,
-  type ResolvedAddress,
-} from '@/lib/address-search';
-
-/** How long to wait after the last keystroke before asking anyone. */
-const DEBOUNCE_MS = 350;
+import { resolvePhiladelphiaAddress, type ResolvedAddress } from '@/lib/address-search';
+import { suggestLocalAddresses, type LocalSuggestion } from '@/lib/street-index';
 
 type AddressAutocompleteProps = {
   value: string;
@@ -39,8 +32,7 @@ export function AddressAutocomplete({
   onChangeText,
   onResolved,
 }: AddressAutocompleteProps) {
-  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [suggestions, setSuggestions] = useState<LocalSuggestion[]>([]);
   const [resolving, setResolving] = useState(false);
   const [unknown, setUnknown] = useState(false);
   /**
@@ -59,42 +51,24 @@ export function AddressAutocomplete({
     if (committed.current !== null && value === committed.current) return;
     committed.current = null;
 
-    if (value.trim().length < 4) {
-      setSuggestions([]);
-      return;
-    }
-
-    // Debounced and cancellable: Photon asks callers to be fair, and a
-    // request per keystroke is neither fair nor useful — the answer to a
-    // half-typed street is thrown away the moment the next letter lands.
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      setSearching(true);
-      try {
-        setSuggestions(await suggestAddresses(value, controller.signal));
-      } catch {
-        // Throttled, offline, or cancelled — the field still works.
-        setSuggestions([]);
-      } finally {
-        setSearching(false);
-      }
-    }, DEBOUNCE_MS);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
+    // No network, no debounce, no waiting. The street list is in the bundle,
+    // so suggestions appear on the keystroke that earns them.
+    setSuggestions(suggestLocalAddresses(value));
   }, [value]);
 
-  async function pick(suggestion: AddressSuggestion) {
+  async function pick(suggestion: LocalSuggestion) {
     committed.current = suggestion.label;
     setSuggestions([]);
     setUnknown(false);
     onChangeText(suggestion.label);
 
+    // A street on its own is not an address yet — let them add the number
+    // rather than asking the city about a place with no house on it.
+    if (!/^\d/.test(suggestion.query)) return;
+
     setResolving(true);
     try {
-      const resolved = await resolvePhiladelphiaAddress(suggestion.label);
+      const resolved = await resolvePhiladelphiaAddress(suggestion.query);
       if (resolved) {
         committed.current = resolved.line1;
         onChangeText(resolved.line1);
@@ -117,14 +91,14 @@ export function AddressAutocomplete({
           setUnknown(false);
           onChangeText(next);
         }}
-        placeholder="Start typing — 4823 balt"
+        placeholder="Start typing — 2040 mark"
         autoComplete="street-address"
       />
 
-      {(searching || resolving) && (
+      {resolving && (
         <View style={styles.status}>
           <ActivityIndicator color={Colors.ink} size="small" />
-          <Text variant="caption">{resolving ? 'Checking with the city…' : 'Looking…'}</Text>
+          <Text variant="caption">Checking with the city…</Text>
         </View>
       )}
 
@@ -140,7 +114,7 @@ export function AddressAutocomplete({
             </Pressable>
           ))}
           <Text variant="caption" style={styles.credit}>
-            Suggestions from OpenStreetMap
+            Philadelphia streets
           </Text>
         </View>
       )}

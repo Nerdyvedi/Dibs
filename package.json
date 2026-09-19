@@ -36,6 +36,7 @@
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.22",
+    "@types/node": "^26.6.2",
     "@types/react": "~19.2.2",
     "typescript": "~6.0.3"
   },
@@ -54,7 +55,8 @@
     "predeploy": "expo export -p web",
     "deploy": "npm run predeploy && npx firebase-tools deploy --only hosting",
     "deploy:rules": "npx firebase-tools deploy --only firestore:rules,storage",
-    "deploy:all": "npm run predeploy && npx firebase-tools deploy"
+    "deploy:all": "npm run predeploy && npx firebase-tools deploy",
+    "test": "node --test --experimental-strip-types \"src/**/*.test.ts\""
   },
   "private": true
 }
