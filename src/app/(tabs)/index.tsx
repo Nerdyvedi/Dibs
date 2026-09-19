@@ -94,21 +94,33 @@ export default function FindASpaceScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             <Text variant="display">Got an event? We’ve got the space. ✦</Text>
-            <Text variant="caption" style={styles.subtitle}>
-              {loading
-                ? `Looking for places in ${PROFILE.city}…`
-                : offline
-                  ? 'Offline — showing cached data'
-                : `${spaces.length} place${spaces.length === 1 ? '' : 's'} in ${PROFILE.city} that lend their space`}
-            </Text>
 
-            <SearchBar
-              neighbourhood={neighbourhood}
-              days={days}
-              slots={slots}
-              category={category}
-              onOpen={openSearch}
-            />
+            {/*
+              The count used to live here — "9 places in Philadelphia that lend
+              their space" — and stopped earning its line once the heading said
+              we have the space. The two states worth keeping are the ones that
+              are not decoration: that we are still looking, and that what you
+              are seeing came from a cache rather than from Firestore. An empty
+              list served from cache would otherwise read as "no venues here",
+              which is a lie about the city rather than about the connection.
+            */}
+            {(loading || offline) && (
+              <Text variant="caption" style={styles.subtitle}>
+                {loading
+                  ? `Looking for places in ${PROFILE.city}…`
+                  : 'Offline — showing cached data'}
+              </Text>
+            )}
+
+            <View style={styles.search}>
+              <SearchBar
+                neighbourhood={neighbourhood}
+                days={days}
+                slots={slots}
+                category={category}
+                onOpen={openSearch}
+              />
+            </View>
 
             {hasSearch && (
               <Pressable
@@ -217,6 +229,12 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     marginTop: Spacing.xs,
+  },
+  // The caption used to provide this gap; it is only sometimes there now, so
+  // the search bar carries its own spacing rather than sitting flush against
+  // the heading whenever the page has finished loading.
+  search: {
+    marginTop: Spacing.lg,
   },
   clear: {
     alignSelf: 'flex-start',
