@@ -30,7 +30,18 @@ export function Screen({
       {scroll ? (
         <ScrollView
           contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}>
+          showsVerticalScrollIndicator={false}
+          /*
+           * Without this, a tap while the keyboard is open is spent closing
+           * the keyboard and never reaches what was tapped — React Native
+           * defaults to "never". Every form in this app lives inside this
+           * ScrollView, so the cost is one wasted tap on anything you press
+           * straight after typing: an address suggestion, a pill, Continue.
+           *
+           * "handled" passes the tap to a child that wants it, and still
+           * dismisses the keyboard when the tap lands on nothing.
+           */
+          keyboardShouldPersistTaps="handled">
           {inner}
         </ScrollView>
       ) : (

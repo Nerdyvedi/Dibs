@@ -100,6 +100,8 @@ function RootNavigator() {
       <Stack.Screen name="events" options={{ title: 'What’s on' }} />
       <Stack.Screen name="help" options={{ title: 'Help centre' }} />
       <Stack.Screen name="refer" options={{ title: 'Refer a venue' }} />
+      {/* TEMPORARY harness — see src/app/address-check.tsx. */}
+      <Stack.Screen name="address-check" options={{ title: 'Address check' }} />
       {/*
         Its own space, with no tab bar: a flow you finish or leave. Public,
         because the first screen is the pitch — an account is asked for when
