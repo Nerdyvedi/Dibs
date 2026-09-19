@@ -77,6 +77,15 @@ jobs:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
           GCLOUD_PROJECT: common-grounds-8eaeb
 
+      # Before hosting, because hosting carries the /api rewrite that points
+      # at this function. Shipping the rewrite first would publish a route to
+      # something that does not exist yet.
+      - name: Deploy functions
+        run: npx firebase-tools deploy --only functions --non-interactive
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          GCLOUD_PROJECT: common-grounds-8eaeb
+
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
