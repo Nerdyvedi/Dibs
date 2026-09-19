@@ -2,7 +2,7 @@ import { Redirect, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet } from 'react-native';
 
-import { Button } from '@/components/ui/button';
+import { GoogleSignInButton } from '@/components/google-sign-in-button';
 import { Card } from '@/components/ui/card';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
@@ -100,7 +100,7 @@ export default function SignInScreen() {
         {busy ? (
           <ActivityIndicator color={Colors.ink} style={styles.spinner} />
         ) : (
-          <Button label="Continue with Google" onPress={submit} />
+          <GoogleSignInButton onPress={submit} />
         )}
 
         {error && (
