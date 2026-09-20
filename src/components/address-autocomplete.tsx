@@ -15,17 +15,17 @@ type AddressAutocompleteProps = {
 };
 
 /**
- * Type "4823 balt", pick the address, and the ZIP and the map pin fill
+ * Type "2040 mark", pick the address, and the ZIP and the map pin fill
  * themselves in.
  *
- * Two services, for two different jobs. Photon is built for search-as-you-type
- * and provides the list. The City of Philadelphia's address register provides
- * the answer — Photon's ZIPs here are wrong often enough that trusting them
- * would have quietly mislabelled listings.
+ * Suggestions come from a list of every Philadelphia street held in the
+ * bundle, so they are instant and nothing is sent anywhere while someone
+ * types. Only the chosen address goes to the city's register, which returns
+ * the normalized street, the real ZIP, and the parcel to put the pin on.
  *
- * Everything degrades to the plain field it used to be. Suggestions failing,
- * being throttled, or not containing the place are all survivable: the host
- * types the address and the ZIP themselves, as before.
+ * Everything degrades to the plain field it used to be. If the city cannot
+ * confirm an address, the typed text stays and the host fills in the ZIP and
+ * the pin themselves.
  */
 export function AddressAutocomplete({
   value,

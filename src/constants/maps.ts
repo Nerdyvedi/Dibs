@@ -31,32 +31,15 @@ export const OSM_FIXTHEMAP_URL = 'https://www.openstreetmap.org/fixthemap';
 export const NOMINATIM_SEARCH_URL = 'https://nominatim.openstreetmap.org/search';
 
 /**
- * Photon, for the suggestions that appear while someone types.
- *
- * A separate service to Nominatim on purpose: Nominatim's policy forbids
- * building autocomplete on its public API, while Photon exists to do exactly
- * that. Its terms ask callers to be fair and warn that extensive use will be
- * throttled and that availability is not guaranteed, so requests are debounced,
- * the previous one is cancelled, and a failure degrades to typing by hand.
- *   https://photon.komoot.io/
- */
-export const PHOTON_SEARCH_URL = 'https://photon.komoot.io/api/';
-
-/**
- * A bias, not a fence. Photon happily returns Camden and Pennsauken for a
- * Philadelphia bounding box, so results are filtered again on the way in.
- */
-export const PHILADELPHIA_BBOX = '-75.2803,39.8670,-74.9558,40.1379';
-
-/**
  * The City of Philadelphia's Address Information System, which is what turns a
  * suggestion into an address we can trust.
  *
- * Photon's Philadelphia postcodes are wrong often enough to disqualify it as a
- * source of record — it puts 4823 Baltimore Ave in 19103 rather than 19143,
- * and 1500 Walnut in 19104 rather than 19102. AIS is the city's own register:
- * it normalizes the street, returns the real ZIP, and geocodes to the property
- * parcel rather than interpolating along the street.
+ * AIS is the city's own register: it normalizes the street, returns the real
+ * ZIP, and geocodes to the property parcel rather than interpolating along the
+ * street. The geocoder used before it got Philadelphia ZIPs wrong often enough
+ * to disqualify it as a source of record — 4823 Baltimore Ave as 19103 rather
+ * than 19143 — which is why suggestions now come from a local street list and
+ * this is the only thing ever asked about an address.
  *
  * It resolves rather than suggests — a house number and a recognisable street
  * are required, and "4823 balt" is a 404 — which is why it sits behind the

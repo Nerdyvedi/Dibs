@@ -12,25 +12,23 @@ import { onRequest } from 'firebase-functions/v2/https';
  * software update" — neither is possible from inside a bundle someone has
  * already downloaded.
  *
- * Behind this one URL:
+ * One endpoint:
  *
- *   /api/geocode?q=...   suggestions while typing
  *   /api/address?q=...   one chosen address, resolved and authoritative
  *
- * Two providers, because neither does both jobs. Photon is built for
- * search-as-you-type, which Nominatim's policy forbids building on its public
- * API. The City of Philadelphia's Address Information System is the register
- * of record, and is what the second endpoint trusts — measured against it,
- * Photon puts 4823 Baltimore Ave in 19103 rather than 19143, and 1500 Walnut
- * in 19104 rather than 19102. Wrong ZIPs on listings would be invisible until
- * somebody could not find a venue.
+ * Suggestions are not here. They come from a list of every Philadelphia street
+ * that ships in the bundle, so nothing is asked of anyone while someone types
+ * — see src/lib/street-index.ts. That leaves this called once per address a
+ * person actually picks, which is low enough traffic that the proxy is now for
+ * swappability and caching rather than for survival.
+ *
+ * The City of Philadelphia's Address Information System is the register of
+ * record. The geocoder tried before it put 4823 Baltimore Ave in 19103 rather
+ * than 19143; wrong ZIPs on listings would be invisible until somebody could
+ * not find a venue.
  */
 
-const PHOTON = 'https://photon.komoot.io/api/';
 const PHILLY_AIS = 'https://api.phila.gov/ais/v1/search/';
-
-/** Bias, not a fence — Photon returns New Jersey for this box. */
-const PHILADELPHIA_BBOX = '-75.2803,39.8670,-74.9558,40.1379';
 
 /** Upstream is donated and best-effort; never hang a person's keystroke on it. */
 const UPSTREAM_TIMEOUT_MS = 4000;
@@ -50,7 +48,7 @@ async function fetchJson(url) {
       signal: controller.signal,
       headers: {
         Accept: 'application/json',
-        // Identifying ourselves is a condition of use on both services, and
+        // Identifying ourselves is a condition of use, and
         // a server-side call has no Referer to identify it.
         'User-Agent': 'TheSpaceFix/1.0 (+https://thespacefix.com)',
       },
@@ -77,38 +75,6 @@ function readQuery(request) {
   const raw = typeof request.query.q === 'string' ? request.query.q : '';
   // Capped so a malformed client cannot turn our quota into someone's toy.
   return raw.trim().slice(0, 120);
-}
-
-/** Suggestions while someone types. */
-async function geocode(query) {
-  const typedNumber = (query.match(/^\d+/) ?? [''])[0];
-  const url =
-    `${PHOTON}?q=${encodeURIComponent(query)}&bbox=${PHILADELPHIA_BBOX}&limit=8&lang=en`;
-
-  const result = await fetchJson(url);
-  if (!result.ok) return { error: 'upstream', status: result.status };
-
-  const seen = new Set();
-  const suggestions = [];
-
-  for (const feature of result.body?.features ?? []) {
-    const props = feature?.properties ?? {};
-    const street = props.street ?? props.name;
-    if (!props.housenumber || !street) continue;
-    if (props.city !== 'Philadelphia') continue;
-    // Photon answers "482 balti" with "4800 Spruce Street". Confidently wrong
-    // is worse than empty, because it invites a wrong pick.
-    if (typedNumber && !String(props.housenumber).startsWith(typedNumber)) continue;
-
-    const line1 = `${props.housenumber} ${street}`;
-    if (seen.has(line1)) continue;
-    seen.add(line1);
-
-    // The shape the spec asks for: something a person can read in a list.
-    suggestions.push({ label: `${line1}, Philadelphia, PA`, line1 });
-  }
-
-  return { suggestions };
 }
 
 /** One chosen address, checked against the city's own register. */
@@ -149,16 +115,12 @@ export const api = onRequest(
       return;
     }
 
-    const path = request.path.replace(/^\/api/, '');
-    const handler =
-      path.startsWith('/geocode') ? geocode : path.startsWith('/address') ? resolveAddress : null;
-
-    if (!handler) {
+    if (!request.path.replace(/^\/api/, '').startsWith('/address')) {
       response.status(404).json({ error: 'unknown endpoint' });
       return;
     }
 
-    const body = await handler(query);
+    const body = await resolveAddress(query);
 
     // Upstream trouble must not be cached; a good answer should be, hard.
     response.set(
