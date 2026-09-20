@@ -10,14 +10,12 @@ import {
   PINNED_MAP_ZOOM,
 } from '@/constants/maps';
 import { Colors } from '@/constants/theme';
-import type { LatLng } from '@/lib/geocode';
+import type { LatLng } from '@/types';
 
 export type PinMapProps = {
   /** Where the pin sits, or null to start from the centre of the city. */
   value: LatLng | null;
   onChange: (next: LatLng) => void;
-  /** Recentre when a ZIP resolves, without moving a pin already placed. */
-  center?: LatLng | null;
   height?: number;
 };
 
@@ -40,7 +38,7 @@ export type PinMapProps = {
  * stylesheet rather than code, so there is nothing to execute during a
  * prerender.
  */
-export function PinMap({ value, onChange, center, height = 260 }: PinMapProps) {
+export function PinMap({ value, onChange, height = 260 }: PinMapProps) {
   const holder = useRef<HTMLDivElement | null>(null);
   const map = useRef<Leaflet.Map | null>(null);
   const marker = useRef<Leaflet.Marker | null>(null);
@@ -49,8 +47,8 @@ export function PinMap({ value, onChange, center, height = 260 }: PinMapProps) {
   const report = useRef(onChange);
   report.current = onChange;
   // Read inside an async effect, where a later render's value would be stale.
-  const initial = useRef({ value, center });
-  initial.current = { value, center };
+  const initial = useRef(value);
+  initial.current = value;
 
   useEffect(() => {
     let cancelled = false;
@@ -59,12 +57,12 @@ export function PinMap({ value, onChange, center, height = 260 }: PinMapProps) {
       const L = await import('leaflet');
       if (cancelled || !holder.current || map.current) return;
 
-      const { value: pinned, center: around } = initial.current;
-      const start = pinned ?? around ?? DEFAULT_MAP_CENTER;
+      const pinned = initial.current;
+      const start = pinned ?? DEFAULT_MAP_CENTER;
 
       const instance = L.map(holder.current, {
         center: [start.lat, start.lng],
-        zoom: pinned || around ? PINNED_MAP_ZOOM : DEFAULT_MAP_ZOOM,
+        zoom: pinned ? PINNED_MAP_ZOOM : DEFAULT_MAP_ZOOM,
         // Scroll belongs to the page here; the map sits inside a long form and
         // hijacking the wheel would trap someone scrolling past it.
         scrollWheelZoom: false,
@@ -131,16 +129,9 @@ export function PinMap({ value, onChange, center, height = 260 }: PinMapProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A ZIP resolving should reframe the map, but never overrule a pin the host
-  // has already put down.
-  useEffect(() => {
-    if (!map.current || !marker.current || !center || value) return;
-    map.current.setView([center.lat, center.lng], PINNED_MAP_ZOOM);
-    marker.current.setLatLng([center.lat, center.lng]);
-  }, [center, value]);
-
-  // Keep the marker honest when the value changes from outside — an existing
-  // listing's saved pin arrives after the map has mounted.
+  // Keep the marker honest when the value changes from outside: the parcel
+  // that arrives when an address is chosen, or a saved pin loading into the
+  // listing editor after the map has already mounted.
   useEffect(() => {
     if (!map.current || !marker.current || !value) return;
     const current = marker.current.getLatLng();

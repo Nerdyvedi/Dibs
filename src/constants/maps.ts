@@ -1,24 +1,23 @@
 /**
- * OpenStreetMap, used under the OSMF tile and geocoding policies:
+ * OpenStreetMap map tiles, used under the OSMF tile usage policy:
  *   https://operations.osmfoundation.org/policies/tiles/
- *   https://operations.osmfoundation.org/policies/nominatim/
  *
- * Both are donated, best-effort services with real limits, and both are read
- * as requirements here rather than suggestions:
+ * A donated, best-effort service with real limits, read as requirements here
+ * rather than suggestions:
  *
  *   - Attribution is displayed on the map and never hidden behind a toggle.
  *   - Tiles come from the exact documented host, and only for the viewport
  *     someone is looking at. Nothing is prefetched or pre-seeded.
- *   - Geocoding happens once, on an explicit tap, never as you type — the
- *     policy forbids building autocomplete on the public API.
- *   - Only the ZIP code is ever sent. The street address is not: the policy
- *     asks callers not to submit personal data, and for a living room or a
- *     backyard the street address is exactly that. The precise pin is set by
- *     hand and goes straight to our own private document.
  *
- * Both policies also ask that these URLs be swappable without a code change.
- * They are constants rather than literals for that reason; on the web a
- * redeploy is the switch, since the bundle is served fresh.
+ * Tiles are all we take. There is no geocoding against OSM any more: street
+ * suggestions come from a list of Philadelphia streets in the bundle, and the
+ * one address lookup goes to the city's own register. So no street address is
+ * ever sent to a donated service — which the geocoding policy asked of us
+ * anyway, since for a living room or a backyard that address is personal data.
+ *
+ * The policy also asks that the tile URL be swappable without a code change.
+ * It is a constant for that reason; on the web a redeploy is the switch, since
+ * the bundle is served fresh.
  */
 export const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
@@ -27,8 +26,6 @@ export const OSM_ATTRIBUTION =
 
 /** Recommended by the tile policy, so a wrong map is reportable upstream. */
 export const OSM_FIXTHEMAP_URL = 'https://www.openstreetmap.org/fixthemap';
-
-export const NOMINATIM_SEARCH_URL = 'https://nominatim.openstreetmap.org/search';
 
 /**
  * The City of Philadelphia's Address Information System, which is what turns a

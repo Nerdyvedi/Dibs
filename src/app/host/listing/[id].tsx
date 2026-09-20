@@ -36,10 +36,11 @@ import {
 } from '@/lib/spaces';
 import { useAuth } from '@/state/auth';
 import { PinMap } from '@/components/pin-map';
-import { type LatLng } from '@/lib/geocode';
+
 import type {
   Exclusivity,
   FeeModel,
+  LatLng,
   SpaceAddress,
   SpaceCategory,
   TimeSlot,

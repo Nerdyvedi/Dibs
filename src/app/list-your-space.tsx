@@ -1,5 +1,5 @@
 import { Stack, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -35,7 +35,6 @@ import {
 } from '@/data/mock';
 import { NEIGHBOURHOODS, OTHER_NEIGHBOURHOOD } from '@/data/neighbourhoods';
 import { addressIssue, formatAddress } from '@/lib/address';
-import { locateZip, type LatLng } from '@/lib/geocode';
 import { useUserProfile } from '@/hooks/use-user-profile';
 import {
   TIME_SLOTS,
@@ -49,7 +48,7 @@ import { createSpace, setSpacePhotos } from '@/lib/spaces';
 import { markAsHost } from '@/lib/users';
 import { useRequireAuth } from '@/hooks/use-require-auth';
 import { useAuth } from '@/state/auth';
-import type { Exclusivity, FeeModel, SpaceCategory, TimeSlot, Weekday } from '@/types';
+import type { Exclusivity, FeeModel, LatLng, SpaceCategory, TimeSlot, Weekday } from '@/types';
 
 const CATEGORIES: SpaceCategory[] = ['cafe', 'gallery', 'shop', 'studio', 'lobby', 'backyard'];
 const FEE_MODELS: FeeModel[] = ['free', 'revShare', 'flat'];
@@ -93,36 +92,12 @@ export default function ListYourSpaceScreen() {
   const [postalCode, setPostalCode] = useState('');
   const [addressNotes, setAddressNotes] = useState('');
   const [pin, setPin] = useState<LatLng | null>(null);
-  /** Where the ZIP put the map, which the pin may then be dragged away from. */
-  const [zipCentre, setZipCentre] = useState<LatLng | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   /** What goes on the listing: the pill, or what they typed instead. */
   const chosenNeighbourhood =
     neighbourhood === OTHER_NEIGHBOURHOOD ? otherNeighbourhood.trim() : neighbourhood;
-
-  /**
-   * Centre the map once a ZIP is complete — the ZIP only, never the street.
-   * Runs on a finished five-digit value rather than per keystroke, because
-   * the geocoding policy forbids building autocomplete on the public API.
-   *
-   * Skipped entirely once there is a pin. Picking an address already gave us
-   * the parcel, and the map ignores a centre when it has a pin, so the
-   * request would be a wasted call against a donated service.
-   */
-  useEffect(() => {
-    if (pin) return;
-    if (!/^\d{5}$/.test(postalCode.trim())) return;
-
-    let current = true;
-    locateZip(postalCode).then((found) => {
-      if (current && found) setZipCentre(found);
-    });
-    return () => {
-      current = false;
-    };
-  }, [postalCode, pin]);
 
   function toggle<T>(list: T[], value: T): T[] {
     return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
@@ -438,7 +413,7 @@ export default function ListYourSpaceScreen() {
                 : 'Drag or tap to put it on your door. We don’t look your street up — you know which entrance is yours.'}
             </Text>
             <View style={styles.mapFrame}>
-              <PinMap value={pin} onChange={setPin} center={zipCentre} />
+              <PinMap value={pin} onChange={setPin} />
             </View>
             <Pressable
               accessibilityRole="link"

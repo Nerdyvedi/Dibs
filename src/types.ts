@@ -38,6 +38,12 @@ export interface Availability {
   slots: TimeSlot[];
 }
 
+/** A point on the map. Used for the pin a host drops on their own door. */
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
 /**
  * How much of the place an event actually gets.
  *

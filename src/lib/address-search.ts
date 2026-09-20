@@ -1,5 +1,5 @@
 import { PHILLY_AIS_SEARCH_URL } from '@/constants/maps';
-import type { LatLng } from '@/lib/geocode';
+import type { LatLng } from '@/types';
 import { tidyCase } from '@/lib/street-index';
 
 /** What a picked suggestion becomes once the city has confirmed it. */

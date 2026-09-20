@@ -2,12 +2,11 @@ import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
 import { Colors, Radii, Spacing } from '@/constants/theme';
-import type { LatLng } from '@/lib/geocode';
+import type { LatLng } from '@/types';
 
 export type PinMapProps = {
   value: LatLng | null;
   onChange: (next: LatLng) => void;
-  center?: LatLng | null;
   height?: number;
 };
 
