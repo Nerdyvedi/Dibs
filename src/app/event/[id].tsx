@@ -140,7 +140,7 @@ export default function EventScreen() {
           <Text variant="caption" style={styles.organizerCopy}>
             {event.visibility === 'invite'
               ? 'Only people with the link can see it. Share the address of this page to invite someone.'
-              : 'Listed on The Space Fix for anyone in ' + (event.city || 'your city') + '.'}
+              : 'Listed on Dibs for anyone in ' + (event.city || 'your city') + '.'}
           </Text>
         </Card>
       )}

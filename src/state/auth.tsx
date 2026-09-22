@@ -79,7 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async signInWithGoogle() {
         if (Platform.OS !== 'web') {
           throw new Error(
-            'Signing in needs a browser for now. Open thespacefix.com to sign in.',
+            'Signing in needs a browser for now. Open godibz.com to sign in.',
           );
         }
 

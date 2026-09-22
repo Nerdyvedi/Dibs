@@ -21,7 +21,7 @@ export type PickedPhoto = { uri: string };
 export async function pickPhotoFromLibrary(): Promise<PickedPhoto | null> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
-    throw new Error('The Space Fix needs access to your photos to add one.');
+    throw new Error('Dibs needs access to your photos to add one.');
   }
 
   const result = await ImagePicker.launchImageLibraryAsync({
@@ -45,7 +45,7 @@ export async function pickPhotoFromLibrary(): Promise<PickedPhoto | null> {
 export async function pickPhotosFromLibrary(limit = 10): Promise<PickedPhoto[]> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
-    throw new Error('The Space Fix needs access to your photos to add one.');
+    throw new Error('Dibs needs access to your photos to add one.');
   }
 
   const result = await ImagePicker.launchImageLibraryAsync({
@@ -62,7 +62,7 @@ export async function pickPhotosFromLibrary(limit = 10): Promise<PickedPhoto[]> 
 export async function takePhoto(): Promise<PickedPhoto | null> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
-    throw new Error('The Space Fix needs access to your camera to take a photo.');
+    throw new Error('Dibs needs access to your camera to take a photo.');
   }
 
   const result = await ImagePicker.launchCameraAsync({

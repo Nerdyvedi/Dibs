@@ -38,7 +38,7 @@ export function PageNav({ fallback = '/' }: { fallback?: Href }) {
           <Text variant="label" color={Colors.brand}>
             ●
           </Text>{' '}
-          The Space Fix
+          Dibs
         </Text>
       </Pressable>
     </View>

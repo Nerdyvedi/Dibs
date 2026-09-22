@@ -50,7 +50,7 @@ async function fetchJson(url) {
         Accept: 'application/json',
         // Identifying ourselves is a condition of use, and
         // a server-side call has no Referer to identify it.
-        'User-Agent': 'TheSpaceFix/1.0 (+https://thespacefix.com)',
+        'User-Agent': 'Dibs/1.0 (+https://godibz.com)',
       },
     });
     if (!response.ok) return { ok: false, status: response.status };

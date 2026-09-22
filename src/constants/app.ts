@@ -5,7 +5,7 @@
  * far is a link someone sends to another person — and nobody wants to be sent
  * localhost:3000.
  */
-export const SITE_URL = 'https://thespacefix.com';
+export const SITE_URL = 'https://godibz.com';
 
 /** The page a referred venue should land on: the pitch, not the search. */
 export const LIST_YOUR_SPACE_URL = `${SITE_URL}/list-your-space`;

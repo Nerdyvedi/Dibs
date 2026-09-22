@@ -72,7 +72,7 @@ export default function SignInScreen() {
     <Screen scroll maxWidth={MaxFormWidth} contentStyle={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
 
-      <Text variant="display">The Space Fix ✦</Text>
+      <Text variant="display">Dibs ✦</Text>
       <Text variant="body" color={Colors.inkMuted} style={styles.gap}>
         One tap, no password. We use your Google name and photo so a host can see who’s asking
         for their space.
@@ -111,7 +111,7 @@ export default function SignInScreen() {
 
         {Platform.OS !== 'web' && (
           <Text variant="caption">
-            Signing in needs a browser for now — open thespacefix.com. Browsing works here
+            Signing in needs a browser for now — open godibz.com. Browsing works here
             without an account.
           </Text>
         )}

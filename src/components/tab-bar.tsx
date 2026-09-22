@@ -70,7 +70,7 @@ export function TabBar({ state, descriptors, navigation, glyphs, actions }: TabB
             <Text variant="spaceName" color={Colors.brand}>
               ●
             </Text>{' '}
-            The Space Fix
+            Dibs
           </Text>
           {!isWide && actions}
         </View>

@@ -21,7 +21,7 @@ import { shareInvite, type ShareResult } from '@/lib/share';
  * the useful thing to build is not an invite system, it is a draft they can
  * edit and send from their own name, through whatever they already use.
  */
-const DEFAULT_MESSAGE = `Hey — do you ever let people run things in your space? There's a site called The Space Fix where places list a room for events and organisers come to you with a date.
+const DEFAULT_MESSAGE = `Hey — do you ever let people run things in your space? There's a site called Dibs where places list a room for events and organisers come to you with a date.
 
 You set which days work and the most people you'll take, and you can turn down anything that doesn't suit. Free to list. Thought of you:`;
 
