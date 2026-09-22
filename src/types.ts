@@ -283,6 +283,16 @@ export interface SpaceEvent {
   dateISO: string;
   time: string;
 
+  /**
+   * Start and length, kept alongside the display string in `time`.
+   *
+   * Structured because a host has to answer the actual window — "evenings"
+   * was not something anyone could say yes or no to. Minutes since midnight,
+   * so the arithmetic has no timezone in it.
+   */
+  startMinutes?: number;
+  durationHours?: number;
+
   /** What is being organized, which decides what kind of room suits it. */
   kind?: EventKind;
 

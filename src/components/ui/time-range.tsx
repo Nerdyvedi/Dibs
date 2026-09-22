@@ -3,28 +3,19 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Pill } from '@/components/ui/pill';
 import { Text } from '@/components/ui/text';
 import { Colors, Spacing } from '@/constants/theme';
+import { formatTime, START_TIMES } from '@/lib/time';
+
+const OPTIONS = START_TIMES;
+
+// Re-exported so the request screen keeps its one import; the definitions
+// live in lib/time, which a test can reach.
+export { formatDuration, formatRange, formatTime, formatWindow, START_TIMES } from '@/lib/time';
 
 type TimeRangeProps = {
   start: number | null;
   end: number | null;
   onChange: (start: number | null, end: number | null) => void;
 };
-
-/** Half-hour steps from 8am to 11pm, as minutes since midnight. */
-const OPTIONS = Array.from({ length: 31 }, (_, index) => 8 * 60 + index * 30);
-
-export function formatTime(minutes: number): string {
-  const hour = Math.floor(minutes / 60);
-  const minute = minutes % 60;
-  const suffix = hour >= 12 ? 'pm' : 'am';
-  const display = hour % 12 === 0 ? 12 : hour % 12;
-  return minute === 0 ? `${display}${suffix}` : `${display}:${minute}${suffix}`;
-}
-
-/** "6:30pm – 9pm", the shape the request card already expects. */
-export function formatRange(start: number, end: number): string {
-  return `${formatTime(start)} – ${formatTime(end)}`;
-}
 
 /**
  * Start and end time as two rows of choices rather than free text.

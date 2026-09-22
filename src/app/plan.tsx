@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AddressAutocomplete } from '@/components/address-autocomplete';
 import { PageNav } from '@/components/page-nav';
@@ -13,6 +13,7 @@ import { OptionCard } from '@/components/ui/option-card';
 import { Badge, Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Stepper } from '@/components/ui/stepper';
+import { formatDuration, formatTime, formatWindow, START_TIMES } from '@/lib/time';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, MaxFormWidth, Radii, Spacing } from '@/constants/theme';
 import {
@@ -27,7 +28,6 @@ import {
   VENDOR_EMOJI,
   VENDOR_LABELS,
 } from '@/data/mock';
-import { TIME_SLOTS, TIME_SLOT_LABELS } from '@/lib/availability';
 import { createEvent } from '@/lib/events';
 import { useAuth } from '@/state/auth';
 import {
@@ -35,7 +35,6 @@ import {
   type EventKind,
   type LatLng,
   type SpaceCategory,
-  type TimeSlot,
   type VendorKind,
 } from '@/types';
 
@@ -45,6 +44,9 @@ const STEPS = ['What', 'Venue', 'Where', 'When', 'Help', 'Post'] as const;
 const CATEGORIES: SpaceCategory[] = ['cafe', 'gallery', 'shop', 'studio', 'lobby', 'backyard'];
 
 const DEFAULT_HEADCOUNT = 20;
+/** Long enough for most things, short enough that nobody over-books a room. */
+const DEFAULT_DURATION_HOURS = 3;
+const DURATIONS = [1, 1.5, 2, 3, 4, 6];
 const HEADCOUNT_STEP = 5;
 
 function formatDate(date: Date): string {
@@ -82,7 +84,8 @@ export default function PlanScreen() {
   const [nearPin, setNearPin] = useState<LatLng | null>(null);
 
   const [date, setDate] = useState<Date | null>(null);
-  const [slot, setSlot] = useState<TimeSlot | null>(null);
+  const [startMinutes, setStartMinutes] = useState<number | null>(null);
+  const [durationHours, setDurationHours] = useState(DEFAULT_DURATION_HOURS);
   const [headcount, setHeadcount] = useState(DEFAULT_HEADCOUNT);
 
   const [wantedVendors, setWantedVendors] = useState<VendorKind[]>([]);
@@ -139,7 +142,7 @@ export default function PlanScreen() {
     try {
       const account = user ?? (await signInWithGoogle());
 
-      const eventId = await createEvent({
+      await createEvent({
         title: title.trim(),
         description: description.trim(),
         organizerId: account.uid,
@@ -149,7 +152,11 @@ export default function PlanScreen() {
         city: PROFILE.city,
         date: formatDate(date),
         dateISO: toISODate(date),
-        time: slot ? TIME_SLOT_LABELS[slot] : 'To be agreed',
+        time:
+          startMinutes != null
+            ? formatWindow(startMinutes, durationHours)
+            : 'Time to be agreed',
+        ...(startMinutes != null ? { startMinutes, durationHours } : {}),
         ...(kind ? { kind } : {}),
         ...(nearLabel.trim() ? { nearLabel: nearLabel.trim() } : {}),
         ...(nearPin ? { nearLat: nearPin.lat, nearLng: nearPin.lng } : {}),
@@ -159,7 +166,12 @@ export default function PlanScreen() {
         visibility: 'public',
       });
 
-      router.replace(`/event/${eventId}`);
+      // To their profile rather than the event page. Posting is not the end of
+      // anything — the event is now waiting on a host, and the profile is
+      // where that waiting is visible with its status on it. The event page
+      // would have shown them what a stranger sees, which answers a question
+      // they did not ask.
+      router.replace('/profile');
     } catch (postError) {
       // Sign-in failures already carry a readable message of their own.
       setError(
@@ -258,18 +270,40 @@ export default function PlanScreen() {
             <DatePicker value={date} onChange={setDate} />
 
             <Text variant="eyebrow" color={Colors.inkFaint} style={styles.gap}>
-              Time of day
+              Starts at
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.timeRow}>
+              {START_TIMES.map((minutes) => (
+                <Pill
+                  key={minutes}
+                  label={formatTime(minutes)}
+                  selected={startMinutes === minutes}
+                  onPress={() => setStartMinutes(minutes)}
+                />
+              ))}
+            </ScrollView>
+
+            <Text variant="eyebrow" color={Colors.inkFaint} style={styles.gap}>
+              Expected to run for
             </Text>
             <View style={styles.pills}>
-              {TIME_SLOTS.map((value) => (
+              {DURATIONS.map((hours) => (
                 <Pill
-                  key={value}
-                  label={TIME_SLOT_LABELS[value]}
-                  selected={slot === value}
-                  onPress={() => setSlot(value)}
+                  key={hours}
+                  label={formatDuration(hours)}
+                  selected={durationHours === hours}
+                  onPress={() => setDurationHours(hours)}
                 />
               ))}
             </View>
+            {startMinutes != null && (
+              <Text variant="caption">
+                {formatWindow(startMinutes, durationHours)} — the window a host says yes to.
+              </Text>
+            )}
 
             <Text variant="eyebrow" color={Colors.inkFaint} style={styles.gap}>
               Roughly how many people
@@ -335,7 +369,9 @@ export default function PlanScreen() {
             <View style={styles.summary}>
               <Badge label={EVENT_STATUS_LABELS[status]} tint={EVENT_STATUS_TINTS[status]} />
               <Text variant="caption">
-                {date ? formatDate(date) : 'No date'} · up to {headcount}
+                {date ? formatDate(date) : 'No date'}
+                {startMinutes != null ? ` · ${formatWindow(startMinutes, durationHours)}` : ''} ·
+                up to {headcount}
                 {nearLabel.trim() ? ` · near ${nearLabel.trim()}` : ''}
               </Text>
               {categories.length > 0 && (
@@ -442,6 +478,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  timeRow: { flexDirection: 'row', gap: Spacing.sm, paddingRight: Spacing.lg },
   gap: { marginTop: Spacing.md },
   multiline: { minHeight: 90, textAlignVertical: 'top' },
   summary: { gap: Spacing.xs, marginTop: Spacing.sm },

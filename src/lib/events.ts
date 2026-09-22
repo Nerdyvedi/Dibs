@@ -38,6 +38,8 @@ function toEvent(snapshot: QueryDocumentSnapshot<DocumentData>): SpaceEvent {
     date: data.date ?? '',
     dateISO: data.dateISO ?? '',
     time: data.time ?? '',
+    startMinutes: data.startMinutes,
+    durationHours: data.durationHours,
     kind: data.kind,
     nearLabel: data.nearLabel,
     nearLat: data.nearLat,
