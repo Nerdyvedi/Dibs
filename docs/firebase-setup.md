@@ -67,6 +67,29 @@ Then **Authentication → Settings → Authorized domains**. `localhost` and
 Sign-in from an unlisted domain fails with `auth/unauthorized-domain` no matter
 how correct the code is, so add `thespacefix.com`.
 
+### The brand is on one domain and auth is on another, deliberately
+
+The app is Dibs and is served from `godibz.com`. `authDomain` still points at
+`thespacefix.com`, and every console setting below — authorized domains, the
+OAuth redirect URI — is still registered against that name. That is a choice,
+not drift: moving the auth domain costs a second OAuth redirect URI, another
+round of console edits, and a window where sign-in is broken, and it buys only
+the wording on Google's consent screen.
+
+Two consequences to keep in mind:
+
+- Google's consent screen asks people to continue to **thespacefix.com**. Sign
+  in works; it just names a domain a Dibs user has never seen. Worth fixing
+  before showing this to venues who do not know you.
+- **`thespacefix.com` has to stay registered.** Sign-in routes through its
+  `/__/auth/handler`, so letting the domain lapse breaks sign-in on Dibs
+  entirely. It is not a spare domain any more; it is load-bearing.
+
+To move it: point `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` at `godibz.com`, add
+`https://godibz.com/__/auth/handler` to the OAuth web client, and make sure
+`godibz.com` is in Authorized domains. Then the rest of this section applies to
+that name instead.
+
 ### Serving the sign-in helper from our own domain
 
 By default `authDomain` is `<project>.firebaseapp.com`, which has two costs:
