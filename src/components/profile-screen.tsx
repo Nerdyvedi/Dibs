@@ -13,12 +13,14 @@ import { Badge } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing } from '@/constants/theme';
-import { PROFILE } from '@/data/mock';
+import { EVENT_STATUS_LABELS, EVENT_STATUS_TINTS, PROFILE, VENDOR_LABELS } from '@/data/mock';
 import { useMySpaces, useSpaces } from '@/hooks/use-spaces';
+import { useOrganizerEvents } from '@/hooks/use-events';
 import { useThreads } from '@/hooks/use-threads';
 import { useUserProfile } from '@/hooks/use-user-profile';
 import { updateUserProfile } from '@/lib/users';
 import { useAuth } from '@/state/auth';
+import { eventStatus } from '@/types';
 import { useFavourites } from '@/state/favourites';
 
 /**
@@ -38,6 +40,7 @@ export function ProfileScreen() {
   const { data: spaces } = useSpaces(profile?.city || PROFILE.city);
   const { data: myListings } = useMySpaces(user?.uid);
   const { data: threads } = useThreads(user?.uid);
+  const { data: myEvents } = useOrganizerEvents(user?.uid);
   const [editing, setEditing] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -162,11 +165,57 @@ export function ProfileScreen() {
         <EventGallery uid={user.uid} photos={profile?.eventPhotos ?? []} editable />
       )}
 
-      <SectionHeading title="Upcoming events" />
+      {/*
+        Posted events, with what each one is still missing. An event with no
+        venue is not a draft — it is out in public asking for a host, and the
+        badge is the difference between "waiting on me" and "waiting on
+        someone else".
+      */}
+      <SectionHeading title="Your events" />
+      {myEvents.length === 0 ? (
+        <Card style={styles.listCard} flat>
+          <Text variant="caption">
+            Nothing posted yet. Plan an event and post it, and it shows up here while it looks
+            for a host.
+          </Text>
+        </Card>
+      ) : (
+        myEvents.map((event) => {
+          const status = eventStatus(event);
+          return (
+            <Card
+              key={event.id}
+              style={styles.listCard}
+              flat
+              onPress={() => router.push(`/event/${event.id}`)}>
+              <View style={styles.eventRow}>
+                <Text variant="bodyStrong" style={styles.eventTitle}>
+                  {event.title}
+                </Text>
+                <Badge label={EVENT_STATUS_LABELS[status]} tint={EVENT_STATUS_TINTS[status]} />
+              </View>
+              <Text variant="caption">
+                {event.date}
+                {event.venueName ? ` · ${event.venueName}` : ''}
+                {!event.venueName && event.nearLabel ? ` · near ${event.nearLabel}` : ''}
+                {` · up to ${event.capacity}`}
+              </Text>
+              {(event.wantedVendors?.length ?? 0) > 0 && (
+                <Text variant="caption">
+                  Wants: {event.wantedVendors!.map((v) => VENDOR_LABELS[v]).join(', ')}
+                </Text>
+              )}
+            </Card>
+          );
+        })
+      )}
+
+      <SectionHeading title="Booked through a host" />
       {organized.length === 0 ? (
         <Card style={styles.listCard} flat>
           <Text variant="caption">
-            Nothing booked yet — request a space and it shows up here once the host approves.
+            Nothing agreed yet — ask a space for a date and it shows up here once the host
+            approves.
           </Text>
         </Card>
       ) : (
@@ -338,5 +387,14 @@ const styles = StyleSheet.create({
   },
   spaceText: {
     gap: 2,
+  },
+  eventRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  eventTitle: {
+    flexShrink: 1,
   },
 });

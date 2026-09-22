@@ -16,7 +16,11 @@ type AuthValue = {
   user: User | null;
   /** True until the persisted session has been restored. */
   initializing: boolean;
-  signInWithGoogle: () => Promise<void>;
+  /**
+   * Resolves with the signed-in account, so a caller mid-flow can carry on
+   * without waiting for context to re-render.
+   */
+  signInWithGoogle: () => Promise<User>;
   signOut: () => Promise<void>;
 };
 
@@ -76,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
        * The Email/Password provider stays enabled in Firebase because the seed
        * and diagnostic scripts sign in with it; it simply isn't offered here.
        */
-      async signInWithGoogle() {
+      async signInWithGoogle(): Promise<User> {
         if (Platform.OS !== 'web') {
           throw new Error(
             'Signing in needs a browser for now. Open godibz.com to sign in.',
@@ -95,6 +99,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             city: PROFILE.city,
             ...(credential.user.photoURL ? { photoUrl: credential.user.photoURL } : {}),
           });
+
+          return credential.user;
         } catch (error) {
           throw new Error(toMessage(error));
         }

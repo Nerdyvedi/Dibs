@@ -9,6 +9,8 @@
 
 import type {
   EventKind,
+  EventStatus,
+  VendorKind,
   Exclusivity,
   FeeModel,
   Profile,
@@ -46,6 +48,37 @@ export const EVENT_KIND_BLURBS: Record<EventKind, string> = {
   meeting: 'Club meetings and talks — somewhere people can hear each other.',
   workshop: 'Making things, hands on — tables, and mess you can clean up.',
   other: 'Tell us what you have in mind.',
+};
+
+export const VENDOR_LABELS: Record<VendorKind, string> = {
+  catering: 'Food & drink',
+  photography: 'Photographer',
+  music: 'Music or DJ',
+  av: 'Sound & AV',
+  furniture: 'Tables & chairs',
+  other: 'Something else',
+};
+
+export const VENDOR_EMOJI: Record<VendorKind, string> = {
+  catering: '🍕',
+  photography: '📷',
+  music: '🎧',
+  av: '🎚️',
+  furniture: '🪑',
+  other: '✨',
+};
+
+/** Said from the reader's side: what this event is still missing. */
+export const EVENT_STATUS_LABELS: Record<EventStatus, string> = {
+  confirmed: 'Confirmed',
+  needsHost: 'Looking for a host',
+  needsHostAndVendors: 'Looking for a host and vendors',
+};
+
+export const EVENT_STATUS_TINTS: Record<EventStatus, string> = {
+  confirmed: '#D9EBD3',
+  needsHost: '#FBE9A8',
+  needsHostAndVendors: '#FBE3CE',
 };
 
 export const CATEGORY_LABELS: Record<SpaceCategory, string> = {

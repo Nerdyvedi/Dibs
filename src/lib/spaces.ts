@@ -19,6 +19,11 @@ import { EMPTY_AVAILABILITY, parseLegacyAvailability } from '@/lib/availability'
 import { getDb } from '@/lib/firebase';
 import type { Exclusivity, Space, SpaceAddress, SpaceCategory, SpaceDraft } from '@/types';
 
+/** Two decimal places — roughly a kilometre, and roughly a neighbourhood. */
+function blur(coordinate: number): number {
+  return Math.round(coordinate * 100) / 100;
+}
+
 function toSpace(snapshot: QueryDocumentSnapshot<DocumentData>): Space {
   const data = snapshot.data();
   return {
@@ -29,6 +34,8 @@ function toSpace(snapshot: QueryDocumentSnapshot<DocumentData>): Space {
     // Left undefined when absent rather than defaulted — see the field's note.
     ...(data.exclusivity ? { exclusivity: data.exclusivity as Exclusivity } : {}),
     neighbourhood: data.neighbourhood ?? '',
+    ...(typeof data.approxLat === 'number' ? { approxLat: data.approxLat } : {}),
+    ...(typeof data.approxLng === 'number' ? { approxLng: data.approxLng } : {}),
     city: data.city ?? '',
     capacity: data.capacity ?? 0,
     fee: data.fee ?? { model: 'free' },
@@ -114,6 +121,13 @@ export async function createSpace(
 ): Promise<string> {
   const created = await addDoc(collection(getDb(), 'spaces'), {
     ...draft,
+    // A blurred copy of the private pin, so an organizer can search "near
+    // campus" without the listing publishing anyone's door. Two decimals is
+    // about a kilometre: enough to rank by distance, not enough to find a
+    // house. See Space.approxLat.
+    ...(address?.lat != null && address?.lng != null
+      ? { approxLat: blur(address.lat), approxLng: blur(address.lng) }
+      : {}),
     ownerId: owner.uid,
     owner: {
       id: owner.uid,

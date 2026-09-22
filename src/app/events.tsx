@@ -7,8 +7,9 @@ import { Badge } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Colors, MaxFormWidth, Spacing, StatusTints } from '@/constants/theme';
-import { PROFILE } from '@/data/mock';
+import { EVENT_STATUS_LABELS, EVENT_STATUS_TINTS, PROFILE, VENDOR_LABELS } from '@/data/mock';
 import { usePublicEvents } from '@/hooks/use-events';
+import { eventStatus } from '@/types';
 
 /**
  * What's on, as a secondary surface rather than the front door.
@@ -36,13 +37,23 @@ export default function EventsScreen() {
             <PageNav />
             <Text variant="display">What’s on ✦</Text>
             <Text variant="caption" style={styles.subtitle}>
-              Events organizers have published in {PROFILE.city}.
+              Published in {PROFILE.city}. Some are confirmed; some are still looking for a
+              space, and anyone with one can offer.
             </Text>
           </View>
         }
         renderItem={({ item }) => (
           <Card style={styles.card} onPress={() => router.push(`/event/${item.id}`)}>
             <View style={styles.badges}>
+              {/*
+                First, because it is the thing a reader can act on. An event
+                still looking for a host is an open invitation to anyone with a
+                space; one that is confirmed is an invitation to turn up.
+              */}
+              <Badge
+                label={EVENT_STATUS_LABELS[eventStatus(item)]}
+                tint={EVENT_STATUS_TINTS[eventStatus(item)]}
+              />
               <Badge label={`📅 ${item.date}`} tint={StatusTints.flat} />
               {item.ticketPrice ? <Badge label={item.ticketPrice} /> : <Badge label="Free" tint={StatusTints.approved} />}
             </View>
@@ -50,9 +61,18 @@ export default function EventsScreen() {
               {item.title}
             </Text>
             <Text variant="caption">
-              {item.venueName ? `${item.venueName} · ` : ''}
+              {item.venueName
+                ? `${item.venueName} · `
+                : item.nearLabel
+                  ? `Near ${item.nearLabel} · `
+                  : ''}
               {item.time} · by {item.organizerName}
             </Text>
+            {(item.wantedVendors?.length ?? 0) > 0 && (
+              <Text variant="caption">
+                Also wants: {item.wantedVendors!.map((v) => VENDOR_LABELS[v]).join(', ')}
+              </Text>
+            )}
           </Card>
         )}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
@@ -62,7 +82,7 @@ export default function EventsScreen() {
               <ActivityIndicator color={Colors.ink} />
             ) : (
               <Text variant="body" color={error ? Colors.accent : Colors.inkMuted}>
-                {error ?? 'Nothing published yet. Find a space and run the first one.'}
+                {error ?? 'Nothing published yet. Plan an event and post it — it can go up before you have a venue.'}
               </Text>
             )}
           </View>

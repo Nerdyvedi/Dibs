@@ -47,6 +47,21 @@ export interface Availability {
  */
 export type EventKind = 'party' | 'meeting' | 'workshop' | 'other';
 
+/**
+ * The kinds of help an organizer can ask for alongside a room.
+ *
+ * A provisional list. Its real job right now is evidence: what people ask for
+ * is what tells us which vendors are worth recruiting, and guessing that from
+ * an empty marketplace is how you end up with a directory nobody wanted.
+ */
+export type VendorKind =
+  | 'catering'
+  | 'photography'
+  | 'music'
+  | 'av'
+  | 'furniture'
+  | 'other';
+
 /** A point on the map. Used for the pin a host drops on their own door. */
 export interface LatLng {
   lat: number;
@@ -109,6 +124,18 @@ export interface Space {
   exclusivity?: Exclusivity;
   neighbourhood: string;
   city: string;
+  /**
+   * Roughly where this is, rounded to two decimal places — about a kilometre.
+   * Public, so an organizer can ask for somewhere near campus and have that
+   * mean something.
+   *
+   * Deliberately blunt. The exact pin lives in the private address document
+   * because for a living room or a backyard it *is* someone's home address;
+   * two decimals says "this part of town" and cannot say which door. Absent on
+   * listings created before a pin was asked for.
+   */
+  approxLat?: number;
+  approxLng?: number;
   capacity: number;
   fee: Fee;
   availability: Availability;
@@ -214,6 +241,24 @@ export function counterpartOf(
  */
 export type EventVisibility = 'public' | 'invite';
 
+/** What an event still needs, for the badge on a listing or a profile. */
+export type EventStatus = 'confirmed' | 'needsHost' | 'needsHostAndVendors';
+
+/**
+ * Derived rather than stored.
+ *
+ * A status field can disagree with the thing it describes — an event marked
+ * "confirmed" with no venue attached is a bug that outlives whoever wrote it.
+ * Reading it from what is actually there cannot drift.
+ */
+export function eventStatus(event: {
+  venueId?: string;
+  wantedVendors?: VendorKind[];
+}): EventStatus {
+  if (event.venueId) return 'confirmed';
+  return (event.wantedVendors?.length ?? 0) > 0 ? 'needsHostAndVendors' : 'needsHost';
+}
+
 export interface SpaceEvent {
   id: string;
   title: string;
@@ -237,6 +282,21 @@ export interface SpaceEvent {
   /** YYYY-MM-DD, for sorting and for "what's on this week". */
   dateISO: string;
   time: string;
+
+  /** What is being organized, which decides what kind of room suits it. */
+  kind?: EventKind;
+
+  /**
+   * Where the organizer wants it, for an event that has no venue yet. The
+   * label is what they typed; the coordinates are what "near here" is measured
+   * from. Coarse on purpose — see Space.approxLat.
+   */
+  nearLabel?: string;
+  nearLat?: number;
+  nearLng?: number;
+
+  /** Help wanted besides a room. Absent or empty means none asked for. */
+  wantedVendors?: VendorKind[];
 
   /**
    * The figure the organizer and host agreed on, not the venue's physical
