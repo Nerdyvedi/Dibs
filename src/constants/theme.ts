@@ -33,6 +33,11 @@ export const Colors = {
   accentSoft: '#FBDDD3',
   /** Section eyebrow labels. */
   eyebrow: '#9C3A1E',
+
+  /** Done, confirmed, agreed. The only green in the palette, so it means
+   *  one thing wherever it appears. */
+  success: '#2F7A4F',
+  successSoft: '#D9EBD3',
 } as const;
 
 /**

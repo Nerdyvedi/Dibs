@@ -171,7 +171,7 @@ export default function PlanScreen() {
       // where that waiting is visible with its status on it. The event page
       // would have shown them what a stranger sees, which answers a question
       // they did not ask.
-      router.replace('/profile');
+      router.replace('/profile?posted=1');
     } catch (postError) {
       // Sign-in failures already carry a readable message of their own.
       setError(

@@ -1,9 +1,10 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { EventGallery } from '@/components/event-gallery';
 import { EventProgress } from '@/components/event-progress';
+import { PostedBanner } from '@/components/posted-banner';
 import { InstagramLink } from '@/components/instagram-link';
 import { ProfileEditor } from '@/components/profile-editor';
 
@@ -34,6 +35,9 @@ import { useFavourites } from '@/state/favourites';
  */
 export function ProfileScreen() {
   const router = useRouter();
+  // Set by the planning flow on the way here, so the confirmation belongs to
+  // that arrival and not to the profile itself.
+  const { posted } = useLocalSearchParams<{ posted?: string }>();
   const { user } = useAuth();
   const { favouriteIds } = useFavourites();
   const { data: profile } = useUserProfile(user?.uid);
@@ -77,6 +81,8 @@ export function ProfileScreen() {
 
   return (
     <Screen scroll contentStyle={styles.screen}>
+      {posted ? <PostedBanner /> : null}
+
       <View style={styles.headerRow}>
         <Text variant="display">Your profile</Text>
       </View>

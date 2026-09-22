@@ -28,9 +28,12 @@ export function EventProgress({ event }: EventProgressProps) {
 
   return (
     <View style={styles.panel}>
-      <Text variant="bodyStrong">
-        {done ? 'Your event is ready ✦' : 'Event posted ✦'}
-      </Text>
+      <View style={styles.heading}>
+        <RNText style={styles.tick}>✓</RNText>
+        <Text variant="bodyStrong">
+          {done ? 'Your event is ready' : 'Event posted'}
+        </Text>
+      </View>
       <Text variant="caption">
         {done
           ? 'Everything is in place. Go and run it.'
@@ -44,8 +47,9 @@ export function EventProgress({ event }: EventProgressProps) {
 
           return (
             <View key={stage} style={styles.step}>
+              {/* A tick, not a filled dot: these are things that happened. */}
               <RNText style={[styles.marker, complete ? styles.markerDone : styles.markerTodo]}>
-                {complete ? '●' : '○'}
+                {complete ? '✓' : '○'}
               </RNText>
               <Text
                 variant={active ? 'bodyStrong' : 'body'}
@@ -74,6 +78,15 @@ const styles = StyleSheet.create({
     borderColor: Border.color,
     backgroundColor: Colors.brandSoft,
   },
+  heading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  tick: {
+    fontSize: 15,
+    color: Colors.success,
+  },
   steps: {
     marginTop: Spacing.md,
     gap: Spacing.sm,
@@ -89,7 +102,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   markerDone: {
-    color: Colors.ink,
+    color: Colors.success,
   },
   markerTodo: {
     color: Colors.inkFaint,
