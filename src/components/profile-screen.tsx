@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { EventGallery } from '@/components/event-gallery';
+import { EventProgress } from '@/components/event-progress';
 import { InstagramLink } from '@/components/instagram-link';
 import { ProfileEditor } from '@/components/profile-editor';
 
@@ -205,6 +206,17 @@ export function ProfileScreen() {
                   Wants: {event.wantedVendors!.map((v) => VENDOR_LABELS[v]).join(', ')}
                 </Text>
               )}
+
+              {/*
+                Only while it is still being arranged. Once a venue is fixed
+                the tracker has said what it has to say, and a finished
+                checklist on every past event is clutter.
+              */}
+              {status !== 'confirmed' && (
+                <View style={styles.progress}>
+                  <EventProgress event={event} />
+                </View>
+              )}
             </Card>
           );
         })
@@ -396,5 +408,8 @@ const styles = StyleSheet.create({
   },
   eventTitle: {
     flexShrink: 1,
+  },
+  progress: {
+    marginTop: Spacing.md,
   },
 });

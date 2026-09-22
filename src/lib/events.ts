@@ -46,6 +46,7 @@ function toEvent(snapshot: QueryDocumentSnapshot<DocumentData>): SpaceEvent {
     nearLng: data.nearLng,
     wantedCategories: data.wantedCategories,
     wantedVendors: data.wantedVendors,
+    stage: data.stage,
     capacity: data.capacity ?? 0,
     ticketPrice: data.ticketPrice,
     visibility: (data.visibility ?? 'public') as EventVisibility,

@@ -241,6 +241,59 @@ export function counterpartOf(
  */
 export type EventVisibility = 'public' | 'invite';
 
+/**
+ * How far along organising an event is.
+ *
+ * Advanced by whoever is doing the organising, not by the app — this is a
+ * concierge pipeline, and every step is a human having done something. It is
+ * stored rather than derived for exactly that reason: "reached out to hosts"
+ * is a fact about the world that no amount of reading the database reveals.
+ */
+export type EventStage =
+  | 'posted'
+  | 'shortlisted'
+  | 'contacted'
+  | 'venueFixed'
+  | 'vendorFound'
+  | 'vendorBooked'
+  | 'ready';
+
+/** Every stage, in the order they happen. */
+export const EVENT_STAGES: EventStage[] = [
+  'posted',
+  'shortlisted',
+  'contacted',
+  'venueFixed',
+  'vendorFound',
+  'vendorBooked',
+  'ready',
+];
+
+const VENDOR_STAGES: EventStage[] = ['vendorFound', 'vendorBooked'];
+
+/**
+ * The stages this particular event goes through.
+ *
+ * An event that asked for no vendors never has a vendor found, and showing it
+ * two steps it will never complete makes the whole tracker look stuck.
+ */
+export function stagesFor(event: { wantedVendors?: VendorKind[] }): EventStage[] {
+  const wantsVendors = (event.wantedVendors?.length ?? 0) > 0;
+  return EVENT_STAGES.filter((stage) => wantsVendors || !VENDOR_STAGES.includes(stage));
+}
+
+/** How far along, as a position in that event's own list of stages. */
+export function stageIndex(event: {
+  stage?: EventStage;
+  wantedVendors?: VendorKind[];
+}): number {
+  const stages = stagesFor(event);
+  const found = stages.indexOf(event.stage ?? 'posted');
+  // An unknown or skipped stage counts as the beginning rather than as -1,
+  // which would render the whole tracker as not started.
+  return found === -1 ? 0 : found;
+}
+
 /** What an event still needs, for the badge on a listing or a profile. */
 export type EventStatus = 'confirmed' | 'needsHost' | 'needsHostAndVendors';
 
@@ -314,6 +367,9 @@ export interface SpaceEvent {
 
   /** Help wanted besides a room. Absent or empty means none asked for. */
   wantedVendors?: VendorKind[];
+
+  /** How far along organising it is. Absent means freshly posted. */
+  stage?: EventStage;
 
   /**
    * The figure the organizer and host agreed on, not the venue's physical

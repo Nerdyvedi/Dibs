@@ -9,6 +9,7 @@
 
 import type {
   EventKind,
+  EventStage,
   EventStatus,
   VendorKind,
   Exclusivity,
@@ -66,6 +67,17 @@ export const VENDOR_EMOJI: Record<VendorKind, string> = {
   av: '🎚️',
   furniture: '🪑',
   other: '✨',
+};
+
+/** Said as things that have happened, so a tick means a thing was done. */
+export const EVENT_STAGE_LABELS: Record<EventStage, string> = {
+  posted: 'Event posted',
+  shortlisted: 'Shortlisted hosts',
+  contacted: 'Reached out to hosts',
+  venueFixed: 'Venue fixed',
+  vendorFound: 'Vendor found',
+  vendorBooked: 'Vendor booked',
+  ready: 'Your event is ready',
 };
 
 /** Said from the reader's side: what this event is still missing. */
