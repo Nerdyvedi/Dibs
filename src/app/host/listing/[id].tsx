@@ -12,6 +12,7 @@ import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, MaxFormWidth, Radii, Spacing } from '@/constants/theme';
 import {
+  CATEGORIES,
   CATEGORY_EMOJI,
   CATEGORY_LABELS,
   EXCLUSIVITY_EMOJI,
@@ -47,7 +48,6 @@ import type {
   Weekday,
 } from '@/types';
 
-const CATEGORIES: SpaceCategory[] = ['cafe', 'gallery', 'shop', 'studio', 'lobby', 'backyard'];
 const FEE_MODELS: FeeModel[] = ['free', 'revShare', 'flat'];
 const EXCLUSIVITIES: Exclusivity[] = ['whole', 'room', 'corner'];
 

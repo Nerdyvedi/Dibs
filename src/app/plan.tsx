@@ -17,6 +17,7 @@ import { formatDuration, formatTime, formatWindow, START_TIMES } from '@/lib/tim
 import { Text } from '@/components/ui/text';
 import { Border, Colors, MaxFormWidth, Radii, Spacing } from '@/constants/theme';
 import {
+  CATEGORIES,
   CATEGORY_EMOJI,
   CATEGORY_LABELS,
   EVENT_KIND_BLURBS,
@@ -41,7 +42,6 @@ import {
 const KINDS: EventKind[] = ['party', 'meeting', 'workshop', 'other'];
 const VENDORS: VendorKind[] = ['catering', 'photography', 'music', 'av', 'furniture', 'other'];
 const STEPS = ['What', 'Venue', 'Where', 'When', 'Help', 'Post'] as const;
-const CATEGORIES: SpaceCategory[] = ['cafe', 'gallery', 'shop', 'studio', 'lobby', 'backyard'];
 
 const DEFAULT_HEADCOUNT = 20;
 /** Long enough for most things, short enough that nobody over-books a room. */

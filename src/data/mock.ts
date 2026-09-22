@@ -93,13 +93,40 @@ export const EVENT_STATUS_TINTS: Record<EventStatus, string> = {
   needsHostAndVendors: '#FBE3CE',
 };
 
+/**
+ * One list, used everywhere a category is offered.
+ *
+ * It was three hardcoded copies in three screens, which is how a list grows
+ * in two places and not the third.
+ */
+export const CATEGORIES: SpaceCategory[] = [
+  'restaurant',
+  'bar',
+  'cafe',
+  'hall',
+  'rooftop',
+  'openSpace',
+  'backyard',
+  'gallery',
+  'studio',
+  'warehouse',
+  'shop',
+  'lobby',
+];
+
 export const CATEGORY_LABELS: Record<SpaceCategory, string> = {
   cafe: 'Café',
+  restaurant: 'Restaurant',
+  bar: 'Bar or pub',
   gallery: 'Gallery',
   shop: 'Shop',
   studio: 'Studio',
+  hall: 'Hall or function room',
+  rooftop: 'Rooftop',
+  warehouse: 'Warehouse or loft',
   lobby: 'Lobby',
   backyard: 'Backyard',
+  openSpace: 'Park or open space',
 };
 
 /**
@@ -128,11 +155,17 @@ export const EXCLUSIVITY_EMOJI: Record<Exclusivity, string> = {
 
 export const CATEGORY_EMOJI: Record<SpaceCategory, string> = {
   cafe: '☕️',
+  restaurant: '🍽️',
+  bar: '🍻',
   gallery: '🎨',
   shop: '🛍️',
   studio: '🌿',
+  hall: '🎪',
+  rooftop: '🌆',
+  warehouse: '🏭',
   lobby: '🏛️',
   backyard: '🌳',
+  openSpace: '🏞️',
 };
 
 export const FEE_LABELS: Record<FeeModel, string> = {

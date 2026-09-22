@@ -8,6 +8,8 @@
 
 import { Platform } from 'react-native';
 
+import type { SpaceCategory } from '@/types';
+
 export const Colors = {
   /** Page canvas. */
   background: '#FDF2E5',
@@ -33,15 +35,27 @@ export const Colors = {
   eyebrow: '#9C3A1E',
 } as const;
 
-/** Pastel fills keyed by space category. */
-export const CategoryTints = {
+/**
+ * Pastel fills keyed by space category.
+ *
+ * Typed as a complete record on purpose: adding a category without a tint
+ * should be a compile error rather than an undefined colour discovered on a
+ * card somewhere.
+ */
+export const CategoryTints: Record<SpaceCategory, string> = {
   cafe: '#FCF3D2',
+  restaurant: '#FBE0D8',
+  bar: '#F6E3C0',
   gallery: '#F9E1EF',
   shop: '#FBE3CE',
   studio: '#E1EFD9',
+  hall: '#EDE0F7',
+  rooftop: '#DCE8F6',
+  warehouse: '#E6E4E0',
   lobby: '#E0EAF8',
   backyard: '#E7E1F7',
-} as const;
+  openSpace: '#DCEFD6',
+};
 
 /** Fills for the three fee models and for request/thread status. */
 export const StatusTints = {

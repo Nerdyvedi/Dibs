@@ -1,6 +1,26 @@
 /** Domain model for Dibs. Mirrors the Firestore shape planned for step 2. */
 
-export type SpaceCategory = 'cafe' | 'gallery' | 'shop' | 'studio' | 'lobby' | 'backyard';
+/**
+ * The kinds of place an event can happen in.
+ *
+ * Wider than a venue directory would be, because supply here is not only
+ * businesses: a backyard and a living room are as much a venue as a bar. The
+ * list grew when it turned out most parties happen in restaurants, bars and
+ * outdoors, none of which it originally had.
+ */
+export type SpaceCategory =
+  | 'cafe'
+  | 'restaurant'
+  | 'bar'
+  | 'gallery'
+  | 'shop'
+  | 'studio'
+  | 'hall'
+  | 'rooftop'
+  | 'warehouse'
+  | 'lobby'
+  | 'backyard'
+  | 'openSpace';
 
 /**
  * The three financial arrangements a space can offer. Collapsing money talk
