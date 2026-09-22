@@ -42,6 +42,7 @@ function toEvent(snapshot: QueryDocumentSnapshot<DocumentData>): SpaceEvent {
     nearLabel: data.nearLabel,
     nearLat: data.nearLat,
     nearLng: data.nearLng,
+    wantedCategories: data.wantedCategories,
     wantedVendors: data.wantedVendors,
     capacity: data.capacity ?? 0,
     ticketPrice: data.ticketPrice,

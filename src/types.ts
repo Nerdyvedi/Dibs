@@ -295,6 +295,13 @@ export interface SpaceEvent {
   nearLat?: number;
   nearLng?: number;
 
+  /**
+   * The kinds of place that would suit. Empty or absent means no preference —
+   * which is different from wanting all of them, and reads that way to a host
+   * deciding whether an event is for their room.
+   */
+  wantedCategories?: SpaceCategory[];
+
   /** Help wanted besides a room. Absent or empty means none asked for. */
   wantedVendors?: VendorKind[];
 

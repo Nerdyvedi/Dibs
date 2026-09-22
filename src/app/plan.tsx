@@ -1,11 +1,10 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AddressAutocomplete } from '@/components/address-autocomplete';
 import { PageNav } from '@/components/page-nav';
 import { PinMap } from '@/components/pin-map';
-import { SpaceCard } from '@/components/space-card';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DatePicker, toISODate } from '@/components/ui/date-picker';
@@ -17,6 +16,8 @@ import { Stepper } from '@/components/ui/stepper';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, MaxFormWidth, Radii, Spacing } from '@/constants/theme';
 import {
+  CATEGORY_EMOJI,
+  CATEGORY_LABELS,
   EVENT_KIND_BLURBS,
   EVENT_KIND_EMOJI,
   EVENT_KIND_LABELS,
@@ -26,22 +27,25 @@ import {
   VENDOR_EMOJI,
   VENDOR_LABELS,
 } from '@/data/mock';
-import { useSpaces } from '@/hooks/use-spaces';
 import { TIME_SLOTS, TIME_SLOT_LABELS } from '@/lib/availability';
-import { describeDistance, distanceKm } from '@/lib/distance';
 import { createEvent } from '@/lib/events';
 import { useAuth } from '@/state/auth';
-import { eventStatus, type EventKind, type LatLng, type TimeSlot, type VendorKind, type Weekday } from '@/types';
+import {
+  eventStatus,
+  type EventKind,
+  type LatLng,
+  type SpaceCategory,
+  type TimeSlot,
+  type VendorKind,
+} from '@/types';
 
 const KINDS: EventKind[] = ['party', 'meeting', 'workshop', 'other'];
 const VENDORS: VendorKind[] = ['catering', 'photography', 'music', 'av', 'furniture', 'other'];
-const STEPS = ['What', 'Where', 'When', 'Help', 'Matches', 'Post'] as const;
+const STEPS = ['What', 'Venue', 'Where', 'When', 'Help', 'Post'] as const;
+const CATEGORIES: SpaceCategory[] = ['cafe', 'gallery', 'shop', 'studio', 'lobby', 'backyard'];
 
 const DEFAULT_HEADCOUNT = 20;
 const HEADCOUNT_STEP = 5;
-
-/** JS numbers the week from Sunday; our Weekday type does not. */
-const WEEKDAY_BY_INDEX: Weekday[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 function formatDate(date: Date): string {
   return date.toLocaleDateString(undefined, {
@@ -72,6 +76,8 @@ export default function PlanScreen() {
   const [kind, setKind] = useState<EventKind | null>(initialKind);
   const [step, setStep] = useState(initialKind ? 1 : 0);
 
+  const [categories, setCategories] = useState<SpaceCategory[]>([]);
+
   const [nearLabel, setNearLabel] = useState('');
   const [nearPin, setNearPin] = useState<LatLng | null>(null);
 
@@ -86,38 +92,13 @@ export default function PlanScreen() {
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { data: allSpaces, loading } = useSpaces(PROFILE.city);
-
-  /**
-   * Places that could actually take this, nearest first.
-   *
-   * Capacity is a hard exclusion: a host's number is a ceiling, so a room too
-   * small is not a worse match, it is not a match. The chosen day is checked
-   * against the days a listing says it can host. Distance only sorts — a
-   * listing without a coarse coordinate is ranked last rather than dropped,
-   * since missing data is not the same as being far away.
-   */
-  const matches = useMemo(() => {
-    const weekday = date ? WEEKDAY_BY_INDEX[date.getDay()] : null;
-
-    return allSpaces
-      .filter((space) => space.capacity >= headcount)
-      .filter((space) => {
-        if (!weekday) return true;
-        const days = space.availability?.days ?? [];
-        return days.length === 0 || days.includes(weekday);
-      })
-      .map((space) => ({
-        space,
-        km:
-          nearPin && space.approxLat != null && space.approxLng != null
-            ? distanceKm(nearPin, { lat: space.approxLat, lng: space.approxLng })
-            : null,
-      }))
-      .sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity));
-  }, [allSpaces, headcount, date, nearPin]);
-
   const status = eventStatus({ wantedVendors });
+
+  function toggleCategory(value: SpaceCategory) {
+    setCategories((current) =>
+      current.includes(value) ? current.filter((c) => c !== value) : [...current, value],
+    );
+  }
 
   function toggleVendor(value: VendorKind) {
     setWantedVendors((current) =>
@@ -127,7 +108,7 @@ export default function PlanScreen() {
 
   function blockingIssue(): string | null {
     if (step === 0 && !kind) return 'Pick what you’re organizing.';
-    if (step === 2 && !date) return 'Pick the date.';
+    if (step === 3 && !date) return 'Pick the date.';
     if (step === 5 && !title.trim()) return 'Give your event a name.';
     return null;
   }
@@ -172,6 +153,7 @@ export default function PlanScreen() {
         ...(kind ? { kind } : {}),
         ...(nearLabel.trim() ? { nearLabel: nearLabel.trim() } : {}),
         ...(nearPin ? { nearLat: nearPin.lat, nearLng: nearPin.lng } : {}),
+        ...(categories.length > 0 ? { wantedCategories: categories } : {}),
         ...(wantedVendors.length > 0 ? { wantedVendors } : {}),
         capacity: headcount,
         visibility: 'public',
@@ -226,6 +208,27 @@ export default function PlanScreen() {
 
       {step === 1 && (
         <Step
+          title="What kind of place?"
+          blurb="Pick any that would suit. Leave it empty and we will show you everything.">
+          <View style={styles.pills}>
+            {CATEGORIES.map((value) => (
+              <Pill
+                key={value}
+                label={`${CATEGORY_EMOJI[value]} ${CATEGORY_LABELS[value]}`}
+                selected={categories.includes(value)}
+                onPress={() => toggleCategory(value)}
+              />
+            ))}
+          </View>
+          <Text variant="caption" style={styles.gap}>
+            It also tells a host whether your event is for their room, which is most of whether
+            they answer.
+          </Text>
+        </Step>
+      )}
+
+      {step === 2 && (
+        <Step
           title="Where should it be near?"
           blurb="A corner, a campus building, your own address — anything to measure from. We show the closest places first.">
           <Card style={styles.card}>
@@ -246,7 +249,7 @@ export default function PlanScreen() {
         </Step>
       )}
 
-      {step === 2 && (
+      {step === 3 && (
         <Step title="When, and how many?" blurb="The date is the thing a host has to say yes to.">
           <Card style={styles.card}>
             <Text variant="eyebrow" color={Colors.inkFaint}>
@@ -284,7 +287,7 @@ export default function PlanScreen() {
         </Step>
       )}
 
-      {step === 3 && (
+      {step === 4 && (
         <Step
           title="Need anything besides a room?"
           blurb="Only what you actually want help with. Leave it empty if you have it covered.">
@@ -305,49 +308,13 @@ export default function PlanScreen() {
         </Step>
       )}
 
-      {step === 4 && (
-        <Step
-          title="Places that fit ✦"
-          blurb={`${kind ? EVENT_KIND_LABELS[kind] : 'Event'} for ${headcount}${
-            date ? ` on ${formatDate(date)}` : ''
-          }`}>
-          {loading ? (
-            <ActivityIndicator color={Colors.ink} style={styles.spinner} />
-          ) : matches.length === 0 ? (
-            <Card style={styles.card} flat>
-              <Text variant="body" color={Colors.inkMuted}>
-                Nothing on here fits that yet. You can still post the event and let a host come
-                to you — which is the more useful outcome anyway, because it tells us what we are
-                missing.
-              </Text>
-            </Card>
-          ) : (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.strip}>
-              {matches.slice(0, 8).map(({ space, km }) => (
-                <View key={space.id} style={styles.match}>
-                  <SpaceCard space={space} onPress={() => router.push(`/space/${space.id}`)} />
-                  {km != null && (
-                    <Text variant="caption" style={styles.distance}>
-                      📍 {describeDistance(km)}
-                    </Text>
-                  )}
-                </View>
-              ))}
-            </ScrollView>
-          )}
-        </Step>
-      )}
-
       {step === 5 && (
         <Step
-          title="Post it and let hosts come to you"
+          title="Post it and let us organise it for you"
           blurb={
             user
-              ? 'It goes up as looking for a host. Anyone with a space can see it and offer.'
-              : 'It goes up as looking for a host. You will sign in first — nothing you have filled in is lost.'
+              ? 'It goes up as looking for a host. We go and find you the space — and you will see offers here as they come in.'
+              : 'It goes up as looking for a host and we go and find you the space. You will sign in first — nothing you have filled in is lost.'
           }>
           <Card style={styles.card}>
             <Field
@@ -371,6 +338,11 @@ export default function PlanScreen() {
                 {date ? formatDate(date) : 'No date'} · up to {headcount}
                 {nearLabel.trim() ? ` · near ${nearLabel.trim()}` : ''}
               </Text>
+              {categories.length > 0 && (
+                <Text variant="caption">
+                  Looking for: {categories.map((c) => CATEGORY_LABELS[c]).join(', ')}
+                </Text>
+              )}
               {wantedVendors.length > 0 && (
                 <Text variant="caption">
                   Also wants: {wantedVendors.map((v) => VENDOR_LABELS[v]).join(', ')}
@@ -472,9 +444,6 @@ const styles = StyleSheet.create({
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   gap: { marginTop: Spacing.md },
   multiline: { minHeight: 90, textAlignVertical: 'top' },
-  strip: { gap: Spacing.md, paddingRight: Spacing.lg },
-  match: { width: 260, gap: Spacing.xs },
-  distance: { paddingHorizontal: Spacing.xs },
   summary: { gap: Spacing.xs, marginTop: Spacing.sm },
   error: { marginTop: Spacing.lg },
   actions: { flexDirection: 'row', gap: Spacing.md, marginTop: Spacing.xl },

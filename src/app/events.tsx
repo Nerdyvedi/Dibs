@@ -7,7 +7,13 @@ import { Badge } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Colors, MaxFormWidth, Spacing, StatusTints } from '@/constants/theme';
-import { EVENT_STATUS_LABELS, EVENT_STATUS_TINTS, PROFILE, VENDOR_LABELS } from '@/data/mock';
+import {
+  CATEGORY_LABELS,
+  EVENT_STATUS_LABELS,
+  EVENT_STATUS_TINTS,
+  PROFILE,
+  VENDOR_LABELS,
+} from '@/data/mock';
 import { usePublicEvents } from '@/hooks/use-events';
 import { eventStatus } from '@/types';
 
@@ -68,6 +74,11 @@ export default function EventsScreen() {
                   : ''}
               {item.time} · by {item.organizerName}
             </Text>
+            {(item.wantedCategories?.length ?? 0) > 0 && (
+              <Text variant="caption">
+                Wants a {item.wantedCategories!.map((c) => CATEGORY_LABELS[c].toLowerCase()).join(' or ')}
+              </Text>
+            )}
             {(item.wantedVendors?.length ?? 0) > 0 && (
               <Text variant="caption">
                 Also wants: {item.wantedVendors!.map((v) => VENDOR_LABELS[v]).join(', ')}
