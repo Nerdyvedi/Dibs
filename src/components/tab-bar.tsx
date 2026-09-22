@@ -21,7 +21,8 @@ import { useIsWide } from '@/hooks/use-breakpoint';
 /** Glyph per route. Emoji rather than an icon font: the icon libraries need
  *  native font linking, which would cost Expo Go support. */
 const GLYPHS: Record<string, string> = {
-  index: '🔍',
+  index: '✦',
+  spaces: '🔍',
   messages: '💬',
   profile: '🙂',
 };

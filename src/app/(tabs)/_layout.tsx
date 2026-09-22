@@ -26,7 +26,8 @@ export default function TabsLayout() {
         tabBarPosition: 'top',
       }}
       tabBar={(props) => <TabBar {...props} actions={<HeaderActions />} />}>
-      <Tabs.Screen name="index" options={{ title: 'Spaces' }} />
+      <Tabs.Screen name="index" options={{ title: 'Plan' }} />
+      <Tabs.Screen name="spaces" options={{ title: 'Browse spaces' }} />
       {/*
         Nothing here for someone signed out: no conversations, and no profile.
         Signing in was a tab titled "Sign in", which spent the most prominent

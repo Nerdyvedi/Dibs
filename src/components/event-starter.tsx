@@ -19,6 +19,10 @@ const KINDS: EventKind[] = ['party', 'meeting', 'workshop', 'other'];
  *
  * Asking here rather than behind a button means the flow starts with something
  * already answered, which is the cheapest possible first step.
+ *
+ * No "just browse" escape hatch: that is what the Browse spaces tab is, and a
+ * second link to it from inside this card read as another way into the flow
+ * rather than a way out of it.
  */
 export function EventStarter() {
   const router = useRouter();
@@ -40,17 +44,6 @@ export function EventStarter() {
           </Pressable>
         ))}
       </View>
-
-      {/* For anyone who would rather just look around than be asked. */}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/plan')}
-        hitSlop={8}
-        style={styles.skip}>
-        <Text variant="label" color={Colors.eyebrow}>
-          Not sure yet — show me what's out there →
-        </Text>
-      </Pressable>
     </View>
   );
 }
@@ -88,8 +81,5 @@ const styles = StyleSheet.create({
   },
   glyph: {
     fontSize: 26,
-  },
-  skip: {
-    alignSelf: 'flex-start',
   },
 });
