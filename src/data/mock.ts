@@ -7,7 +7,15 @@
  * once the listing research is done.
  */
 
-import type { Exclusivity, FeeModel, Profile, Space, SpaceAddress, SpaceCategory } from '@/types';
+import type {
+  EventKind,
+  Exclusivity,
+  FeeModel,
+  Profile,
+  Space,
+  SpaceAddress,
+  SpaceCategory,
+} from '@/types';
 
 /**
  * A listing before it reaches Firestore. `ownerId` is assigned at seed time
@@ -16,6 +24,28 @@ import type { Exclusivity, FeeModel, Profile, Space, SpaceAddress, SpaceCategory
 export type SeedSpace = Omit<Space, 'ownerId' | 'photos' | 'bookedDates'> & {
   /** Written to the space's private subcollection, not onto the listing. */
   address: SpaceAddress;
+};
+
+export const EVENT_KIND_LABELS: Record<EventKind, string> = {
+  party: 'Party',
+  meeting: 'Meeting',
+  workshop: 'Workshop',
+  other: 'Something else',
+};
+
+export const EVENT_KIND_EMOJI: Record<EventKind, string> = {
+  party: '🥂',
+  meeting: '🗂️',
+  workshop: '🎨',
+  other: '✨',
+};
+
+/** What each kind tends to need, so the question does some work. */
+export const EVENT_KIND_BLURBS: Record<EventKind, string> = {
+  party: 'Birthdays, launches, socials — somewhere that can be loud.',
+  meeting: 'Club meetings and talks — somewhere people can hear each other.',
+  workshop: 'Making things, hands on — tables, and mess you can clean up.',
+  other: 'Tell us what you have in mind.',
 };
 
 export const CATEGORY_LABELS: Record<SpaceCategory, string> = {

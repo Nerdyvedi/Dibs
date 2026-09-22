@@ -38,6 +38,15 @@ export interface Availability {
   slots: TimeSlot[];
 }
 
+/**
+ * What someone is organizing, asked first because it is the question they
+ * arrive with — and because the answer narrows everything after it.
+ *
+ * Four options rather than a taxonomy: a party and a workshop want different
+ * rooms, and anything finer is a guess we have no evidence for yet.
+ */
+export type EventKind = 'party' | 'meeting' | 'workshop' | 'other';
+
 /** A point on the map. Used for the pin a host drops on their own door. */
 export interface LatLng {
   lat: number;

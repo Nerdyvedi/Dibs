@@ -1,19 +1,15 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
 
-import { FilterSheet, type SearchFacet } from '@/components/filter-sheet';
-import { SearchBar } from '@/components/search-bar';
+import { EventStarter } from '@/components/event-starter';
 import { Card } from '@/components/ui/card';
 import { SpaceCard } from '@/components/space-card';
-import { Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing } from '@/constants/theme';
@@ -21,21 +17,12 @@ import { PROFILE } from '@/data/mock';
 import { useGridColumns } from '@/hooks/use-breakpoint';
 import { useSpaces } from '@/hooks/use-spaces';
 import { firebaseTarget } from '@/lib/firebase';
-import { matchesAvailability } from '@/lib/availability';
 import { useFavourites } from '@/state/favourites';
-import type { SpaceCategory, TimeSlot, Weekday } from '@/types';
 
 export default function FindASpaceScreen() {
   const router = useRouter();
   const { isFavourite, toggleFavourite } = useFavourites();
   const columns = useGridColumns();
-
-  const [category, setCategory] = useState<SpaceCategory | null>(null);
-  const [neighbourhood, setNeighbourhood] = useState<string | null>(null);
-  const [days, setDays] = useState<Weekday[]>([]);
-  const [slots, setSlots] = useState<TimeSlot[]>([]);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [facet, setFacet] = useState<SearchFacet>('where');
 
   const { data: allSpaces, loading, error, fromCache } = useSpaces(PROFILE.city);
 
@@ -43,41 +30,9 @@ export default function FindASpaceScreen() {
   // that the city has no spaces. Saying "nothing here" would be a lie.
   const offline = fromCache && allSpaces.length === 0;
 
-  // Neighbourhoods come from the listings that exist rather than a fixed list,
-  // so the filter never offers an area with nothing in it.
-  const neighbourhoods = useMemo(
-    () => [...new Set(allSpaces.map((space) => space.neighbourhood))].sort(),
-    [allSpaces],
-  );
-
-  const spaces = useMemo(
-    () =>
-      allSpaces.filter((space) => {
-        if (category && space.category !== category) return false;
-        if (neighbourhood && space.neighbourhood !== neighbourhood) return false;
-        return matchesAvailability(space.availability, days, slots);
-      }),
-    [allSpaces, category, neighbourhood, days, slots],
-  );
-
-  function toggle<T>(list: T[], value: T): T[] {
-    return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
-  }
-
-  const hasSearch =
-    Boolean(category) || Boolean(neighbourhood) || days.length > 0 || slots.length > 0;
-
-  function clearFilters() {
-    setCategory(null);
-    setNeighbourhood(null);
-    setDays([]);
-    setSlots([]);
-  }
-
-  function openSearch(next: SearchFacet) {
-    setFacet(next);
-    setFiltersOpen(true);
-  }
+  // Narrowing happens in the planning flow now, so this is the whole list —
+  // browsing, for someone who would rather scroll than be asked questions.
+  const spaces = allSpaces;
 
   return (
     <Screen>
@@ -93,7 +48,7 @@ export default function FindASpaceScreen() {
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text variant="display">Got an event? We’ve got the space. ✦</Text>
+            <Text variant="display">Got an event? We’ve got you covered. ✦</Text>
 
             {/*
               The count used to live here — "9 places in Philadelphia that lend
@@ -112,27 +67,16 @@ export default function FindASpaceScreen() {
               </Text>
             )}
 
+            {/*
+              Where / When / What used to sit here. It asked someone to
+              describe a room, which is not what they know — they know what
+              they are throwing. One tap on "party" narrows the room, the day
+              and the headcount at once, and it starts the planning flow with
+              its first question already answered.
+            */}
             <View style={styles.search}>
-              <SearchBar
-                neighbourhood={neighbourhood}
-                days={days}
-                slots={slots}
-                category={category}
-                onOpen={openSearch}
-              />
+              <EventStarter />
             </View>
-
-            {hasSearch && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={clearFilters}
-                hitSlop={8}
-                style={styles.clear}>
-                <Text variant="label" color={Colors.eyebrow}>
-                  Clear search
-                </Text>
-              </Pressable>
-            )}
           </View>
         }
         renderItem={({ item }) => (
@@ -198,22 +142,6 @@ export default function FindASpaceScreen() {
         }
       />
 
-      <FilterSheet
-        visible={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        focus={facet}
-        category={category}
-        onCategory={setCategory}
-        neighbourhoods={neighbourhoods}
-        neighbourhood={neighbourhood}
-        onNeighbourhood={setNeighbourhood}
-        days={days}
-        onToggleDay={(day) => setDays((current) => toggle(current, day))}
-        slots={slots}
-        onToggleSlot={(slot) => setSlots((current) => toggle(current, slot))}
-        resultCount={spaces.length}
-        onClear={clearFilters}
-      />
     </Screen>
   );
 }
@@ -235,10 +163,6 @@ const styles = StyleSheet.create({
   // the heading whenever the page has finished loading.
   search: {
     marginTop: Spacing.lg,
-  },
-  clear: {
-    alignSelf: 'flex-start',
-    paddingTop: Spacing.md,
   },
   footer: {
     paddingTop: Spacing.xxl,

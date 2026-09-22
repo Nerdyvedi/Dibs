@@ -98,6 +98,7 @@ function RootNavigator() {
       <Stack.Screen name="space/[id]" options={{ title: 'Space' }} />
       <Stack.Screen name="event/[id]" options={{ title: 'Event' }} />
       <Stack.Screen name="events" options={{ title: 'What’s on' }} />
+      <Stack.Screen name="plan" options={{ title: 'Plan your event' }} />
       <Stack.Screen name="help" options={{ title: 'Help centre' }} />
       <Stack.Screen name="refer" options={{ title: 'Refer a venue' }} />
       {/*
