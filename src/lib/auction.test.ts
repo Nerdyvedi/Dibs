@@ -2,7 +2,15 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { formatCents, parseDollarsToCents } from './money.ts';
-import { SNIPE_WINDOW_MINUTES, extendedEnd, lotStatus, minimumBidCents } from '../types.ts';
+import {
+  PAYMENT_WINDOW_HOURS,
+  SNIPE_WINDOW_MINUTES,
+  biddingOpen,
+  extendedEnd,
+  lotStatus,
+  minimumBidCents,
+  paymentDeadline,
+} from '../types.ts';
 import type { Lot } from '../types.ts';
 
 function lot(overrides: Partial<Lot> = {}): Lot {
@@ -156,5 +164,50 @@ describe('extendedEnd', () => {
     // reached, but a function that can shorten an auction is a trap.
     const now = new Date('2026-01-01T00:10:00Z');
     assert.ok(extendedEnd(ends, now) >= ends);
+  });
+});
+
+describe('biddingOpen', () => {
+  const ends = new Date('2026-01-01T00:00:00Z');
+  const before = new Date('2025-12-31T23:00:00Z');
+  const after = new Date('2026-01-01T01:00:00Z');
+
+  it('needs the listing approved as well as the clock running', () => {
+    assert.equal(biddingOpen({ state: 'live', endsAt: ends }, before), true);
+    assert.equal(biddingOpen({ state: 'pending', endsAt: ends }, before), false);
+    assert.equal(biddingOpen({ state: 'rejected', endsAt: ends }, before), false);
+  });
+
+  it('is closed once the deadline passes, however approved', () => {
+    assert.equal(biddingOpen({ state: 'live', endsAt: ends }, after), false);
+  });
+
+  it('is closed in every settled state', () => {
+    for (const state of ['awaitingPayment', 'sold', 'unsold'] as const) {
+      assert.equal(biddingOpen({ state, endsAt: ends }, before), false);
+    }
+  });
+
+  it('treats a lot written before approval existed as live', () => {
+    // Back-compat: absent state must not silently close older lots.
+    assert.equal(biddingOpen({ endsAt: ends }, before), true);
+  });
+
+  it('is closed with no deadline at all', () => {
+    assert.equal(biddingOpen({ state: 'live', endsAt: null }, before), false);
+  });
+});
+
+describe('paymentDeadline', () => {
+  it('is 24 hours out', () => {
+    const from = new Date('2026-01-01T00:00:00Z');
+    assert.equal(paymentDeadline(from).toISOString(), '2026-01-02T00:00:00.000Z');
+    assert.equal(PAYMENT_WINDOW_HOURS, 24);
+  });
+});
+
+describe('the anti-snipe window', () => {
+  it('is two minutes, as the spec says', () => {
+    assert.equal(SNIPE_WINDOW_MINUTES, 2);
   });
 });

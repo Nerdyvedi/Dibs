@@ -14,7 +14,15 @@ import {
 } from 'firebase/firestore';
 
 import { getDb } from '@/lib/firebase';
-import { extendedEnd, minimumBidCents, type Bid, type Cents, type Lot, type LotDraft } from '@/types';
+import {
+  biddingOpen,
+  extendedEnd,
+  minimumBidCents,
+  type Bid,
+  type Cents,
+  type Lot,
+  type LotDraft,
+} from '@/types';
 
 function toDate(value: unknown): Date | null {
   return value && typeof value === 'object' && 'toDate' in value
@@ -43,6 +51,12 @@ function toLot(snapshot: QueryDocumentSnapshot<DocumentData>): Lot {
     highestBidderId: data.highestBidderId,
     highestBidderName: data.highestBidderName,
     bidCount: data.bidCount ?? 0,
+    state: data.state,
+    settlement: data.settlement
+      ? { ...data.settlement, dueAt: toDate(data.settlement.dueAt) }
+      : undefined,
+    fulfilment: data.fulfilment,
+    payTo: data.payTo,
     threadId: data.threadId,
     createdAt: toDate(data.createdAt),
   };
@@ -156,6 +170,9 @@ export async function createLot(
     photos: [],
     highestCents: 0,
     bidCount: 0,
+    // Every listing joins the queue. The rules enforce this too — it is
+    // the difference between review and decoration.
+    state: 'pending',
     createdAt: serverTimestamp(),
   });
   return created.id;
@@ -189,7 +206,8 @@ export async function placeBid(
   amountCents: Cents,
 ): Promise<void> {
   if (!lot.endsAt) throw new BidRejected('This lot has no closing time yet.');
-  if (new Date() >= lot.endsAt) throw new BidRejected('Bidding has closed on this lot.');
+  if (lot.state === 'pending') throw new BidRejected('This listing is still being reviewed.');
+  if (!biddingOpen(lot)) throw new BidRejected('Bidding has closed on this lot.');
   if (lot.artistId === bidder.uid) throw new BidRejected('You cannot bid on your own work.');
 
   const minimum = minimumBidCents(lot);

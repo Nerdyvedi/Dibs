@@ -12,7 +12,7 @@ import { formatRemaining } from '@/lib/countdown';
 import { BidRejected, placeBid } from '@/lib/lots';
 import { formatCents, parseDollarsToCents } from '@/lib/money';
 import { useAuth } from '@/state/auth';
-import { SNIPE_WINDOW_MINUTES, lotStatus, minimumBidCents, type Lot } from '@/types';
+import { SNIPE_WINDOW_MINUTES, biddingOpen, lotStatus, minimumBidCents, type Lot } from '@/types';
 
 type Tab = 'work' | 'artist' | 'history';
 
@@ -31,7 +31,9 @@ export function ArtfulLot({ lot }: { lot: Lot }) {
   const { data: bids } = useBids(isDemoLot(lot) ? undefined : lot.id);
 
   const status = lotStatus(lot, now);
-  const open = status === 'open';
+  // Approval and the clock, not just the clock: a listing still in the
+  // review queue has a future deadline and must not take bids.
+  const open = biddingOpen(lot, now);
   const minimum = minimumBidCents(lot);
   const demo = isDemoLot(lot);
   const palette = demoPalette(lot);
@@ -180,7 +182,11 @@ export function ArtfulLot({ lot }: { lot: Lot }) {
         </View>
 
         <View style={styles.right}>
-          {open ? (
+          {lot.state === 'pending' ? (
+            <View style={[styles.liveTag, styles.endedTag]}>
+              <RNText style={[styles.liveLabel, styles.endedLabel]}>IN REVIEW</RNText>
+            </View>
+          ) : open ? (
             <View style={styles.liveTag}>
               <View style={styles.liveDot} />
               <RNText style={styles.liveLabel}>LIVE AUCTION</RNText>
@@ -188,7 +194,15 @@ export function ArtfulLot({ lot }: { lot: Lot }) {
           ) : (
             <View style={[styles.liveTag, styles.endedTag]}>
               <RNText style={[styles.liveLabel, styles.endedLabel]}>
-                {status === 'sold' ? 'SOLD' : status === 'reserveNotMet' ? 'RESERVE NOT MET' : 'ENDED'}
+                {lot.state === 'sold'
+                  ? 'SOLD'
+                  : lot.state === 'awaitingPayment'
+                    ? 'AWAITING PAYMENT'
+                    : lot.state === 'rejected'
+                      ? 'NOT LISTED'
+                      : status === 'reserveNotMet'
+                        ? 'RESERVE NOT MET'
+                        : 'ENDED'}
               </RNText>
             </View>
           )}

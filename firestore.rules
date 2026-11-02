@@ -30,6 +30,44 @@ service cloud.firestore {
       return !request.resource.data.keys().hasAny(['admin', 'verified']);
     }
 
+    // Permission to bid, checked from the bids rule below. Absent or
+    // unapproved means no.
+    function approvedBidder() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/bidders/$(uid()))
+        && get(/databases/$(database)/documents/bidders/$(uid())).data.status == 'approved';
+    }
+
+    // Applications to bid.
+    //
+    // Unlike a lot, this is not public: it holds an email address and a
+    // phone number. Readable by the person it belongs to and by us,
+    // nobody else — a world-readable copy of every bidder's contact
+    // details is the kind of thing you only notice after it leaks.
+    //
+    // A client may apply. A client may never approve itself, which is
+    // the whole point of the invitation model, so `status` is writable
+    // only by an admin.
+    match /bidders/{bidderId} {
+      allow read: if (signedIn() && uid() == bidderId) || isAdmin();
+
+      allow create: if signedIn()
+        && uid() == bidderId
+        && request.resource.data.status == 'requested'
+        && request.resource.data.name is string
+        && request.resource.data.email is string
+        && request.resource.data.phone is string
+        && request.resource.data.requestedAt == request.time;
+
+      // Correcting your own details is fine; promoting yourself is not.
+      allow update: if isAdmin()
+        || (signedIn()
+            && uid() == bidderId
+            && request.resource.data.status == resource.data.status);
+
+      allow delete: if isAdmin();
+    }
+
     // Profile. "Public-facing" within the marketplace, not on the open web:
     // readable by any signed-in user so a host can see who is asking for their
     // space, but a bio, a handle and photos of someone's events are not left
@@ -209,11 +247,18 @@ service cloud.firestore {
         && request.resource.data.incrementCents > 0
         // A lot cannot be born with bids on it.
         && request.resource.data.highestCents == 0
-        && request.resource.data.bidCount == 0;
+        && request.resource.data.bidCount == 0
+        // Nor approved. Every listing starts in the queue; an artist who
+        // could create one already `live` has approved their own work,
+        // and the review step would be decoration.
+        && request.resource.data.state == 'pending';
 
       // The artist may edit their own lot, and a bidder may install a new
       // high. Nothing else touches it.
-      allow update: if artistEditing() || raisingTheBid();
+      // Moderation is ours: approving a listing, and running the
+      // cascade when a winner does not pay. Both are human decisions
+      // with no rule that could make them for us.
+      allow update: if artistEditing() || raisingTheBid() || isAdmin();
 
       function artistEditing() {
         let incoming = request.resource.data;
@@ -224,6 +269,7 @@ service cloud.firestore {
           // The bidding is not the artist's to rewrite.
           && incoming.highestCents == current.highestCents
           && incoming.bidCount == current.bidCount
+          && artistStateMoveOk(current.get('state', 'live'), incoming.get('state', 'live'))
           // Once bidding has started the terms are fixed. Moving the reserve
           // after seeing what people will pay is the whole reason reserves are
           // distrusted.
@@ -232,6 +278,14 @@ service cloud.firestore {
                   && incoming.incrementCents == current.incrementCents
                   && incoming.get('reserveCents', 0) == current.get('reserveCents', 0)
                   && incoming.endsAt == current.endsAt));
+      }
+
+      // The one state change an artist makes is confirming the money
+      // arrived. Approving their own listing would make approval
+      // meaningless, and voiding a winner they simply dislike would
+      // make the cascade a weapon — both of those are ours.
+      function artistStateMoveOk(from, to) {
+        return from == to || (from == 'awaitingPayment' && to == 'sold');
       }
 
       // The cheap, local checks come first and the `get` last. Rules
@@ -293,6 +347,13 @@ service cloud.firestore {
             : lot.highestCents + lot.incrementCents;
 
           return signedIn()
+            // Invitation-only bidding on a public auction. Anyone may
+            // watch and share a lot; placing a bid costs an identity we
+            // have actually seen, which is what makes a win that we
+            // cannot enforce survivable.
+            && approvedBidder()
+            // Only on a listing we approved, and only while it is live.
+            && lot.get('state', 'live') == 'live'
             && bid.keys().hasOnly(['bidderId', 'bidderName', 'amountCents', 'placedAt'])
             && bid.bidderId == uid()
             && bid.bidderName is string

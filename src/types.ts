@@ -535,6 +535,17 @@ export interface Lot {
   highestBidderName?: string;
   bidCount: number;
 
+  /**
+   * Approval and settlement. Absent on lots written before listings
+   * needed approving, which are treated as `live`.
+   */
+  state?: LotState;
+  settlement?: Settlement;
+
+  /** How the buyer takes it away, and where the money goes. */
+  fulfilment?: Fulfilment;
+  payTo?: PayTo;
+
   /** Set once the closing thread between artist and winner exists. */
   threadId?: string;
   createdAt: Date | null;
@@ -543,8 +554,118 @@ export interface Lot {
 /** A lot as submitted, before Firestore assigns an id. */
 export type LotDraft = Omit<
   Lot,
-  'id' | 'artistId' | 'artistName' | 'photos' | 'highestCents' | 'bidCount' | 'createdAt'
+  | 'id'
+  | 'artistId'
+  | 'artistName'
+  | 'photos'
+  | 'highestCents'
+  | 'bidCount'
+  | 'createdAt'
+  | 'state'
+  | 'settlement'
 >;
+
+/**
+ * Where a lot has got to, as decided by people rather than by a clock.
+ *
+ * Stored, unlike `lotStatus`, and for the same reason `EventStage` is:
+ * approval and payment are facts about the world that no amount of
+ * reading the database reveals. Nothing here can be derived — whether
+ * we approved a listing, and whether an artist says they were paid, are
+ * things somebody has to tell us.
+ *
+ *   pending          submitted, waiting for us to look at it
+ *   live             approved; bidding runs until endsAt
+ *   rejected         we declined to list it
+ *   awaitingPayment  closed with a winner, who has 24 hours
+ *   sold             the artist confirmed the money arrived
+ *   unsold           no bids, reserve not met, or everyone defaulted
+ */
+export type LotState = 'pending' | 'live' | 'rejected' | 'awaitingPayment' | 'sold' | 'unsold';
+
+/**
+ * Who owes money, and until when.
+ *
+ * `passedOver` is the point of this record. When a winner does not pay,
+ * their bid is void and the next-highest bidder gets the chance at
+ * their own final bid — so settlement has to remember who has already
+ * had their turn, or the cascade would offer the same person the work
+ * twice.
+ */
+export interface Settlement {
+  winnerId: string;
+  winnerName: string;
+  amountCents: Cents;
+  /** 24 hours from the moment the offer passed to them. Absent until set. */
+  dueAt: Date | null;
+  /** uids that defaulted, oldest first. */
+  passedOver: string[];
+}
+
+/** How the buyer gets the work. Asked once, at listing time. */
+export interface Fulfilment {
+  pickup: boolean;
+  shipping: boolean;
+  /** Where to collect, what postage costs, who pays it. */
+  notes: string;
+}
+
+/**
+ * Where to send the money.
+ *
+ * On the lot rather than the profile so the winner can be shown it
+ * without a second read, and so an artist can use a different handle
+ * for a different piece without editing their account.
+ */
+export interface PayTo {
+  venmo?: string;
+  paypal?: string;
+}
+
+/**
+ * Permission to bid.
+ *
+ * Bidding is invitation-only even though the auction is public, which
+ * is what makes a non-binding win survivable: anyone can watch and
+ * share, but a bid costs a real identity we have seen. Approval is
+ * manual for now — the point of the beta is to find out whether people
+ * bid at all, not to automate vetting nobody has done yet.
+ *
+ * Held at /bidders/{uid}. Contains an email and a phone number, so it
+ * is readable only by its owner and by us — never by the world, unlike
+ * the lots themselves.
+ */
+export type BidderStatus = 'requested' | 'approved' | 'declined';
+
+export interface BidderApplication {
+  uid: string;
+  name: string;
+  email: string;
+  phone: string;
+  status: BidderStatus;
+  requestedAt: Date | null;
+}
+
+/**
+ * Whether bidding is actually open right now.
+ *
+ * Both halves matter and neither implies the other: a lot can be
+ * approved and finished, or unapproved and nowhere near its deadline.
+ */
+export function biddingOpen(
+  lot: { state?: LotState; endsAt: Date | null },
+  now: Date = new Date(),
+): boolean {
+  const state = lot.state ?? 'live';
+  return state === 'live' && lot.endsAt != null && now < lot.endsAt;
+}
+
+/** How long a winner has to pay the artist before their bid is void. */
+export const PAYMENT_WINDOW_HOURS = 24;
+
+export function paymentDeadline(from: Date = new Date()): Date {
+  return new Date(from.getTime() + PAYMENT_WINDOW_HOURS * 60 * 60 * 1000);
+}
 
 export interface Bid {
   id: string;
@@ -592,7 +713,7 @@ export function minimumBidCents(lot: Pick<Lot, 'startingCents' | 'incrementCents
  *
  * Mirrored in firestore.rules, which caps how far a client may push it.
  */
-export const SNIPE_WINDOW_MINUTES = 5;
+export const SNIPE_WINDOW_MINUTES = 2;
 
 /** The end time a bid placed now should produce. */
 export function extendedEnd(endsAt: Date, now: Date = new Date()): Date {
