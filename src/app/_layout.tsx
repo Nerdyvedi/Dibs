@@ -108,13 +108,6 @@ function RootNavigator() {
       */}
       <Stack.Screen name="list-your-space" options={{ headerShown: false }} />
 
-      {/* A work up for auction, and the form for putting one up. Both public
-          for the same reason as a listing: nobody bids on what they cannot
-          see, and an account is asked for at the point of bidding or posting,
-          not for looking. */}
-      <Stack.Screen name="lot/[id]" options={{ title: 'Lot' }} />
-      <Stack.Screen name="sell" options={{ headerShown: false }} />
-
       {/* Everything that is about a person, or about their own things. */}
       <Stack.Protected guard={!!user}>
         <Stack.Screen name="host" options={{ headerShown: false }} />

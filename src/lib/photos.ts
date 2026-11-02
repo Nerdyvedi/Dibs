@@ -35,29 +35,6 @@ export async function pickPhotoFromLibrary(): Promise<PickedPhoto | null> {
 }
 
 /**
- * Opens the library for a photograph of artwork.
- *
- * Deliberately without the 4:3 crop the listing picker applies. A room
- * can be framed to a shape; a painting cannot. Forcing a portrait
- * canvas into a landscape box at selection time destroys the thing
- * being sold, and no amount of fitting it on screen afterwards gets it
- * back.
- */
-export async function pickArtworkFromLibrary(): Promise<PickedPhoto | null> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) {
-    throw new Error('Dibs needs access to your photos to add one.');
-  }
-
-  const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images'],
-    quality: 1,
-  });
-
-  return result.canceled ? null : { uri: result.assets[0].uri };
-}
-
-/**
  * Opens the library allowing several photos at once.
  *
  * Cropping is mutually exclusive with multiple selection, so this path gives
@@ -162,29 +139,6 @@ export async function uploadSpacePhoto(
   // Unique per upload: a listing holds a gallery now, so a fixed name would
   // mean each new photo overwrote the last.
   const storageRef = ref(getStorage(app), `spaces/${ownerId}/${spaceId}/${Date.now()}.jpg`);
-  await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-
-  return getDownloadURL(storageRef);
-}
-
-/**
- * Uploads a photo of a work up for auction.
- *
- * Same shape as a listing photo, and the artist's uid is in the path for
- * the same reason: the storage rules can then authorize on the uid alone
- * without reading the lot out of Firestore to find out whose it is.
- */
-export async function uploadLotPhoto(
-  lotId: string,
-  artistId: string,
-  localUri: string,
-): Promise<string> {
-  const compressed = await compress(localUri);
-
-  const response = await fetch(compressed);
-  const blob = await response.blob();
-
-  const storageRef = ref(getStorage(app), `lots/${artistId}/${lotId}/${Date.now()}.jpg`);
   await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
 
   return getDownloadURL(storageRef);
