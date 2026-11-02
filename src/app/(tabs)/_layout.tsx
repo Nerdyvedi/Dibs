@@ -26,9 +26,19 @@ export default function TabsLayout() {
         tabBarPosition: 'top',
       }}
       tabBar={(props) => <TabBar {...props} actions={<HeaderActions />} />}>
-      <Tabs.Screen name="index" options={{ title: 'Plan' }} />
-      <Tabs.Screen name="spaces" options={{ title: 'Browse spaces' }} />
+      {/*
+        The artists build. Same codebase as the venue marketplace, a
+        different product: an artist arriving to sell a painting has no
+        event to plan, and leading them with "Plan" sends the people
+        most likely to use this to the one screen that is not for them.
+
+        The space-side screens still exist and still work — they are
+        reachable by URL, and the routes below keep them registered —
+        they are simply not what this build is about.
+      */}
+      <Tabs.Screen name="index" options={{ title: 'Artists' }} />
       <Tabs.Screen name="auctions" options={{ title: 'Auctions' }} />
+      <Tabs.Screen name="spaces" options={{ href: null }} />
       {/*
         Nothing here for someone signed out: no conversations, and no profile.
         Signing in was a tab titled "Sign in", which spent the most prominent
