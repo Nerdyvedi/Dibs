@@ -1,7 +1,6 @@
 import { Tabs } from 'expo-router/js-tabs';
 
-import { HeaderActions } from '@/components/header-menu';
-import { TabBar } from '@/components/tab-bar';
+import { ArtNav } from '@/components/art-nav';
 import { useThreads } from '@/hooks/use-threads';
 import { useAuth } from '@/state/auth';
 
@@ -25,7 +24,7 @@ export default function TabsLayout() {
         // same product feel like two.
         tabBarPosition: 'top',
       }}
-      tabBar={(props) => <TabBar {...props} actions={<HeaderActions />} />}>
+      tabBar={(props) => <ArtNav {...props} />}>
       {/*
         The artists build. Same codebase as the venue marketplace, a
         different product: an artist arriving to sell a painting has no
@@ -36,8 +35,8 @@ export default function TabsLayout() {
         reachable by URL, and the routes below keep them registered —
         they are simply not what this build is about.
       */}
-      <Tabs.Screen name="index" options={{ title: 'Artists' }} />
-      <Tabs.Screen name="auctions" options={{ title: 'Auctions' }} />
+      <Tabs.Screen name="index" options={{ title: 'Discover' }} />
+      <Tabs.Screen name="auctions" options={{ title: 'Ending Soon' }} />
       <Tabs.Screen name="spaces" options={{ href: null }} />
       {/*
         Nothing here for someone signed out: no conversations, and no profile.
@@ -49,7 +48,7 @@ export default function TabsLayout() {
       <Tabs.Protected guard={!!user}>
         <Tabs.Screen
           name="messages"
-          options={{ title: 'Messages', tabBarBadge: unread || undefined }}
+          options={{ title: "My Bids", tabBarBadge: unread || undefined }}
         />
         {/*
           Reachable, but not a tab: the avatar in the header goes here. The
