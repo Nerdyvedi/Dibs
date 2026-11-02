@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { formatCents, parseDollarsToCents } from './money.ts';
+import { SNIPE_WINDOW_MINUTES, extendedEnd, lotStatus, minimumBidCents } from '../types.ts';
+import type { Lot } from '../types.ts';
+
+function lot(overrides: Partial<Lot> = {}): Lot {
+  return {
+    id: 'lot1',
+    artistId: 'artist1',
+    artistName: 'Rae',
+    title: 'Untitled',
+    description: '',
+    medium: 'Oil on canvas',
+    dimensions: '24 × 36 in',
+    photos: [],
+    city: 'Philadelphia',
+    startingCents: 5000,
+    incrementCents: 1000,
+    endsAt: new Date('2026-01-01T00:00:00Z'),
+    highestCents: 0,
+    bidCount: 0,
+    createdAt: null,
+    ...overrides,
+  };
+}
+
+describe('formatCents', () => {
+  it('drops the cents on whole dollars', () => {
+    // "$120.00" reads like a receipt; a bid is an offer.
+    assert.equal(formatCents(12000), '$120');
+  });
+
+  it('keeps them when there are any', () => {
+    assert.equal(formatCents(12050), '$120.50');
+    assert.equal(formatCents(12005), '$120.05');
+  });
+
+  it('groups thousands', () => {
+    assert.equal(formatCents(120000), '$1,200');
+    assert.equal(formatCents(100000000), '$1,000,000');
+  });
+
+  it('handles nothing and sub-dollar amounts', () => {
+    assert.equal(formatCents(0), '$0');
+    assert.equal(formatCents(5), '$0.05');
+  });
+});
+
+describe('parseDollarsToCents', () => {
+  it('reads money the way people type it', () => {
+    assert.equal(parseDollarsToCents('120'), 12000);
+    assert.equal(parseDollarsToCents('$120'), 12000);
+    assert.equal(parseDollarsToCents('$1,200.50'), 120050);
+    assert.equal(parseDollarsToCents('  120  '), 12000);
+  });
+
+  it('pads a single decimal place', () => {
+    // "120.5" is a hundred and twenty dollars fifty, not fifty cents.
+    assert.equal(parseDollarsToCents('120.5'), 12050);
+  });
+
+  it('refuses what it cannot read', () => {
+    assert.equal(parseDollarsToCents(''), null);
+    assert.equal(parseDollarsToCents('abc'), null);
+    assert.equal(parseDollarsToCents('-20'), null);
+    assert.equal(parseDollarsToCents('12.'), null);
+  });
+
+  it('refuses rather than rounds a third decimal', () => {
+    // Turning 120.999 into $121 invents a bid nobody placed.
+    assert.equal(parseDollarsToCents('120.999'), null);
+  });
+
+  it('round-trips through formatCents', () => {
+    for (const cents of [0, 5, 12000, 12050, 120000]) {
+      assert.equal(parseDollarsToCents(formatCents(cents)), cents);
+    }
+  });
+});
+
+describe('minimumBidCents', () => {
+  it('is the starting price while nobody has bid', () => {
+    assert.equal(minimumBidCents(lot()), 5000);
+  });
+
+  it('clears the current high by the increment', () => {
+    assert.equal(minimumBidCents(lot({ bidCount: 1, highestCents: 5000 })), 6000);
+  });
+
+  it('ignores a stale cache when the count says nobody has bid', () => {
+    assert.equal(minimumBidCents(lot({ bidCount: 0, highestCents: 9999 })), 5000);
+  });
+});
+
+describe('lotStatus', () => {
+  const ends = new Date('2026-01-01T00:00:00Z');
+  const before = new Date('2025-12-31T23:00:00Z');
+  const after = new Date('2026-01-01T01:00:00Z');
+
+  it('is open until the clock says otherwise', () => {
+    assert.equal(lotStatus(lot({ endsAt: ends }), before), 'open');
+  });
+
+  it('is unsold when it closed with no bids', () => {
+    assert.equal(lotStatus(lot({ endsAt: ends }), after), 'unsold');
+  });
+
+  it('is sold when the top bid cleared the reserve', () => {
+    const closed = lot({ endsAt: ends, bidCount: 2, highestCents: 20000, reserveCents: 15000 });
+    assert.equal(lotStatus(closed, after), 'sold');
+  });
+
+  it('counts exactly meeting the reserve as sold', () => {
+    const closed = lot({ endsAt: ends, bidCount: 1, highestCents: 15000, reserveCents: 15000 });
+    assert.equal(lotStatus(closed, after), 'sold');
+  });
+
+  it('separates a short reserve from no bids at all', () => {
+    // The artist owes nothing in either case, but one of them is an
+    // offer worth a conversation and the other is silence.
+    const short = lot({ endsAt: ends, bidCount: 3, highestCents: 9000, reserveCents: 15000 });
+    assert.equal(lotStatus(short, after), 'reserveNotMet');
+  });
+
+  it('sells with no reserve set, at whatever it reached', () => {
+    assert.equal(lotStatus(lot({ endsAt: ends, bidCount: 1, highestCents: 100 }), after), 'sold');
+  });
+});
+
+describe('extendedEnd', () => {
+  const ends = new Date('2026-01-01T00:00:00Z');
+
+  it('leaves an unhurried auction alone', () => {
+    const now = new Date('2025-12-31T23:00:00Z');
+    assert.equal(extendedEnd(ends, now).getTime(), ends.getTime());
+  });
+
+  it('pushes the close out when a bid lands in the window', () => {
+    const now = new Date('2025-12-31T23:59:00Z');
+    const extended = extendedEnd(ends, now);
+    assert.equal(extended.getTime(), now.getTime() + SNIPE_WINDOW_MINUTES * 60 * 1000);
+    assert.ok(extended > ends);
+  });
+
+  it('is a no-op exactly on the boundary', () => {
+    // A bid at precisely the window edge extends to now + the window,
+    // which is the end it already had. It must not come out earlier.
+    const now = new Date(ends.getTime() - SNIPE_WINDOW_MINUTES * 60 * 1000);
+    assert.equal(extendedEnd(ends, now).getTime(), ends.getTime());
+  });
+
+  it('never pulls the close in, even after it has passed', () => {
+    // placeBid and the rules both refuse a closed lot before this is
+    // reached, but a function that can shorten an auction is a trap.
+    const now = new Date('2026-01-01T00:10:00Z');
+    assert.ok(extendedEnd(ends, now) >= ends);
+  });
+});

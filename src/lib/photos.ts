@@ -143,3 +143,26 @@ export async function uploadSpacePhoto(
 
   return getDownloadURL(storageRef);
 }
+
+/**
+ * Uploads a photo of a work up for auction.
+ *
+ * Same shape as a listing photo, and the artist's uid is in the path for
+ * the same reason: the storage rules can then authorize on the uid alone
+ * without reading the lot out of Firestore to find out whose it is.
+ */
+export async function uploadLotPhoto(
+  lotId: string,
+  artistId: string,
+  localUri: string,
+): Promise<string> {
+  const compressed = await compress(localUri);
+
+  const response = await fetch(compressed);
+  const blob = await response.blob();
+
+  const storageRef = ref(getStorage(app), `lots/${artistId}/${lotId}/${Date.now()}.jpg`);
+  await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
+
+  return getDownloadURL(storageRef);
+}

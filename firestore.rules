@@ -175,5 +175,133 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+
+    // Artwork up for auction.
+    //
+    // The hard problem here is that the lot carries a cached highest bid, so a
+    // bidder has to be allowed to write to a document they do not own. Left
+    // open, that is a griefing hole: anyone could park a lot at a million
+    // dollars without bidding and no real bid could ever clear it.
+    //
+    // The fix is that a new high must *name* the bid document it came from.
+    // These rules fetch that bid and check it exists, says that number, and
+    // belongs to the person writing. A number with no bid behind it is
+    // refused. This is also why the client writes the bid first and updates
+    // the lot second, rather than doing both in a transaction — rules read
+    // committed state, and a transaction's own pending bid is not yet there.
+    match /lots/{lotId} {
+      // Public, like a space listing: an auction nobody can see is an auction
+      // nobody bids in, and a shared link must work for someone who has never
+      // heard of Dibs.
+      allow read: if true;
+
+      allow create: if signedIn()
+        && request.resource.data.artistId == uid()
+        && request.resource.data.startingCents is int
+        && request.resource.data.startingCents > 0
+        && request.resource.data.incrementCents is int
+        && request.resource.data.incrementCents > 0
+        // A lot cannot be born with bids on it.
+        && request.resource.data.highestCents == 0
+        && request.resource.data.bidCount == 0;
+
+      // The artist may edit their own lot, and a bidder may install a new
+      // high. Nothing else touches it.
+      allow update: if artistEditing() || raisingTheBid();
+
+      function artistEditing() {
+        let incoming = request.resource.data;
+        let current = resource.data;
+        return signedIn()
+          && current.artistId == uid()
+          && incoming.artistId == current.artistId
+          // The bidding is not the artist's to rewrite.
+          && incoming.highestCents == current.highestCents
+          && incoming.bidCount == current.bidCount
+          // Once bidding has started the terms are fixed. Moving the reserve
+          // after seeing what people will pay is the whole reason reserves are
+          // distrusted.
+          && (current.bidCount == 0
+              || (incoming.startingCents == current.startingCents
+                  && incoming.incrementCents == current.incrementCents
+                  && incoming.get('reserveCents', 0) == current.get('reserveCents', 0)
+                  && incoming.endsAt == current.endsAt));
+      }
+
+      // The cheap, local checks come first and the `get` last. Rules
+      // short-circuit `&&`, so a lot the artist is merely editing never pays
+      // for a lookup of a bid that is not part of the write.
+      function raisingTheBid() {
+        let incoming = request.resource.data;
+        let current = resource.data;
+        return signedIn()
+          && incoming.highestBidderId == uid()
+          // Only ever upward, and one bid at a time.
+          && incoming.highestCents > current.highestCents
+          && incoming.bidCount == current.bidCount + 1
+          // While it is still running.
+          && request.time < current.endsAt
+          // Nothing else on the lot moves.
+          && incoming.diff(current).affectedKeys().hasOnly([
+               'highestCents', 'highestBidId', 'highestBidderId', 'highestBidderName',
+               'bidCount', 'endsAt'
+             ])
+          // Anti-sniping: a late bid may push the close back, never pull it
+          // in, and never further than the window. Capping against request.time
+          // is self-limiting — the only way to move the end at all is for it to
+          // already be inside the window.
+          && (incoming.endsAt == current.endsAt
+              || (incoming.endsAt > current.endsAt
+                  && incoming.endsAt <= request.time + duration.value(5, 'm')))
+          && 'highestBidId' in incoming
+          && backedByRealBid(incoming);
+      }
+
+      // The number has to have a bid document behind it that says the same
+      // thing and belongs to whoever is writing. Without this check the
+      // cached high is just a field anyone can set.
+      function backedByRealBid(incoming) {
+        let bid = get(/databases/$(database)/documents/lots/$(lotId)/bids/$(incoming.highestBidId)).data;
+        return bid.bidderId == uid() && bid.amountCents == incoming.highestCents;
+      }
+
+      // Withdrawing is allowed only before anyone has bid. After that it is
+      // somebody else's money on the table.
+      allow delete: if signedIn() && resource.data.artistId == uid() && resource.data.bidCount == 0;
+
+      // The bids themselves. Append-only and public: a bidding history that
+      // can be edited is not a price, and one that is hidden gives nobody a
+      // reason to believe the number on the lot.
+      //
+      // This collection — not the cache above — is the truth about who won.
+      match /bids/{bidId} {
+        allow read: if true;
+
+        allow create: if bidAllowed(get(/databases/$(database)/documents/lots/$(lotId)).data);
+        allow update, delete: if false;
+
+        function bidAllowed(lot) {
+          let bid = request.resource.data;
+          let minimum = lot.bidCount == 0
+            ? lot.startingCents
+            : lot.highestCents + lot.incrementCents;
+
+          return signedIn()
+            && bid.keys().hasOnly(['bidderId', 'bidderName', 'amountCents', 'placedAt'])
+            && bid.bidderId == uid()
+            && bid.bidderName is string
+            && bid.amountCents is int
+            && bid.amountCents >= minimum
+            // A ceiling, so a joke bid cannot make a lot unsellable.
+            && bid.amountCents <= 100000000
+            // Server time, not the client's. Ties are broken by who arrived
+            // first, which a client-supplied clock would let you win.
+            && bid.placedAt == request.time
+            && request.time < lot.endsAt
+            // An artist bidding up their own work is the oldest trick there is.
+            && uid() != lot.artistId;
+        }
+      }
+    }
   }
 }

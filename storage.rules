@@ -54,6 +54,20 @@ service firebase.storage {
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
+    // Photographs of work up for auction. Public to read, like the lots
+    // themselves: nobody bids on something they cannot see, and a shared link
+    // has to work for someone who has never heard of Dibs.
+    match /lots/{artistId}/{lotId}/{fileName} {
+      allow read: if true;
+
+      allow write: if request.auth != null
+        && request.auth.uid == artistId
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+
+      allow delete: if request.auth != null && request.auth.uid == artistId;
+    }
+
     // Nothing else in the bucket is reachable from a client.
     match /{path=**} {
       allow read, write: if false;
