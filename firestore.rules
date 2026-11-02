@@ -178,6 +178,12 @@ service cloud.firestore {
 
     // Artwork up for auction.
     //
+    // These rules stay here even on branches that ship no auction screens, and
+    // must be kept identical across them. Rules are deployed per project, not
+    // per branch: dropping this block and deploying would make every existing
+    // lot unreadable and every bid impossible for as long as that branch was
+    // the live one. Rules describe the data; the data is shared.
+    //
     // The hard problem here is that the lot carries a cached highest bid, so a
     // bidder has to be allowed to write to a document they do not own. Left
     // open, that is a griefing hole: anyone could park a lot at a million
