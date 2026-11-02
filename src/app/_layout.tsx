@@ -117,6 +117,8 @@ function RootNavigator() {
           it appears above a white page. */}
       <Stack.Screen name="lot/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="sell" options={{ headerShown: false }} />
+      <Stack.Screen name="request-to-bid" options={{ headerShown: false }} />
+      <Stack.Screen name="admin" options={{ headerShown: false }} />
 
       {/* Everything that is about a person, or about their own things. */}
       <Stack.Protected guard={!!user}>

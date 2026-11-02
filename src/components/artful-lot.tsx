@@ -5,7 +5,9 @@ import { Pressable, ScrollView, StyleSheet, Text as RNText, TextInput, View } fr
 
 import { Art, ArtMaxWidth, ArtRadii, ArtSpacing } from '@/constants/artful';
 import { Fonts } from '@/constants/theme';
+import { BidGate } from '@/components/bid-gate';
 import { demoPalette, isDemoLot } from '@/data/demo-lots';
+import { useBidder } from '@/hooks/use-bidder';
 import { useBids, useNow } from '@/hooks/use-lots';
 import { useIsWide } from '@/hooks/use-breakpoint';
 import { formatRemaining } from '@/lib/countdown';
@@ -29,6 +31,12 @@ export function ArtfulLot({ lot }: { lot: Lot }) {
   const { user, signInWithGoogle } = useAuth();
   const now = useNow(lot.endsAt);
   const { data: bids } = useBids(isDemoLot(lot) ? undefined : lot.id);
+  const { data: application } = useBidder(user?.uid);
+
+  // Approved bidders get the box; everyone else gets the reason why
+  // not. Demo lots show the box so the design can be seen, and refuse
+  // the bid itself.
+  const mayBid = isDemoLot(lot) || application?.status === 'approved';
 
   const status = lotStatus(lot, now);
   // Approval and the clock, not just the clock: a listing still in the
@@ -251,7 +259,11 @@ export function ArtfulLot({ lot }: { lot: Lot }) {
 
           {leading ? <RNText style={styles.leading}>You’re the highest bidder.</RNText> : null}
 
-          {open && !mine ? (
+          {open && !mine && !mayBid ? (
+            <BidGate application={application} signedIn={user != null} lotId={lot.id} />
+          ) : null}
+
+          {open && !mine && mayBid ? (
             <View style={styles.bidBox}>
               <RNText style={styles.label}>
                 Your bid (minimum {formatCents(minimum)})

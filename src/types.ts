@@ -698,8 +698,33 @@ export function lotStatus(lot: Lot, now: Date = new Date()): LotStatus {
  * Shown to the bidder and enforced in the rules. The two have to agree,
  * or people get told their bid was too low by a number nobody displayed.
  */
-export function minimumBidCents(lot: Pick<Lot, 'startingCents' | 'incrementCents' | 'bidCount' | 'highestCents'>): Cents {
-  return lot.bidCount === 0 ? lot.startingCents : lot.highestCents + lot.incrementCents;
+export function minimumBidCents(
+  lot: Pick<Lot, 'startingCents' | 'bidCount' | 'highestCents'>,
+): Cents {
+  return lot.bidCount === 0 ? lot.startingCents : lot.highestCents + incrementFor(lot.highestCents);
+}
+
+/**
+ * The bid ladder: how much a bid must clear the last one by.
+ *
+ * Fixed per price band rather than a percentage, which is what auction
+ * houses mean by a fixed increment. A flat percentage is wrong at both
+ * ends — 5% of $20 is pennies and invites a hundred bids, 5% of $5,000
+ * is a $250 jump that ends the bidding early. Bands keep the step
+ * meaningful without making it frightening.
+ *
+ * $200 takes a $10 step, so the next bid is $210, which is the example
+ * in the spec.
+ *
+ * Mirrored in firestore.rules. The two have to agree or a bidder is
+ * refused by a number no screen ever showed them.
+ */
+export function incrementFor(currentCents: Cents): Cents {
+  if (currentCents < 10_000) return 500; // under $100 → $5
+  if (currentCents < 50_000) return 1_000; // under $500 → $10
+  if (currentCents < 100_000) return 2_500; // under $1,000 → $25
+  if (currentCents < 500_000) return 5_000; // under $5,000 → $50
+  return 10_000; // $100
 }
 
 /**

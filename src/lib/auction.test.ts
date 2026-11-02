@@ -7,6 +7,7 @@ import {
   SNIPE_WINDOW_MINUTES,
   biddingOpen,
   extendedEnd,
+  incrementFor,
   lotStatus,
   minimumBidCents,
   paymentDeadline,
@@ -93,8 +94,10 @@ describe('minimumBidCents', () => {
     assert.equal(minimumBidCents(lot()), 5000);
   });
 
-  it('clears the current high by the increment', () => {
-    assert.equal(minimumBidCents(lot({ bidCount: 1, highestCents: 5000 })), 6000);
+  it('clears the current high by the ladder step for its band', () => {
+    // $50 is under $100, so the step is $5 — not the lot's stored
+    // increment, which the ladder replaced.
+    assert.equal(minimumBidCents(lot({ bidCount: 1, highestCents: 5000 })), 5500);
   });
 
   it('ignores a stale cache when the count says nobody has bid', () => {
@@ -209,5 +212,31 @@ describe('paymentDeadline', () => {
 describe('the anti-snipe window', () => {
   it('is two minutes, as the spec says', () => {
     assert.equal(SNIPE_WINDOW_MINUTES, 2);
+  });
+});
+
+describe('incrementFor', () => {
+  it('gives the spec’s own example: $200 takes a $10 step', () => {
+    assert.equal(incrementFor(20000), 1000);
+    assert.equal(minimumBidCents({ startingCents: 100, bidCount: 1, highestCents: 20000 }), 21000);
+  });
+
+  it('keeps the step meaningful at the bottom without being pennies', () => {
+    assert.equal(incrementFor(0), 500);
+    assert.equal(incrementFor(9999), 500);
+  });
+
+  it('steps up at each band edge', () => {
+    assert.equal(incrementFor(10000), 1000);
+    assert.equal(incrementFor(50000), 2500);
+    assert.equal(incrementFor(100000), 5000);
+    assert.equal(incrementFor(500000), 10000);
+  });
+
+  it('never lets the step outgrow the bid', () => {
+    // A step larger than the lot itself would make the next bid absurd.
+    for (const cents of [1000, 25000, 75000, 250000, 1000000]) {
+      assert.ok(incrementFor(cents) < cents);
+    }
   });
 });

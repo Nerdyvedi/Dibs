@@ -22,6 +22,7 @@ import {
   type Cents,
   type Lot,
   type LotDraft,
+  type LotState,
 } from '@/types';
 
 function toDate(value: unknown): Date | null {
@@ -238,4 +239,15 @@ export async function placeBid(
     // and counts; only the cached summary is behind, and the next bid
     // past this amount repairs it.
   }
+}
+
+/**
+ * Move a lot through approval or settlement.
+ *
+ * Who may make which move is decided by the rules, not here: an artist
+ * can only confirm payment, everything else is an admin. This function
+ * is happy to ask for anything — the server says no.
+ */
+export async function updateLotState(lotId: string, state: LotState): Promise<void> {
+  await updateDoc(doc(getDb(), 'lots', lotId), { state });
 }

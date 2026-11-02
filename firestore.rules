@@ -342,9 +342,16 @@ service cloud.firestore {
 
         function bidAllowed(lot) {
           let bid = request.resource.data;
-          let minimum = lot.bidCount == 0
-            ? lot.startingCents
-            : lot.highestCents + lot.incrementCents;
+          // Mirrors incrementFor() in src/types.ts. Bands rather than a
+          // percentage: 5% of $20 is pennies, 5% of $5,000 ends the
+          // bidding. These two have to agree, or a bid is refused by a
+          // number no screen ever showed the bidder.
+          let step = lot.highestCents < 10000 ? 500
+            : lot.highestCents < 50000 ? 1000
+            : lot.highestCents < 100000 ? 2500
+            : lot.highestCents < 500000 ? 5000
+            : 10000;
+          let minimum = lot.bidCount == 0 ? lot.startingCents : lot.highestCents + step;
 
           return signedIn()
             // Invitation-only bidding on a public auction. Anyone may
