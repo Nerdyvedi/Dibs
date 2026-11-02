@@ -143,6 +143,11 @@ export default function SellScreen() {
 
       router.replace(`/lot/${lotId}`);
     } catch (caught) {
+      // There is no error reporting in this app yet, so an exception
+      // that only ever reached a `catch` left nothing behind to look at
+      // afterwards. Until there is, the console is the record.
+      console.error('[sell] posting failed', caught);
+
       // Firebase puts the useful part on `code`; the prose message is
       // usually "An unknown error occurred", which sends whoever reads
       // it nowhere.
@@ -154,7 +159,11 @@ export default function SellScreen() {
           ? 'This domain isn’t authorised for sign-in in the Firebase console yet.'
           : code.includes('popup-closed') || code.includes('cancelled-popup')
             ? 'Sign-in was closed before it finished.'
-            : `That didn’t save. ${code || 'Check your connection and try again.'}`,
+            : `That didn’t save. ${
+                code ||
+                (caught instanceof Error && caught.message) ||
+                'Check your connection and try again.'
+              }`,
       );
     } finally {
       setBusy(false);
