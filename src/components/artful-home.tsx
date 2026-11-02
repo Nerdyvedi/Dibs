@@ -4,6 +4,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text as RNText, Vie
 import { ArtLotCard } from '@/components/art-lot-card';
 import { Art, ArtMaxWidth, ArtRadii, ArtSpacing } from '@/constants/artful';
 import { Fonts } from '@/constants/theme';
+import { DEMO_LOTS } from '@/data/demo-lots';
 import { PROFILE } from '@/data/mock';
 import { useGridColumns, useIsWide } from '@/hooks/use-breakpoint';
 import { useListClock, useLots } from '@/hooks/use-lots';
@@ -43,13 +44,31 @@ export default function ArtfulHome() {
   const now = useListClock();
 
   const { data: lots, loading, error } = useLots(PROFILE.city);
-  const live = lots.filter((lot) => lotStatus(lot, now) === 'open');
+  const real = lots.filter((lot) => lotStatus(lot, now) === 'open');
+
+  // Examples only when there is nothing real. The moment one artist
+  // lists something, the invented ones get out of the way — a real lot
+  // sitting among four fakes is worse than an empty page.
+  const showingExamples = !loading && real.length === 0;
+  const live = showingExamples ? DEMO_LOTS : real;
+
+  /**
+   * Pad the last row out to a full one.
+   *
+   * FlatList stretches whatever is in a row to fill it, so a row with a
+   * single card left over renders that card at the full width of the
+   * grid — three neat portraits and then one enormous one. The padding
+   * is inert and unreachable: nulls render as empty flex boxes.
+   */
+  const remainder = columns > 1 ? live.length % columns : 0;
+  const cells: (typeof live[number] | null)[] =
+    remainder === 0 ? live : [...live, ...Array(columns - remainder).fill(null)];
 
   return (
     <View style={styles.page}>
       <FlatList
-        data={live}
-        keyExtractor={(lot) => lot.id}
+        data={cells}
+        keyExtractor={(lot, index) => lot?.id ?? `spacer-${index}`}
         key={`columns-${columns}`}
         numColumns={columns}
         columnWrapperStyle={columns > 1 ? styles.row : undefined}
@@ -91,6 +110,17 @@ export default function ArtfulHome() {
               ))}
             </View>
 
+            {showingExamples ? (
+              <View style={styles.notice}>
+                <RNText style={styles.noticeTitle}>These four are examples</RNText>
+                <RNText style={styles.noticeBody}>
+                  Nothing is really for sale yet. They are here so the page can be seen the way
+                  it will look once artists start listing — the names, prices and bids are
+                  invented, and you cannot bid on them.
+                </RNText>
+              </View>
+            ) : null}
+
             <View style={styles.sectionHead}>
               <RNText style={styles.sectionTitle}>Live Auctions</RNText>
               {live.length > 0 ? (
@@ -106,7 +136,9 @@ export default function ArtfulHome() {
         }
         renderItem={({ item }) => (
           <View style={columns > 1 ? styles.gridItem : undefined}>
-            <ArtLotCard lot={item} onPress={() => router.push(`/lot/${item.id}`)} />
+            {item ? (
+              <ArtLotCard lot={item} onPress={() => router.push(`/lot/${item.id}`)} />
+            ) : null}
           </View>
         )}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
@@ -223,6 +255,27 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.body,
     fontSize: 13,
     color: Art.inkMuted,
+  },
+  notice: {
+    marginTop: ArtSpacing.xl,
+    padding: ArtSpacing.lg,
+    borderRadius: ArtRadii.md,
+    borderWidth: 1,
+    borderColor: Art.lineStrong,
+    backgroundColor: Art.surfaceMuted,
+    gap: 4,
+  },
+  noticeTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 14,
+    color: Art.ink,
+  },
+  noticeBody: {
+    fontFamily: Fonts.body,
+    fontSize: 13,
+    lineHeight: 20,
+    color: Art.inkMuted,
+    maxWidth: 640,
   },
   sectionHead: {
     flexDirection: 'row',

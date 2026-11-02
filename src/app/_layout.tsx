@@ -112,7 +112,10 @@ function RootNavigator() {
           for the same reason as a listing: nobody bids on what they cannot
           see, and an account is asked for at the point of bidding or posting,
           not for looking. */}
-      <Stack.Screen name="lot/[id]" options={{ title: 'Lot' }} />
+      {/* No stack header: the Artful page draws its own breadcrumb, and the
+          Dibs header bar is cream, which breaks the gallery look the moment
+          it appears above a white page. */}
+      <Stack.Screen name="lot/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="sell" options={{ headerShown: false }} />
 
       {/* Everything that is about a person, or about their own things. */}

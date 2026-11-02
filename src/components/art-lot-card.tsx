@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text as RNText, View } from 'react-native';
 
 import { Art, ArtRadii, ArtSpacing } from '@/constants/artful';
+import { demoPalette } from '@/data/demo-lots';
 import { Fonts } from '@/constants/theme';
 import { useNow } from '@/hooks/use-lots';
 import { formatRemaining } from '@/lib/countdown';
@@ -22,6 +23,7 @@ import { lotStatus, minimumBidCents, type Lot } from '@/types';
  */
 export function ArtLotCard({ lot, onPress }: { lot: Lot; onPress: () => void }) {
   const now = useNow(lot.endsAt);
+  const palette = demoPalette(lot);
   const status = lotStatus(lot, now);
   const live = status === 'open';
 
@@ -39,6 +41,17 @@ export function ArtLotCard({ lot, onPress }: { lot: Lot; onPress: () => void }) 
             transition={200}
             accessibilityIgnoresInvertColors
           />
+        ) : palette ? (
+          /*
+            A two-tone block, not a stock photograph. The demo lots need
+            to occupy the same space a painting would so the grid can be
+            judged, but putting somebody's real artwork behind invented
+            names and invented bids would be misattribution.
+          */
+          <View style={styles.swatch} accessibilityLabel="Example artwork">
+            <View style={[styles.swatchHalf, { backgroundColor: palette[0] }]} />
+            <View style={[styles.swatchHalf, { backgroundColor: palette[1] }]} />
+          </View>
         ) : (
           <RNText style={styles.placeholder}>🖼️</RNText>
         )}
@@ -106,6 +119,13 @@ const styles = StyleSheet.create({
   },
   placeholder: {
     fontSize: 40,
+  },
+  swatch: {
+    width: '100%',
+    height: '100%',
+  },
+  swatchHalf: {
+    flex: 1,
   },
   liveBadge: {
     position: 'absolute',
