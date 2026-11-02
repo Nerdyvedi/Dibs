@@ -1,28 +1,25 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text as RNText, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text as RNText, TextInput, View } from 'react-native';
 
 import { ArtworkImage } from '@/components/artwork-image';
-import { PageNav } from '@/components/page-nav';
-import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
-import { Screen } from '@/components/ui/screen';
-import { Text } from '@/components/ui/text';
-import { Border, Colors, Radii, Spacing } from '@/constants/theme';
+import { Art, ArtRadii, ArtSpacing } from '@/constants/artful';
+import { Fonts, MaxFormWidth } from '@/constants/theme';
 import { PROFILE } from '@/data/mock';
 import { createLot, setLotPhotos } from '@/lib/lots';
 import { parseDollarsToCents } from '@/lib/money';
 import { pickArtworkFromLibrary, uploadLotPhoto } from '@/lib/photos';
 import { useAuth } from '@/state/auth';
+import { incrementFor } from '@/types';
 
 /**
- * How many days the bidding runs for.
+ * How long the bidding runs for.
  *
- * Days rather than a date picker because the question an artist is
- * actually answering is "how long do I give this", and a calendar makes
- * them compute the answer. Three options, because the right length for
- * a first auction is a thing nobody knows yet and a list of seven
- * invites agonising over a decision that barely matters.
+ * Days rather than a calendar, because the question an artist is
+ * actually answering is "how long do I give this" and a date picker
+ * makes them compute the answer. Three options: the right length for a
+ * first auction is a thing nobody knows yet, and seven choices invite
+ * agonising over a decision that barely matters.
  */
 const RUN_LENGTHS = [3, 5, 7] as const;
 
@@ -38,6 +35,15 @@ export default function SellScreen() {
   const [starting, setStarting] = useState('');
   const [reserve, setReserve] = useState('');
   const [days, setDays] = useState<number>(5);
+
+  // How the buyer gets it, and where the money goes. Both are asked
+  // here because both are promises to a bidder, and a bidder deciding
+  // what to pay needs to know whether they are also paying postage.
+  const [pickup, setPickup] = useState(true);
+  const [shipping, setShipping] = useState(false);
+  const [fulfilmentNotes, setFulfilmentNotes] = useState('');
+  const [venmo, setVenmo] = useState('');
+  const [paypal, setPaypal] = useState('');
 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -60,37 +66,38 @@ export default function SellScreen() {
     } catch (caught) {
       // The picker throws when permission is refused. Unhandled, that
       // rejection goes nowhere and the button simply looks broken.
-      setPhotoProblem(
-        caught instanceof Error ? caught.message : 'Couldn’t open your photos.',
-      );
+      setPhotoProblem(caught instanceof Error ? caught.message : 'Couldn’t open your photos.');
     }
   }
 
   async function onPost() {
     setProblem(null);
 
-    if (!title.trim()) {
-      setProblem('Give the piece a title.');
-      return;
-    }
+    if (!title.trim()) return setProblem('Give the piece a title.');
 
     const startingCents = parseDollarsToCents(starting);
     if (startingCents == null || startingCents <= 0) {
-      setProblem('Set an opening bid, like 50.');
-      return;
+      return setProblem('Set an opening bid, like 50.');
     }
 
     const reserveCents = reserve.trim() ? parseDollarsToCents(reserve) : null;
     if (reserve.trim() && reserveCents == null) {
-      setProblem('That reserve isn’t a number I can read.');
-      return;
+      return setProblem('That reserve isn’t a number I can read.');
     }
     if (reserveCents != null && reserveCents < startingCents) {
       // A reserve under the opening bid is met by the first bid, which
       // means it is not a reserve — better to say so than to accept it
       // and have it quietly do nothing.
-      setProblem('A reserve below the opening bid would never do anything.');
-      return;
+      return setProblem('A reserve below the opening bid would never do anything.');
+    }
+    if (!pickup && !shipping) {
+      return setProblem('Say whether the buyer collects it or you post it — ideally which.');
+    }
+    if (!venmo.trim() && !paypal.trim()) {
+      // The winner pays the artist directly, so with neither handle
+      // there is nowhere for the money to go and the sale stalls at the
+      // last step.
+      return setProblem('Add a Venmo or PayPal so the winner knows where to send the money.');
     }
 
     setBusy(true);
@@ -112,12 +119,16 @@ export default function SellScreen() {
             dimensions: dimensions.trim(),
             city: PROFILE.city,
             startingCents,
-            // A tenth of the opening bid, rounded to a dollar, floor of $1.
-            // Fixed increments are either trivial on an expensive lot or
-            // brutal on a cheap one.
-            incrementCents: Math.max(100, Math.round(startingCents / 10 / 100) * 100),
+            // Kept for older readers; the ladder in incrementFor() is what
+            // actually decides the next bid, here and in the rules.
+            incrementCents: incrementFor(startingCents),
             ...(reserveCents != null ? { reserveCents } : {}),
             endsAt,
+            fulfilment: { pickup, shipping, notes: fulfilmentNotes.trim() },
+            payTo: {
+              ...(venmo.trim() ? { venmo: venmo.trim() } : {}),
+              ...(paypal.trim() ? { paypal: paypal.trim() } : {}),
+            },
           },
           { uid: account.uid, name: account.displayName?.trim() || 'Someone' },
         ));
@@ -133,7 +144,7 @@ export default function SellScreen() {
           await setLotPhotos(lotId, [url]);
         } catch (caught) {
           setProblem(
-            `Your piece is posted, but the photo didn’t upload${
+            `Your piece is submitted, but the photo didn’t upload${
               caught instanceof Error && caught.message ? ` — ${caught.message}` : '.'
             } Press again to retry just the photo, or continue without one.`,
           );
@@ -144,16 +155,13 @@ export default function SellScreen() {
       router.replace(`/lot/${lotId}`);
     } catch (caught) {
       // There is no error reporting in this app yet, so an exception
-      // that only ever reached a `catch` left nothing behind to look at
-      // afterwards. Until there is, the console is the record.
+      // that only ever reached a `catch` left nothing behind to look at.
       console.error('[sell] posting failed', caught);
 
-      // Firebase puts the useful part on `code`; the prose message is
-      // usually "An unknown error occurred", which sends whoever reads
-      // it nowhere.
-      const code = caught && typeof caught === 'object' && 'code' in caught
-        ? String((caught as { code?: unknown }).code)
-        : '';
+      const code =
+        caught && typeof caught === 'object' && 'code' in caught
+          ? String((caught as { code?: unknown }).code)
+          : '';
       setProblem(
         code.includes('unauthorized-domain')
           ? 'This domain isn’t authorised for sign-in in the Firebase console yet.'
@@ -171,20 +179,21 @@ export default function SellScreen() {
   }
 
   return (
-    <Screen>
-      <ScrollView
-        contentContainerStyle={styles.page}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled">
-        <PageNav />
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={styles.scroll}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled">
+      <View style={styles.form}>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.replace('/')}>
+          <RNText style={styles.back}>← Back</RNText>
+        </Pressable>
 
-        <View style={styles.intro}>
-          <Text variant="display">Put a piece up ✦</Text>
-          <Text variant="caption">
-            Bidding decides the price, so you don’t have to. You arrange payment and collection
-            with the buyer directly — we don’t take a cut or touch the money.
-          </Text>
-        </View>
+        <RNText style={styles.title}>Sell your art</RNText>
+        <RNText style={styles.body}>
+          Bidding decides the price, so you don’t have to. Artful takes no commission and never
+          handles the money — the winner pays you directly.
+        </RNText>
 
         {/*
           The preview is the same component the lot page uses, at the
@@ -200,33 +209,16 @@ export default function SellScreen() {
             <ArtworkImage uri={photo} />
           ) : (
             <View style={styles.empty}>
-              <RNText style={styles.placeholderIcon}>🖼️</RNText>
-              <Text variant="label" color={Colors.inkMuted}>
-                Add a photo
-              </Text>
+              <RNText style={styles.emptyIcon}>🖼️</RNText>
+              <RNText style={styles.emptyLabel}>Add a photo</RNText>
             </View>
           )}
         </Pressable>
-
-        {photoProblem ? (
-          <Text variant="caption" color={Colors.accent}>
-            {photoProblem}
-          </Text>
-        ) : null}
+        {photoProblem ? <RNText style={styles.problem}>{photoProblem}</RNText> : null}
 
         <Field label="Title" value={title} onChangeText={setTitle} placeholder="Untitled" />
-        <Field
-          label="Medium"
-          value={medium}
-          onChangeText={setMedium}
-          placeholder="Oil on canvas"
-        />
-        <Field
-          label="Size"
-          value={dimensions}
-          onChangeText={setDimensions}
-          placeholder="24 × 36 in"
-        />
+        <Field label="Medium" value={medium} onChangeText={setMedium} placeholder="Oil on canvas" />
+        <Field label="Size" value={dimensions} onChangeText={setDimensions} placeholder="24 × 36 in" />
         <Field
           label="About the piece"
           value={description}
@@ -235,6 +227,8 @@ export default function SellScreen() {
           multiline
           style={styles.multiline}
         />
+
+        <Divider label="The auction" />
 
         <Field
           label="Opening bid"
@@ -253,97 +247,209 @@ export default function SellScreen() {
           inputMode="decimal"
         />
 
-        <View style={styles.lengthBlock}>
-          <Text variant="eyebrow" color={Colors.inkFaint}>
-            How long it runs
-          </Text>
-          <View style={styles.lengths}>
+        <View style={styles.field}>
+          <RNText style={styles.label}>How long it runs</RNText>
+          <View style={styles.choices}>
             {RUN_LENGTHS.map((option) => (
-              <Pressable
+              <Choice
                 key={option}
-                accessibilityRole="button"
-                accessibilityState={{ selected: days === option }}
+                label={`${option} days`}
+                selected={days === option}
                 onPress={() => setDays(option)}
-                style={[styles.length, days === option && styles.lengthSelected]}>
-                <Text variant="label" color={days === option ? Colors.onInk : Colors.ink}>
-                  {option} days
-                </Text>
-              </Pressable>
+              />
             ))}
           </View>
         </View>
 
-        {problem ? (
-          <Text variant="caption" color={Colors.accent}>
-            {problem}
-          </Text>
-        ) : null}
+        <Divider label="Getting it to the buyer" />
 
-        <Button
-          label={
-            busy
-              ? 'Posting…'
-              : postedLotId
-                ? 'Try the photo again'
-                : 'Start the bidding'
-          }
-          onPress={busy ? undefined : onPost}
+        <View style={styles.field}>
+          <RNText style={styles.label}>How can they take it?</RNText>
+          <View style={styles.choices}>
+            <Choice label="Collection" selected={pickup} onPress={() => setPickup(!pickup)} />
+            <Choice label="Posted" selected={shipping} onPress={() => setShipping(!shipping)} />
+          </View>
+        </View>
+        <Field
+          label="Details"
+          value={fulfilmentNotes}
+          onChangeText={setFulfilmentNotes}
+          placeholder="Where to collect from, roughly what postage costs, who pays it."
+          multiline
+          style={styles.multiline}
         />
 
+        <Divider label="Getting paid" />
+        <RNText style={styles.hint}>
+          Shown to the winner only, after the auction closes. They have 24 hours to pay you.
+        </RNText>
+        <Field label="Venmo" value={venmo} onChangeText={setVenmo} placeholder="@your-handle" autoCapitalize="none" />
+        <Field label="PayPal" value={paypal} onChangeText={setPaypal} placeholder="you@example.com" autoCapitalize="none" />
+
+        {problem ? <RNText style={styles.problem}>{problem}</RNText> : null}
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={busy ? undefined : onPost}
+          style={({ pressed }) => [styles.submit, pressed && styles.pressed]}>
+          <RNText style={styles.submitLabel}>
+            {busy ? 'Submitting…' : postedLotId ? 'Try the photo again' : 'Submit for review'}
+          </RNText>
+        </Pressable>
+
         {postedLotId ? (
-          <Button
-            label="Continue without a photo"
-            variant="secondary"
+          <Pressable
+            accessibilityRole="button"
             onPress={() => router.replace(`/lot/${postedLotId}`)}
-          />
+            style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
+            <RNText style={styles.secondaryLabel}>Continue without a photo</RNText>
+          </Pressable>
         ) : null}
-      </ScrollView>
-    </Screen>
+
+        {/*
+          Said up front rather than discovered afterwards. A listing that
+          silently waits in a queue looks like a listing that failed.
+        */}
+        <RNText style={styles.hint}>
+          Every listing is read by a person before it goes live, usually the same day.
+        </RNText>
+      </View>
+    </ScrollView>
+  );
+}
+
+function Field({
+  label,
+  style,
+  ...rest
+}: { label: string } & React.ComponentProps<typeof TextInput>) {
+  return (
+    <View style={styles.field}>
+      <RNText style={styles.label}>{label}</RNText>
+      {/*
+        Merged, not spread over. Taking `style` through `...rest` put it
+        after `styles.input` and replaced it outright, so every multiline
+        field silently lost its border, padding and font.
+      */}
+      <TextInput
+        placeholderTextColor={Art.inkFaint}
+        style={[styles.input, style]}
+        {...rest}
+      />
+    </View>
+  );
+}
+
+function Choice({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.choice, selected && styles.choiceSelected]}>
+      <RNText style={[styles.choiceLabel, selected && styles.choiceLabelSelected]}>{label}</RNText>
+    </Pressable>
+  );
+}
+
+function Divider({ label }: { label: string }) {
+  return (
+    <View style={styles.divider}>
+      <RNText style={styles.dividerLabel}>{label}</RNText>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.xxxl,
-    gap: Spacing.lg,
+  page: { flex: 1, backgroundColor: Art.background },
+  scroll: { paddingVertical: ArtSpacing.xxl },
+  form: {
+    width: '100%',
+    maxWidth: MaxFormWidth,
+    alignSelf: 'center',
+    padding: ArtSpacing.xl,
+    gap: ArtSpacing.lg,
   },
-  intro: {
-    gap: Spacing.xs,
-  },
+  back: { fontFamily: Fonts.body, fontSize: 14, color: Art.inkMuted },
+  title: { fontFamily: Fonts.displayBold, fontSize: 34, color: Art.ink },
+  body: { fontFamily: Fonts.body, fontSize: 15, lineHeight: 23, color: Art.inkMuted },
+  hint: { fontFamily: Fonts.body, fontSize: 12, lineHeight: 18, color: Art.inkFaint },
+  problem: { fontFamily: Fonts.body, fontSize: 13, lineHeight: 20, color: Art.live },
+
   empty: {
-    height: 240,
+    height: 220,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.sm,
-    borderWidth: Border.width,
-    borderColor: Border.color,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.surfaceSunken,
+    gap: ArtSpacing.sm,
+    borderRadius: ArtRadii.md,
+    borderWidth: 1,
+    borderColor: Art.lineStrong,
+    borderStyle: 'dashed',
+    backgroundColor: Art.surfaceMuted,
   },
-  placeholderIcon: {
-    fontSize: 44,
+  emptyIcon: { fontSize: 40 },
+  emptyLabel: { fontFamily: Fonts.bodyMedium, fontSize: 14, color: Art.inkMuted },
+
+  field: { gap: 6 },
+  label: { fontFamily: Fonts.bodyMedium, fontSize: 13, color: Art.ink },
+  input: {
+    minHeight: 46,
+    paddingHorizontal: ArtSpacing.md,
+    borderWidth: 1,
+    borderColor: Art.lineStrong,
+    borderRadius: ArtRadii.sm,
+    backgroundColor: Art.surface,
+    fontFamily: Fonts.body,
+    fontSize: 15,
+    color: Art.ink,
   },
-  multiline: {
-    minHeight: 110,
-    textAlignVertical: 'top',
+  multiline: { minHeight: 96, paddingTop: ArtSpacing.md, textAlignVertical: 'top' },
+
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: ArtSpacing.sm },
+  choice: {
+    paddingVertical: 10,
+    paddingHorizontal: ArtSpacing.lg,
+    borderRadius: ArtRadii.pill,
+    borderWidth: 1,
+    borderColor: Art.lineStrong,
+    backgroundColor: Art.surface,
   },
-  lengthBlock: {
-    gap: Spacing.sm,
+  choiceSelected: { backgroundColor: Art.ink, borderColor: Art.ink },
+  choiceLabel: { fontFamily: Fonts.bodyMedium, fontSize: 14, color: Art.ink },
+  choiceLabelSelected: { color: Art.onInk },
+
+  divider: {
+    marginTop: ArtSpacing.lg,
+    paddingTop: ArtSpacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: Art.line,
   },
-  lengths: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
+  dividerLabel: { fontFamily: Fonts.bodySemiBold, fontSize: 15, color: Art.ink },
+
+  submit: {
+    marginTop: ArtSpacing.sm,
+    alignItems: 'center',
+    paddingVertical: 15,
+    borderRadius: ArtRadii.sm,
+    backgroundColor: Art.ink,
   },
-  length: {
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radii.pill,
-    borderWidth: Border.width,
-    borderColor: Border.color,
-    backgroundColor: Colors.surface,
+  secondary: {
+    alignItems: 'center',
+    paddingVertical: 15,
+    borderRadius: ArtRadii.sm,
+    borderWidth: 1,
+    borderColor: Art.lineStrong,
+    backgroundColor: Art.surface,
   },
-  lengthSelected: {
-    backgroundColor: Colors.ink,
-  },
+  pressed: { opacity: 0.85 },
+  submitLabel: { fontFamily: Fonts.bodySemiBold, fontSize: 15, color: Art.onInk },
+  secondaryLabel: { fontFamily: Fonts.bodySemiBold, fontSize: 15, color: Art.ink },
 });

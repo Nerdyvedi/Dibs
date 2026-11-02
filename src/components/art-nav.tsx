@@ -93,7 +93,7 @@ export function ArtNav({ state, descriptors, navigation }: BottomTabBarProps) {
             accessibilityRole="button"
             accessibilityLabel={user ? 'Your profile' : 'Sign in'}
             hitSlop={8}
-            onPress={() => router.push(user ? '/profile' : '/sign-in')}>
+            onPress={() => router.push(user ? '/account' : '/sign-in')}>
             <View style={styles.avatar}>
               <RNText style={styles.avatarLetter}>
                 {user?.displayName?.trim()?.[0]?.toUpperCase() ?? '·'}

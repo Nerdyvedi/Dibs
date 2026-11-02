@@ -150,12 +150,19 @@ export default function RequestToBidScreen() {
 
 function Field({
   label,
+  style,
   ...rest
 }: { label: string } & React.ComponentProps<typeof TextInput>) {
   return (
     <View style={styles.field}>
       <RNText style={styles.label}>{label}</RNText>
-      <TextInput placeholderTextColor={Art.inkFaint} style={styles.input} {...rest} />
+      {/* Merged rather than spread over, so a caller's style adds to the
+          input's own instead of replacing it. */}
+      <TextInput
+        placeholderTextColor={Art.inkFaint}
+        style={[styles.input, style]}
+        {...rest}
+      />
     </View>
   );
 }

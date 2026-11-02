@@ -11,7 +11,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 
-import { Colors, Fonts } from '@/constants/theme';
+import { Art } from '@/constants/artful';
+import { Fonts } from '@/constants/theme';
 import { useUserProfile } from '@/hooks/use-user-profile';
 import { AuthProvider, useAuth } from '@/state/auth';
 import { FavouritesProvider } from '@/state/favourites';
@@ -80,9 +81,11 @@ function RootNavigator() {
   return (
     <Stack
       screenOptions={{
-        contentStyle: { backgroundColor: Colors.background },
-        headerStyle: { backgroundColor: Colors.background },
-        headerTintColor: Colors.ink,
+        // Artful, not Dibs: this is the colour behind every screen on
+        // this branch, including the moment before one paints.
+        contentStyle: { backgroundColor: Art.background },
+        headerStyle: { backgroundColor: Art.background },
+        headerTintColor: Art.ink,
         headerTitleStyle: { fontFamily: Fonts.displayBold, fontSize: 17 },
         headerShadowVisible: false,
       }}>
@@ -119,6 +122,7 @@ function RootNavigator() {
       <Stack.Screen name="sell" options={{ headerShown: false }} />
       <Stack.Screen name="request-to-bid" options={{ headerShown: false }} />
       <Stack.Screen name="admin" options={{ headerShown: false }} />
+      <Stack.Screen name="account" options={{ headerShown: false }} />
 
       {/* Everything that is about a person, or about their own things. */}
       <Stack.Protected guard={!!user}>

@@ -1,26 +1,24 @@
 import { Redirect, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text as RNText, View } from 'react-native';
 
 import { GoogleSignInButton } from '@/components/google-sign-in-button';
-import { Card } from '@/components/ui/card';
-import { Screen } from '@/components/ui/screen';
-import { Text } from '@/components/ui/text';
-import { Colors, MaxFormWidth, Spacing } from '@/constants/theme';
+import { Art, ArtRadii, ArtSpacing } from '@/constants/artful';
+import { Fonts, MaxFormWidth } from '@/constants/theme';
 import { isFirebaseConfigured } from '@/lib/firebase';
 import { useAuth } from '@/state/auth';
 
 /**
  * One way in: Google.
  *
- * No password to invent, no reset flow, no verification email — and it hands
- * over a name and a portrait, so a host reading a request sees a person rather
- * than an email address. The trade is that a venue owner without a Google
- * account has to make one, which is a known cost of this choice.
+ * No password to invent, no reset flow, no verification email — and it
+ * hands over a name and a photo, so an approval queue shows a person
+ * rather than an email address. The trade is that somebody without a
+ * Google account has to make one, which is a known cost of this choice.
  */
 export default function SignInScreen() {
   const { user, signInWithGoogle } = useAuth();
-  // Where to go once signed in — the venue or event they came from.
+  // Where to go once signed in — the lot they were about to bid on.
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
 
   const [error, setError] = useState<string | null>(null);
@@ -41,111 +39,110 @@ export default function SignInScreen() {
   /**
    * A finished sign-in has to move, and nothing else will move it.
    *
-   * The Google popup returns to this screen, and this screen is public — no
-   * guard flips, so the router has no reason to navigate. Reacting to the
-   * session rather than to the button also covers arriving here already signed
-   * in, and the browser's back button landing on it afterwards.
-   *
-   * Protected routes would redirect too, but only to the anchor route, which
-   * would lose the venue the person was in the middle of asking for.
+   * The Google popup returns to this screen, and this screen is public —
+   * no guard flips, so the router has no reason to navigate. Reacting to
+   * the session rather than to the button also covers arriving here
+   * already signed in, and the back button landing on it afterwards.
    */
   if (user) {
     return <Redirect href={(redirect as Href | undefined) ?? '/'} />;
   }
 
-  if (!isFirebaseConfigured) {
-    return (
-      <Screen maxWidth={MaxFormWidth} contentStyle={styles.screen}>
-        <Stack.Screen options={{ headerShown: false }} />
-        <Card>
-          <Text variant="title">Firebase isn’t configured</Text>
-          <Text variant="body" color={Colors.inkMuted} style={styles.gap}>
-            Create a .env.local file with your Firebase project config, then restart the dev
-            server. The steps are in docs/firebase-setup.md.
-          </Text>
-        </Card>
-      </Screen>
-    );
-  }
-
   return (
-    <Screen scroll maxWidth={MaxFormWidth} contentStyle={styles.screen}>
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={styles.scroll}
+      showsVerticalScrollIndicator={false}>
       <Stack.Screen options={{ headerShown: false }} />
 
-      <Text variant="display">Dibs ✦</Text>
-      <Text variant="body" color={Colors.inkMuted} style={styles.gap}>
-        One tap, no password. We use your Google name and photo so a host can see who’s asking
-        for their space.
-      </Text>
+      <View style={styles.panel}>
+        <RNText style={styles.wordmark}>Artful</RNText>
 
-      {/*
-        What an account is for, which this page owes anyone who arrived by
-        being interrupted. It used to be a whole tab of its own; this is the
-        only place that argument needs to be made.
-      */}
-      <Card style={styles.reasons}>
-        <Text variant="heading">With an account you can</Text>
-        <Text variant="body" color={Colors.inkMuted}>
-          ✉️ Ask a café, gallery or backyard for a date
-        </Text>
-        <Text variant="body" color={Colors.inkMuted}>
-          🗓 Agree a date and publish the event
-        </Text>
-        <Text variant="body" color={Colors.inkMuted}>
-          🏠 List a space of your own
-        </Text>
-      </Card>
-
-      <Card style={styles.card}>
-        {busy ? (
-          <ActivityIndicator color={Colors.ink} style={styles.spinner} />
+        {!isFirebaseConfigured ? (
+          <>
+            <RNText style={styles.title}>Firebase isn’t configured</RNText>
+            <RNText style={styles.body}>
+              Create a .env.local file with your Firebase project config, then restart the dev
+              server. The steps are in docs/firebase-setup.md.
+            </RNText>
+          </>
         ) : (
-          <GoogleSignInButton onPress={submit} />
-        )}
+          <>
+            <RNText style={styles.title}>Sign in</RNText>
+            <RNText style={styles.body}>
+              One tap, no password. We use your Google name so an artist can see who bid, and so
+              we know who to come back to about your request to bid.
+            </RNText>
 
-        {error && (
-          <Text variant="label" color={Colors.accent}>
-            {error}
-          </Text>
-        )}
+            <View style={styles.card}>
+              {busy ? (
+                <ActivityIndicator color={Art.ink} style={styles.spinner} />
+              ) : (
+                <GoogleSignInButton onPress={submit} />
+              )}
 
-        {Platform.OS !== 'web' && (
-          <Text variant="caption">
-            Signing in needs a browser for now — open godibz.com. Browsing works here
-            without an account.
-          </Text>
-        )}
-      </Card>
+              {error ? <RNText style={styles.problem}>{error}</RNText> : null}
 
-      <Text variant="caption" style={styles.footnote}>
-        Browsing spaces and events needs no account. You’ll need one to ask a venue for a date or
-        to list a space of your own.
-      </Text>
-    </Screen>
+              {Platform.OS !== 'web' ? (
+                <RNText style={styles.hint}>
+                  Signing in needs a browser for now — open godibz.com. Watching an auction works
+                  here without an account.
+                </RNText>
+              ) : null}
+            </View>
+
+            {/*
+              What an account is actually for. Worth saying plainly: the
+              gate is on bidding, and somebody interrupted on their way to
+              a bid deserves to know nothing else was behind it.
+            */}
+            <RNText style={styles.footnote}>
+              Watching auctions needs no account. You’ll need one to request permission to bid, or
+              to put work of your own up for sale.
+            </RNText>
+          </>
+        )}
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.lg,
+  page: { flex: 1, backgroundColor: Art.background },
+  scroll: { flexGrow: 1, justifyContent: 'center', paddingVertical: ArtSpacing.xxl },
+  panel: {
+    width: '100%',
+    maxWidth: MaxFormWidth,
+    alignSelf: 'center',
+    padding: ArtSpacing.xl,
+    gap: ArtSpacing.md,
   },
-  gap: {
-    marginTop: Spacing.sm,
+  wordmark: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 24,
+    color: Art.ink,
+    letterSpacing: -0.3,
+    marginBottom: ArtSpacing.lg,
   },
-  reasons: {
-    marginTop: Spacing.xl,
-    gap: Spacing.sm,
-  },
+  title: { fontFamily: Fonts.displayBold, fontSize: 34, color: Art.ink },
+  body: { fontFamily: Fonts.body, fontSize: 15, lineHeight: 23, color: Art.inkMuted },
   card: {
-    marginTop: Spacing.lg,
-    gap: Spacing.lg,
+    marginTop: ArtSpacing.lg,
+    padding: ArtSpacing.lg,
+    gap: ArtSpacing.md,
+    borderRadius: ArtRadii.md,
+    borderWidth: 1,
+    borderColor: Art.line,
+    backgroundColor: Art.surface,
   },
-  spinner: {
-    paddingVertical: Spacing.md,
-  },
+  spinner: { paddingVertical: ArtSpacing.md },
+  problem: { fontFamily: Fonts.body, fontSize: 13, color: Art.live },
+  hint: { fontFamily: Fonts.body, fontSize: 12, lineHeight: 18, color: Art.inkFaint },
   footnote: {
-    marginTop: Spacing.xl,
-    textAlign: 'center',
+    marginTop: ArtSpacing.lg,
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    lineHeight: 18,
+    color: Art.inkFaint,
   },
 });

@@ -1,19 +1,10 @@
 import { Tabs } from 'expo-router/js-tabs';
 
 import { ArtNav } from '@/components/art-nav';
-import { useThreads } from '@/hooks/use-threads';
 import { useAuth } from '@/state/auth';
 
 export default function TabsLayout() {
   const { user } = useAuth();
-  const { data: threads } = useThreads(user?.uid);
-
-  // Requests for spaces this account hosts are the hosting side's work, and
-  // are counted there — otherwise this badge sends people to an inbox that
-  // does not contain what the badge is pointing at.
-  const unread = threads.filter(
-    (thread) => thread.organizerId === user?.uid && thread.status === 'new',
-  ).length;
 
   return (
     <Tabs
@@ -48,7 +39,10 @@ export default function TabsLayout() {
       <Tabs.Protected guard={!!user}>
         <Tabs.Screen
           name="messages"
-          options={{ title: "My Bids", tabBarBadge: unread || undefined }}
+          // Hidden, not retitled. This inbox is venue conversations; calling
+          // it "My Bids" would promise a bidding dashboard and deliver
+          // somebody else's product. The real one is still to build.
+          options={{ href: null }}
         />
         {/*
           Reachable, but not a tab: the avatar in the header goes here. The
