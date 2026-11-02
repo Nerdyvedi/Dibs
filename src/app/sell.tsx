@@ -41,10 +41,29 @@ export default function SellScreen() {
 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [photoProblem, setPhotoProblem] = useState<string | null>(null);
+
+  /**
+   * Set once the lot document exists.
+   *
+   * Posting is two steps — create the lot, then upload its photo — and
+   * the second can fail on its own. Without remembering the id, a retry
+   * would create a second lot every time the photo failed.
+   */
+  const [postedLotId, setPostedLotId] = useState<string | null>(null);
 
   async function onPickPhoto() {
-    const picked = await pickPhotoFromLibrary();
-    if (picked) setPhoto(picked.uri);
+    setPhotoProblem(null);
+    try {
+      const picked = await pickPhotoFromLibrary();
+      if (picked) setPhoto(picked.uri);
+    } catch (caught) {
+      // The picker throws when permission is refused. Unhandled, that
+      // rejection goes nowhere and the button simply looks broken.
+      setPhotoProblem(
+        caught instanceof Error ? caught.message : 'Couldn’t open your photos.',
+      );
+    }
   }
 
   async function onPost() {
@@ -81,34 +100,62 @@ export default function SellScreen() {
       const endsAt = new Date();
       endsAt.setDate(endsAt.getDate() + days);
 
-      const lotId = await createLot(
-        {
-          title: title.trim(),
-          description: description.trim(),
-          medium: medium.trim(),
-          dimensions: dimensions.trim(),
-          city: PROFILE.city,
-          startingCents,
-          // A tenth of the opening bid, rounded to a dollar, floor of $1.
-          // Fixed increments are either trivial on an expensive lot or
-          // brutal on a cheap one.
-          incrementCents: Math.max(100, Math.round(startingCents / 10 / 100) * 100),
-          ...(reserveCents != null ? { reserveCents } : {}),
-          endsAt,
-        },
-        { uid: account.uid, name: account.displayName?.trim() || 'Someone' },
-      );
+      // Reuse the lot from a previous attempt whose photo failed, rather
+      // than posting the same piece twice.
+      const lotId =
+        postedLotId ??
+        (await createLot(
+          {
+            title: title.trim(),
+            description: description.trim(),
+            medium: medium.trim(),
+            dimensions: dimensions.trim(),
+            city: PROFILE.city,
+            startingCents,
+            // A tenth of the opening bid, rounded to a dollar, floor of $1.
+            // Fixed increments are either trivial on an expensive lot or
+            // brutal on a cheap one.
+            incrementCents: Math.max(100, Math.round(startingCents / 10 / 100) * 100),
+            ...(reserveCents != null ? { reserveCents } : {}),
+            endsAt,
+          },
+          { uid: account.uid, name: account.displayName?.trim() || 'Someone' },
+        ));
+      setPostedLotId(lotId);
 
       // Uploaded after creation, since the photo is stored under the
-      // lot's id and there is no id until the document exists.
+      // lot's id and there is no id until the document exists. Failing
+      // here is reported on its own: the piece is posted either way, and
+      // "that didn't save" would send somebody back to post it again.
       if (photo) {
-        const url = await uploadLotPhoto(lotId, account.uid, photo);
-        await setLotPhotos(lotId, [url]);
+        try {
+          const url = await uploadLotPhoto(lotId, account.uid, photo);
+          await setLotPhotos(lotId, [url]);
+        } catch (caught) {
+          setProblem(
+            `Your piece is posted, but the photo didn’t upload${
+              caught instanceof Error && caught.message ? ` — ${caught.message}` : '.'
+            } Press again to retry just the photo, or continue without one.`,
+          );
+          return;
+        }
       }
 
       router.replace(`/lot/${lotId}`);
-    } catch {
-      setProblem('That didn’t save. Check your connection and try again.');
+    } catch (caught) {
+      // Firebase puts the useful part on `code`; the prose message is
+      // usually "An unknown error occurred", which sends whoever reads
+      // it nowhere.
+      const code = caught && typeof caught === 'object' && 'code' in caught
+        ? String((caught as { code?: unknown }).code)
+        : '';
+      setProblem(
+        code.includes('unauthorized-domain')
+          ? 'This domain isn’t authorised for sign-in in the Firebase console yet.'
+          : code.includes('popup-closed') || code.includes('cancelled-popup')
+            ? 'Sign-in was closed before it finished.'
+            : `That didn’t save. ${code || 'Check your connection and try again.'}`,
+      );
     } finally {
       setBusy(false);
     }
@@ -151,6 +198,12 @@ export default function SellScreen() {
             </View>
           )}
         </Pressable>
+
+        {photoProblem ? (
+          <Text variant="caption" color={Colors.accent}>
+            {photoProblem}
+          </Text>
+        ) : null}
 
         <Field label="Title" value={title} onChangeText={setTitle} placeholder="Untitled" />
         <Field
@@ -218,9 +271,23 @@ export default function SellScreen() {
         ) : null}
 
         <Button
-          label={busy ? 'Posting…' : 'Start the bidding'}
+          label={
+            busy
+              ? 'Posting…'
+              : postedLotId
+                ? 'Try the photo again'
+                : 'Start the bidding'
+          }
           onPress={busy ? undefined : onPost}
         />
+
+        {postedLotId ? (
+          <Button
+            label="Continue without a photo"
+            variant="secondary"
+            onPress={() => router.replace(`/lot/${postedLotId}`)}
+          />
+        ) : null}
       </ScrollView>
     </Screen>
   );
