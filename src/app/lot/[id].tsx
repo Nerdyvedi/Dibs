@@ -1,8 +1,8 @@
-import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text as RNText, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
+import { ArtworkImage } from '@/components/artwork-image';
 import { PageNav } from '@/components/page-nav';
 import { Button } from '@/components/ui/button';
 import { Card, FactTile } from '@/components/ui/card';
@@ -10,7 +10,7 @@ import { Field } from '@/components/ui/field';
 import { Badge } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
-import { Border, Colors, Radii, Spacing } from '@/constants/theme';
+import { Colors, Spacing } from '@/constants/theme';
 import { useBids, useLot, useNow } from '@/hooks/use-lots';
 import { formatRemaining } from '@/lib/countdown';
 import { BidRejected, placeBid } from '@/lib/lots';
@@ -105,19 +105,7 @@ function LotDetail({ lot, bids }: { lot: Lot; bids: Bid[] }) {
         keyboardShouldPersistTaps="handled">
         <PageNav fallback="/auctions" />
 
-        <View style={styles.frame}>
-          {lot.photos[0] ? (
-            <Image
-              source={{ uri: lot.photos[0] }}
-              style={styles.photo}
-              contentFit="cover"
-              transition={200}
-              accessibilityIgnoresInvertColors
-            />
-          ) : (
-            <RNText style={styles.placeholder}>🖼️</RNText>
-          )}
-        </View>
+        <ArtworkImage uri={lot.photos[0]} />
 
         <View style={styles.titleBlock}>
           <Text variant="display">{lot.title}</Text>
@@ -270,23 +258,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: Spacing.xl,
-  },
-  frame: {
-    height: 320,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    borderWidth: Border.width,
-    borderColor: Border.color,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.surfaceSunken,
-  },
-  photo: {
-    width: '100%',
-    height: '100%',
-  },
-  placeholder: {
-    fontSize: 64,
   },
   titleBlock: {
     gap: Spacing.xs,

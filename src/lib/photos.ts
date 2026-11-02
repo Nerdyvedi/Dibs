@@ -35,6 +35,29 @@ export async function pickPhotoFromLibrary(): Promise<PickedPhoto | null> {
 }
 
 /**
+ * Opens the library for a photograph of artwork.
+ *
+ * Deliberately without the 4:3 crop the listing picker applies. A room
+ * can be framed to a shape; a painting cannot. Forcing a portrait
+ * canvas into a landscape box at selection time destroys the thing
+ * being sold, and no amount of fitting it on screen afterwards gets it
+ * back.
+ */
+export async function pickArtworkFromLibrary(): Promise<PickedPhoto | null> {
+  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!permission.granted) {
+    throw new Error('Dibs needs access to your photos to add one.');
+  }
+
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    quality: 1,
+  });
+
+  return result.canceled ? null : { uri: result.assets[0].uri };
+}
+
+/**
  * Opens the library allowing several photos at once.
  *
  * Cropping is mutually exclusive with multiple selection, so this path gives

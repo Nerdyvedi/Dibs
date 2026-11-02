@@ -1,8 +1,8 @@
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text as RNText, View } from 'react-native';
 
+import { ArtworkImage } from '@/components/artwork-image';
 import { PageNav } from '@/components/page-nav';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -12,7 +12,7 @@ import { Border, Colors, Radii, Spacing } from '@/constants/theme';
 import { PROFILE } from '@/data/mock';
 import { createLot, setLotPhotos } from '@/lib/lots';
 import { parseDollarsToCents } from '@/lib/money';
-import { pickPhotoFromLibrary, uploadLotPhoto } from '@/lib/photos';
+import { pickArtworkFromLibrary, uploadLotPhoto } from '@/lib/photos';
 import { useAuth } from '@/state/auth';
 
 /**
@@ -55,7 +55,7 @@ export default function SellScreen() {
   async function onPickPhoto() {
     setPhotoProblem(null);
     try {
-      const picked = await pickPhotoFromLibrary();
+      const picked = await pickArtworkFromLibrary();
       if (picked) setPhoto(picked.uri);
     } catch (caught) {
       // The picker throws when permission is refused. Unhandled, that
@@ -177,20 +177,20 @@ export default function SellScreen() {
           </Text>
         </View>
 
+        {/*
+          The preview is the same component the lot page uses, at the
+          same proportions, so what an artist approves here is what a
+          bidder sees. A preview that crops differently from the real
+          thing is worse than no preview.
+        */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Add a photo"
-          onPress={onPickPhoto}
-          style={styles.frame}>
+          accessibilityLabel={photo ? 'Change the photo' : 'Add a photo'}
+          onPress={onPickPhoto}>
           {photo ? (
-            <Image
-              source={{ uri: photo }}
-              style={styles.photo}
-              contentFit="cover"
-              accessibilityIgnoresInvertColors
-            />
+            <ArtworkImage uri={photo} />
           ) : (
-            <View style={styles.placeholder}>
+            <View style={styles.empty}>
               <RNText style={styles.placeholderIcon}>🖼️</RNText>
               <Text variant="label" color={Colors.inkMuted}>
                 Add a photo
@@ -302,23 +302,15 @@ const styles = StyleSheet.create({
   intro: {
     gap: Spacing.xs,
   },
-  frame: {
+  empty: {
     height: 240,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
+    gap: Spacing.sm,
     borderWidth: Border.width,
     borderColor: Border.color,
     borderRadius: Radii.md,
     backgroundColor: Colors.surfaceSunken,
-  },
-  photo: {
-    width: '100%',
-    height: '100%',
-  },
-  placeholder: {
-    alignItems: 'center',
-    gap: Spacing.sm,
   },
   placeholderIcon: {
     fontSize: 44,

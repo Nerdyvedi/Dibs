@@ -26,11 +26,17 @@ export function LotCard({ lot, onPress }: { lot: Lot; onPress: () => void }) {
   return (
     <Card onPress={onPress} style={styles.card}>
       <View style={styles.frame}>
+        {/*
+          Contained, not covered. A cropped card showing the middle of a
+          painting and a detail page showing all of it is a bait and
+          switch, and the shape of a piece is information a bidder is
+          entitled to before they tap. The sunken frame reads as a mat.
+        */}
         {lot.photos[0] ? (
           <Image
             source={{ uri: lot.photos[0] }}
             style={styles.photo}
-            contentFit="cover"
+            contentFit="contain"
             transition={200}
             accessibilityIgnoresInvertColors
           />
