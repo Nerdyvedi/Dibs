@@ -121,7 +121,7 @@ export function PublishEventSheet({
             </View>
 
             {error && (
-              <Text variant="label" color={Colors.accent}>
+              <Text variant="label" color={Colors.eyebrow}>
                 {error}
               </Text>
             )}

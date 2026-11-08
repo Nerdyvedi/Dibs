@@ -73,7 +73,9 @@ export default function ListYourSpaceScreen() {
   const requireAuth = useRequireAuth();
   const [started, setStarted] = useState(false);
   const [step, setStep] = useState(0);
-  const [category, setCategory] = useState<SpaceCategory | null>(null);
+  // In the order picked; the first is the main one.
+  const [categories, setCategories] = useState<SpaceCategory[]>([]);
+  const category: SpaceCategory | null = categories[0] ?? null;
   const [exclusivity, setExclusivity] = useState<Exclusivity | null>(null);
   const [name, setName] = useState('');
   const [neighbourhood, setNeighbourhood] = useState('');
@@ -105,7 +107,7 @@ export default function ListYourSpaceScreen() {
 
   /** Each step states what it needs before it will let you past. */
   function blockingIssue(): string | null {
-    if (step === 0 && !category) return 'Pick what kind of space this is.';
+    if (step === 0 && !category) return 'Pick at least one kind of space.';
     if (step === 1 && !exclusivity) return 'Pick how much of the place an event gets.';
     if (step === 2) {
       if (!name.trim()) return 'Give your space a name.';
@@ -154,6 +156,7 @@ export default function ListYourSpaceScreen() {
           name: name.trim(),
           emoji: CATEGORY_EMOJI[category],
           category,
+          categories,
           ...(exclusivity ? { exclusivity } : {}),
           neighbourhood: chosenNeighbourhood,
           city: profile?.city || PROFILE.city,
@@ -264,14 +267,14 @@ export default function ListYourSpaceScreen() {
       {step === 0 && (
         <StepBody
           title="What kind of space is it?"
-          blurb="This decides where you show up when organizers filter.">
+          blurb="Pick everything that fits — a café that hangs art is a gallery too. The first one you pick is the main one.">
           <View style={styles.pills}>
             {CATEGORIES.map((value) => (
               <Pill
                 key={value}
                 label={`${CATEGORY_EMOJI[value]} ${CATEGORY_LABELS[value]}`}
-                selected={category === value}
-                onPress={() => setCategory(value)}
+                selected={categories.includes(value)}
+                onPress={() => setCategories((current) => toggle(current, value))}
               />
             ))}
           </View>
@@ -611,7 +614,7 @@ export default function ListYourSpaceScreen() {
       )}
 
       {error && (
-        <Text variant="label" color={Colors.accent} style={styles.error}>
+        <Text variant="label" color={Colors.eyebrow} style={styles.error}>
           {error}
         </Text>
       )}

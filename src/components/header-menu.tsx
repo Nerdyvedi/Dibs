@@ -127,6 +127,19 @@ export function HeaderActions({ side = 'organizer' }: { side?: HeaderSide }) {
         </Pressable>
       )}
 
+      {/* The redesign puts signing in in the open for anyone signed out. It
+          is still in the menu too, for anyone who looks there first. */}
+      {!user && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/sign-in')}
+          style={({ pressed }) => [styles.signIn, pressed && styles.pressedButton]}>
+          <Text variant="label" color={Colors.onInk} style={styles.signInLabel}>
+            Sign in
+          </Text>
+        </Pressable>
+      )}
+
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Menu"
@@ -209,6 +222,15 @@ function Row({ label, onPress }: { label: string; onPress: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  signIn: {
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radii.md,
+    backgroundColor: Colors.ink,
+  },
+  signInLabel: {
+    fontSize: 15,
+  },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, Text as RNText, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/ui/text';
-import { Border, Colors, MaxContentWidth, Radii, Spacing } from '@/constants/theme';
+import { Border, Colors, Fonts, Radii, Spacing } from '@/constants/theme';
+import { PROFILE } from '@/data/mock';
 import { useIsWide } from '@/hooks/use-breakpoint';
 
 /**
@@ -67,12 +68,9 @@ export function TabBar({ state, descriptors, navigation, glyphs, actions }: TabB
       <View style={[styles.inner, isWide && styles.innerWide]}>
         {/* The whole bar on a wide screen; the first of two rows on a phone. */}
         <View style={[styles.brandRow, isWide && styles.brandRowWide]}>
-          <Text variant="spaceName" style={styles.wordmark}>
-            <Text variant="spaceName" color={Colors.brand}>
-              ●
-            </Text>{' '}
-            Dibs
-          </Text>
+          <RNText style={styles.wordmark} accessibilityRole="header">
+            dibs.
+          </RNText>
           {!isWide && actions}
         </View>
 
@@ -101,10 +99,14 @@ export function TabBar({ state, descriptors, navigation, glyphs, actions }: TabB
                     }
                   }}
                   style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
-                  <View style={!focused && styles.glyphMuted}>
-                    <RNText style={styles.glyph}>
-                      {glyphs?.[route.name] ?? GLYPHS[route.name] ?? '•'}
-                    </RNText>
+                  <View style={[styles.labelRow, !isWide && !focused && styles.glyphMuted]}>
+                    {/* Glyphs only on a phone, where a word alone is a small
+                        target; on a wide screen the redesign uses words. */}
+                    {!isWide && (
+                      <RNText style={styles.glyph}>
+                        {glyphs?.[route.name] ?? GLYPHS[route.name] ?? '•'}
+                      </RNText>
+                    )}
                     {badge != null && (
                       <View style={styles.badge}>
                         <Text variant="label" color={Colors.surface} style={styles.badgeText}>
@@ -115,9 +117,9 @@ export function TabBar({ state, descriptors, navigation, glyphs, actions }: TabB
                   </View>
 
                   <Text
-                    variant="label"
-                    color={focused ? Colors.ink : Colors.inkMuted}
-                    style={styles.label}>
+                    variant={isWide ? 'bodyStrong' : 'label'}
+                    color={focused ? Colors.eyebrow : Colors.ink}
+                    style={isWide ? styles.labelWide : styles.label}>
                     {label}
                   </Text>
 
@@ -129,7 +131,14 @@ export function TabBar({ state, descriptors, navigation, glyphs, actions }: TabB
           </View>
         )}
 
-        {isWide && actions}
+        {isWide && (
+          <View style={styles.right}>
+            {/* One city for now, so a label rather than a picker that offers
+                nothing to pick. */}
+            <Text variant="bodyStrong">📍 {PROFILE.city}</Text>
+            {actions}
+          </View>
+        )}
       </View>
     </View>
   );
@@ -139,13 +148,14 @@ const styles = StyleSheet.create({
   bar: {
     paddingBottom: Spacing.xs,
     paddingHorizontal: Spacing.md,
-    backgroundColor: Colors.surface,
+    backgroundColor: Colors.background,
     borderBottomWidth: 1,
-    borderColor: '#E5DED4',
+    borderColor: Border.color,
   },
   inner: {
     width: '100%',
-    maxWidth: MaxContentWidth,
+    // Matches the homepage, which is the widest page and sets the frame.
+    maxWidth: 1480,
     alignSelf: 'center',
   },
   innerWide: {
@@ -153,7 +163,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.xl,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.xl,
+  },
+  right: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xl,
   },
   brandRow: {
     flexDirection: 'row',
@@ -168,13 +183,24 @@ const styles = StyleSheet.create({
     paddingBottom: 0,
   },
   wordmark: {
-    fontSize: 19,
+    fontFamily: Fonts.display,
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -1,
+    color: Colors.ink,
   },
   tabs: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'center',
-    gap: Spacing.xs,
+    gap: Spacing.lg,
+  },
+  labelRow: {
+    alignItems: 'center',
+  },
+  labelWide: {
+    fontSize: 16,
+    paddingTop: Spacing.sm,
   },
   tab: {
     alignItems: 'center',
@@ -207,7 +233,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   ruleActive: {
-    backgroundColor: Colors.ink,
+    backgroundColor: Colors.accent,
   },
   badge: {
     position: 'absolute',

@@ -135,7 +135,27 @@ export interface Space {
    * to the emoji tile.
    */
   photos: string[];
+  /**
+   * The main kind of place, always equal to `categories[0]`.
+   *
+   * Kept alongside `categories` because the cover tint, the emoji and every
+   * listing written before a space could be more than one thing all key off a
+   * single value. Write both together; never one without the other.
+   */
   category: SpaceCategory;
+  /**
+   * Every kind of place this is, main one first, e.g. a café that is also a
+   * gallery. Never empty: listings stored before this existed read back as
+   * `[category]`.
+   */
+  categories: SpaceCategory[];
+  /**
+   * When the owner last confirmed this listing — by creating it themselves, or
+   * by saving it from the host editor. ISO string. Absent on listings we
+   * seeded or imported on an owner's behalf, which show "Availability
+   * unconfirmed" until somebody who actually runs the place vouches for it.
+   */
+  ownerConfirmedAt?: string;
   /**
    * Absent on listings written before this was asked. Left absent rather than
    * defaulted: guessing "corner" would libel a backyard, guessing "whole"
@@ -182,7 +202,10 @@ export interface Space {
  * setSpacePhotos, since a new listing has no id to store them under until it
  * exists.
  */
-export type SpaceDraft = Omit<Space, 'id' | 'ownerId' | 'owner' | 'photos' | 'bookedDates'>;
+export type SpaceDraft = Omit<
+  Space,
+  'id' | 'ownerId' | 'owner' | 'photos' | 'bookedDates' | 'ownerConfirmedAt'
+>;
 
 export type RequestStatus = 'new' | 'pending' | 'approved' | 'declined';
 

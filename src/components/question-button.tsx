@@ -104,7 +104,7 @@ export function QuestionButton({ context }: { context: string }) {
                 </Text>
 
                 {error && (
-                  <Text variant="label" color={Colors.accent}>
+                  <Text variant="label" color={Colors.eyebrow}>
                     {error}
                   </Text>
                 )}

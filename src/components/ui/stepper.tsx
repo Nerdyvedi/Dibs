@@ -80,7 +80,7 @@ export function Stepper({
       </View>
 
       {hint ? (
-        <Text variant="caption" color={atMax ? Colors.accent : Colors.inkMuted}>
+        <Text variant="caption" color={atMax ? Colors.eyebrow : Colors.inkMuted}>
           {atMax ? maxHint : hint}
         </Text>
       ) : null}

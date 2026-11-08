@@ -70,7 +70,7 @@ export default function HostMessagesScreen() {
             {loading ? (
               <ActivityIndicator color={Colors.ink} />
             ) : (
-              <Text variant="caption" color={error ? Colors.accent : Colors.inkMuted}>
+              <Text variant="caption" color={error ? Colors.eyebrow : Colors.inkMuted}>
                 {error ?? 'No requests here yet.'}
               </Text>
             )}

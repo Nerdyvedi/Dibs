@@ -120,7 +120,7 @@ export function AddressAutocomplete({
       )}
 
       {unknown && (
-        <Text variant="caption" color={Colors.accent}>
+        <Text variant="caption" color={Colors.eyebrow}>
           The city doesn’t have that address on file. Check it, or just fill in the ZIP and pin
           below yourself.
         </Text>

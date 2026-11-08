@@ -24,7 +24,13 @@ import type { Message, Space, Thread } from '@/types';
 const ORGANIZER_UID = 'preview-organizer';
 const HOST_UID = 'preview-host';
 
-const previewSpace: Space = { ...SPACES[0], ownerId: HOST_UID, photos: [], bookedDates: [] };
+const previewSpace: Space = {
+  ...SPACES[0],
+  categories: SPACES[0].categories ?? [SPACES[0].category],
+  ownerId: HOST_UID,
+  photos: [],
+  bookedDates: [],
+};
 
 const previewThread: Thread = {
   id: 'preview-thread',
@@ -160,9 +166,19 @@ export default function PreviewScreen() {
         Listing cards
       </Text>
       <View style={styles.cards}>
-        {SPACES.slice(0, 3).map((space) => (
+        {SPACES.slice(0, 3).map((space, index) => (
           <View key={space.id} style={styles.card}>
-            <SpaceCard space={{ ...space, ownerId: HOST_UID, photos: [], bookedDates: [] }} />
+            <SpaceCard
+              space={{
+                ...space,
+                categories: space.categories ?? [space.category],
+                // One confirmed card, so both badge states are on the page.
+                ...(index === 0 ? { ownerConfirmedAt: '2026-11-01T00:00:00.000Z' } : {}),
+                ownerId: HOST_UID,
+                photos: [],
+                bookedDates: [],
+              }}
+            />
           </View>
         ))}
       </View>

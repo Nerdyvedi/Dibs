@@ -1,12 +1,9 @@
 import { Pressable, StyleSheet, Text as RNText, View } from 'react-native';
 
 import { SpaceImage } from '@/components/space-image';
-
-import { Badge } from '@/components/ui/pill';
 import { Text } from '@/components/ui/text';
-import { Border, CategoryTints, Colors, Radii, Spacing, StatusTints } from '@/constants/theme';
-import { CATEGORY_LABELS, FEE_EMOJI, feeLabel } from '@/data/mock';
-import { formatAvailability } from '@/lib/availability';
+import { Border, Colors, Radii, Spacing, hardShadow } from '@/constants/theme';
+import { CATEGORY_SHORT_LABELS, feeLabel } from '@/data/mock';
 import type { Space } from '@/types';
 
 type SpaceCardProps = {
@@ -14,9 +11,23 @@ type SpaceCardProps = {
   favourited?: boolean;
   onPress?: () => void;
   onToggleFavourite?: () => void;
+  /** Cover height. The homepage row uses a shorter one than the browse grid. */
+  imageHeight?: number;
 };
 
-export function SpaceCard({ space, favourited, onPress, onToggleFavourite }: SpaceCardProps) {
+/** At most this many kinds of place on a card; the listing page has them all. */
+const CARD_CATEGORIES = 2;
+
+export function SpaceCard({
+  space,
+  favourited,
+  onPress,
+  onToggleFavourite,
+  imageHeight = 168,
+}: SpaceCardProps) {
+  const confirmed = Boolean(space.ownerConfirmedAt);
+  const kinds = space.categories.slice(0, CARD_CATEGORIES).map((c) => CATEGORY_SHORT_LABELS[c]);
+
   return (
     /**
      * The favourite control overlays the card but is a sibling of it, not a
@@ -27,36 +38,47 @@ export function SpaceCard({ space, favourited, onPress, onToggleFavourite }: Spa
     <View style={styles.wrapper}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${space.name}, ${space.neighbourhood}`}
+        accessibilityLabel={`${space.name}, ${space.neighbourhood}. ${
+          confirmed ? 'Accepting inquiries' : 'Availability unconfirmed'
+        }`}
         onPress={onPress}
         style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-        <View style={styles.hero}>
+        <View style={{ height: imageHeight }}>
           <SpaceImage
             photoUrl={space.photos[0]}
             emoji={space.emoji}
             category={space.category}
-            height={150}
+            height={imageHeight}
           />
-          <Badge
-            label={CATEGORY_LABELS[space.category]}
-            tint={Colors.brand}
-            style={styles.categoryBadge}
-          />
+          <StatusBadge confirmed={confirmed} />
         </View>
 
         <View style={styles.body}>
-          <Text variant="spaceName">{space.name}</Text>
-          <Text variant="caption">
-            📍 {space.neighbourhood}, {space.city}
+          <Text variant="spaceName" numberOfLines={1}>
+            {space.name}
           </Text>
-          <View style={styles.badges}>
-            <Badge label={`👥 up to ${space.capacity}`} tint={CategoryTints[space.category]} />
-            <Badge
-              label={`${FEE_EMOJI[space.fee.model]} ${feeLabel(space.fee)}`}
-              tint={StatusTints[space.fee.model]}
-            />
-            <Badge label={formatAvailability(space.availability)} />
+
+          <View style={styles.meta}>
+            <Text variant="caption" color={Colors.ink} numberOfLines={1} style={styles.metaText}>
+              <Text variant="caption">📍 </Text>
+              {[space.neighbourhood, ...kinds].filter(Boolean).join('  ·  ')}
+            </Text>
           </View>
+
+          {space.description ? (
+            <Text variant="body" color={Colors.inkMuted} numberOfLines={2} style={styles.blurb}>
+              {space.description}
+            </Text>
+          ) : null}
+
+          {/*
+            Not in the homepage mockup, but the two facts an organizer rules a
+            place out on. Quiet, at the bottom, so the card still reads as the
+            photo, the name and the vibe first.
+          */}
+          <Text variant="caption" style={styles.facts}>
+            Up to {space.capacity} guests · {feeLabel(space.fee)}
+          </Text>
         </View>
       </Pressable>
 
@@ -67,9 +89,28 @@ export function SpaceCard({ space, favourited, onPress, onToggleFavourite }: Spa
           onPress={onToggleFavourite}
           hitSlop={8}
           style={styles.heart}>
-          <RNText style={styles.heartGlyph}>{favourited ? '♥' : '♡'}</RNText>
+          <RNText style={[styles.heartGlyph, favourited && styles.heartOn]}>
+            {favourited ? '♥' : '♡'}
+          </RNText>
         </Pressable>
       )}
+    </View>
+  );
+}
+
+/**
+ * Whether someone who runs the place has vouched for the listing. Green only
+ * when they have: green means "done, confirmed" everywhere in this app.
+ */
+function StatusBadge({ confirmed }: { confirmed: boolean }) {
+  return (
+    <View style={styles.status}>
+      <View style={[styles.statusDot, confirmed ? styles.statusDotOn : styles.statusDotOff]}>
+        {confirmed && <RNText style={styles.statusTick}>✓</RNText>}
+      </View>
+      <Text variant="label" style={styles.statusLabel}>
+        {confirmed ? 'Accepting inquiries' : 'Availability unconfirmed'}
+      </Text>
     </View>
   );
 }
@@ -77,29 +118,57 @@ export function SpaceCard({ space, favourited, onPress, onToggleFavourite }: Spa
 const styles = StyleSheet.create({
   wrapper: {
     position: 'relative',
+    flex: 1,
   },
   card: {
+    flex: 1,
     backgroundColor: Colors.surface,
     borderWidth: Border.width,
     borderColor: Border.color,
     borderRadius: Radii.lg,
     overflow: 'hidden',
-    boxShadow: `4px 4px 0px ${Colors.ink}`,
+    ...hardShadow(4),
   },
   pressed: {
-    transform: [{ translateX: 2 }, { translateY: 2 }],
-    boxShadow: `2px 2px 0px ${Colors.ink}`,
+    opacity: 0.92,
   },
-  hero: {
-    height: 150,
-    borderBottomWidth: Border.width,
-    borderBottomColor: Border.color,
-  },
-  categoryBadge: {
+  status: {
     position: 'absolute',
     top: Spacing.md,
     left: Spacing.md,
-    zIndex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingLeft: 6,
+    paddingRight: Spacing.md,
+    paddingVertical: 5,
+    borderRadius: Radii.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+  },
+  statusDot: {
+    width: 18,
+    height: 18,
+    borderRadius: Radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusDotOn: {
+    backgroundColor: Colors.success,
+  },
+  statusDotOff: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: Colors.inkMuted,
+  },
+  statusTick: {
+    color: Colors.onInk,
+    fontSize: 11,
+    lineHeight: 13,
+    fontWeight: '700',
+  },
+  statusLabel: {
+    fontSize: 12,
+    lineHeight: 16,
   },
   heart: {
     position: 'absolute',
@@ -110,23 +179,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: Radii.pill,
-    borderWidth: Border.width,
-    borderColor: Border.color,
-    backgroundColor: Colors.surface,
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
   },
   heartGlyph: {
-    fontSize: 17,
-    lineHeight: 20,
+    fontSize: 18,
+    lineHeight: 21,
     color: Colors.ink,
   },
-  body: {
-    padding: Spacing.lg,
-    gap: Spacing.sm,
+  heartOn: {
+    color: Colors.accent,
   },
-  badges: {
+  body: {
+    flex: 1,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.lg,
+    gap: Spacing.xs,
+  },
+  meta: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
+    alignItems: 'center',
+  },
+  metaText: {
+    flexShrink: 1,
+  },
+  blurb: {
     marginTop: Spacing.xs,
+  },
+  facts: {
+    marginTop: 'auto',
+    paddingTop: Spacing.sm,
   },
 });
