@@ -1,0 +1,62 @@
+name: Team access
+
+# Grants or revokes Dibs team access (the `admin` custom claim that
+# firestore.rules checks). Run by hand from the Actions tab: pick an action
+# and give the email the person signs in to Dibs with.
+#
+# Uses the deploy service account, which is already a repository secret, so
+# no one copies a key anywhere. Only people with write access to this
+# repository can run a workflow by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [grant, revoke, list]
+        default: grant
+      email:
+        description: Email the person signs in to Dibs with (not needed for list)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+# One change at a time, so two runs cannot race on the same account.
+concurrency: team-access
+
+jobs:
+  team-access:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/team-access/package-lock.json
+
+      - run: npm ci --ignore-scripts
+        working-directory: scripts/team-access
+
+      - name: Write the service account key
+        run: printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_COMMON_GROUNDS_8EAEB }}
+
+      # Inputs go through the environment, never into the command line, so a
+      # crafted email cannot inject shell.
+      - name: Change team access
+        working-directory: scripts/team-access
+        run: node set-team-access.mjs "$ACTION" "$EMAIL"
+        env:
+          ACTION: ${{ inputs.action }}
+          EMAIL: ${{ inputs.email }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          GCLOUD_PROJECT: common-grounds-8eaeb
+
+      - name: Remove the key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-sa.json"

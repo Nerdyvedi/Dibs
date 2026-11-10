@@ -1,0 +1,12 @@
+{
+  "name": "dibs-team-access",
+  "private": true,
+  "type": "module",
+  "description": "Grants and revokes the Dibs team's admin custom claim. Run by the Team access workflow.",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "firebase-admin": "14.5.0"
+  }
+}
