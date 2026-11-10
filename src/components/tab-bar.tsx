@@ -37,9 +37,15 @@ type TabBarProps = BottomTabBarProps & {
    * advertise offering a space to someone who already has.
    */
   actions?: ReactNode;
+  /**
+   * Plain links after the tabs on a wide screen — places that are not tabs,
+   * such as a section of the homepage or the owners' sign-up. Left off on a
+   * phone, where the row has no room and the menu covers them.
+   */
+  links?: { label: string; onPress: () => void }[];
 };
 
-export function TabBar({ state, descriptors, navigation, glyphs, actions }: TabBarProps) {
+export function TabBar({ state, descriptors, navigation, glyphs, actions, links }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const isWide = useIsWide();
 
@@ -68,8 +74,8 @@ export function TabBar({ state, descriptors, navigation, glyphs, actions }: TabB
       <View style={[styles.inner, isWide && styles.innerWide]}>
         {/* The whole bar on a wide screen; the first of two rows on a phone. */}
         <View style={[styles.brandRow, isWide && styles.brandRowWide]}>
-          <RNText style={styles.wordmark} accessibilityRole="header">
-            dibs.
+          <RNText style={styles.wordmark} accessibilityRole="header" accessibilityLabel="Dibs">
+            dibs<RNText style={styles.wordmarkDot}>.</RNText>
           </RNText>
           {!isWide && actions}
         </View>
@@ -128,6 +134,20 @@ export function TabBar({ state, descriptors, navigation, glyphs, actions }: TabB
                 </Pressable>
               );
             })}
+
+            {isWide &&
+              links?.map((link) => (
+                <Pressable
+                  key={link.label}
+                  accessibilityRole="link"
+                  onPress={link.onPress}
+                  style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
+                  <Text variant="bodyStrong" style={styles.labelWide}>
+                    {link.label}
+                  </Text>
+                  <View style={styles.rule} />
+                </Pressable>
+              ))}
           </View>
         )}
 
@@ -182,6 +202,9 @@ const styles = StyleSheet.create({
   brandRowWide: {
     paddingBottom: 0,
   },
+  wordmarkDot: {
+    color: Colors.accent,
+  },
   wordmark: {
     fontFamily: Fonts.display,
     fontSize: 30,
@@ -193,7 +216,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'center',
-    gap: Spacing.lg,
+    gap: Spacing.xl,
   },
   labelRow: {
     alignItems: 'center',
