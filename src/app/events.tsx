@@ -92,7 +92,7 @@ export default function EventsScreen() {
             {loading ? (
               <ActivityIndicator color={Colors.ink} />
             ) : (
-              <Text variant="body" color={error ? Colors.accent : Colors.inkMuted}>
+              <Text variant="body" color={error ? Colors.eyebrow : Colors.inkMuted}>
                 {error ?? 'Nothing published yet. Plan an event and post it — it can go up before you have a venue.'}
               </Text>
             )}

@@ -162,7 +162,10 @@ export default function SpaceDetailScreen() {
             </View>
             <View style={styles.factRow}>
               <FactTile label="Availability" value={formatAvailability(space.availability)} />
-              <FactTile label="Type" value={CATEGORY_LABELS[space.category]} />
+              <FactTile
+                label="Type"
+                value={space.categories.map((value) => CATEGORY_LABELS[value]).join(', ')}
+              />
             </View>
           </View>
 

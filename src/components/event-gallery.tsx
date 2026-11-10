@@ -108,7 +108,7 @@ export function EventGallery({ uid, photos, editable = false }: EventGalleryProp
       </ScrollView>
 
       {error && (
-        <Text variant="label" color={Colors.accent} style={styles.error}>
+        <Text variant="label" color={Colors.eyebrow} style={styles.error}>
           {error}
         </Text>
       )}

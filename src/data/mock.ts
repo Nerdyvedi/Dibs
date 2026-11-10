@@ -24,7 +24,13 @@ import type {
  * A listing before it reaches Firestore. `ownerId` is assigned at seed time
  * from the account running the seed, so it isn't part of the source content.
  */
-export type SeedSpace = Omit<Space, 'ownerId' | 'photos' | 'bookedDates'> & {
+export type SeedSpace = Omit<
+  Space,
+  'ownerId' | 'photos' | 'bookedDates' | 'categories' | 'ownerConfirmedAt'
+> & {
+  /** Defaults to `[category]` when read back. Seeds never carry an owner
+   *  confirmation: nobody who runs these places has vouched for them. */
+  categories?: Space['categories'];
   /** Written to the space's private subcollection, not onto the listing. */
   address: SpaceAddress;
 };
@@ -127,6 +133,25 @@ export const CATEGORY_LABELS: Record<SpaceCategory, string> = {
   lobby: 'Lobby',
   backyard: 'Backyard',
   openSpace: 'Park or open space',
+};
+
+/**
+ * Tight labels for cards, where "Hall or function room" would wrap. The long
+ * ones stay for forms, where the "or" helps people recognise their place.
+ */
+export const CATEGORY_SHORT_LABELS: Record<SpaceCategory, string> = {
+  cafe: 'Café',
+  restaurant: 'Restaurant',
+  bar: 'Bar',
+  gallery: 'Gallery',
+  shop: 'Shop',
+  studio: 'Studio',
+  hall: 'Function room',
+  rooftop: 'Rooftop',
+  warehouse: 'Loft',
+  lobby: 'Lobby',
+  backyard: 'Backyard',
+  openSpace: 'Open space',
 };
 
 /**

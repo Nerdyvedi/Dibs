@@ -50,7 +50,7 @@ export default function HostListingsScreen() {
             {loading ? (
               <ActivityIndicator color={Colors.ink} />
             ) : (
-              <Text variant="body" color={error ? Colors.accent : Colors.inkMuted}>
+              <Text variant="body" color={error ? Colors.eyebrow : Colors.inkMuted}>
                 {error ?? 'No spaces listed yet.'}
               </Text>
             )}

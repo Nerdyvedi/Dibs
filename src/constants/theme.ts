@@ -1,9 +1,13 @@
 /**
  * Dibs design tokens.
  *
- * Derived from the product mockups: warm cream canvas, mustard brand bar,
- * thick near-black outlines with a hard offset shadow, chunky serif display
- * type over a neutral sans, and pastel tints that encode space category.
+ * Derived from the 2026 homepage redesign: a warm cream canvas, soft white
+ * cards with hairline borders and a diffuse shadow, one rust accent for every
+ * call to action, and Fraunces display type over Inter.
+ *
+ * The previous look (mustard bar, thick black outlines, hard offset shadows)
+ * lived entirely in these tokens, which is why changing them here restyles
+ * every screen at once. Names are kept so nothing downstream had to move.
  */
 
 import { Platform } from 'react-native';
@@ -12,32 +16,37 @@ import type { SpaceCategory } from '@/types';
 
 export const Colors = {
   /** Page canvas. */
-  background: '#FDF2E5',
+  background: '#F6F1E9',
   /** Cards and raised surfaces. */
   surface: '#FFFFFF',
-  /** Slightly recessed surface, used for stat tiles. */
-  surfaceSunken: '#F1EDE7',
+  /** Slightly recessed surface: stat tiles, the "how it works" band. */
+  surfaceSunken: '#EFE6DA',
 
-  /** Outlines, body copy, and the "selected" fill. */
-  ink: '#1C1917',
-  inkMuted: '#6F6862',
-  inkFaint: '#A39C95',
+  /** Body copy, headlines, and the "selected" fill. */
+  ink: '#242420',
+  inkMuted: '#5E5A53',
+  inkFaint: '#9A958C',
   /** Text sitting on top of ink or accent fills. */
-  onInk: '#FDF2E5',
+  onInk: '#FFFFFF',
 
-  /** Mustard brand, used for the nav bar and primary highlights. */
-  brand: '#F6CE45',
-  brandSoft: '#FCF0C6',
-  /** Coral call to action. */
-  accent: '#F0522F',
-  accentSoft: '#FBDDD3',
-  /** Section eyebrow labels. */
-  eyebrow: '#9C3A1E',
+  /** Warm sand. A soft fill behind ink text: tags, avatars, progress. */
+  brand: '#F2D9CB',
+  brandSoft: '#FAEFE6',
+  /** Terracotta, from the design brief. The call-to-action fill: buttons,
+   *  the active tab rule, the hero underline. */
+  accent: '#D96C45',
+  accentSoft: '#F8E0D5',
+  /**
+   * Text links and eyebrows. A deeper cut of the accent, because #D96C45 on
+   * the cream canvas is under 3:1 — fine for a filled button with bold white
+   * type, too faint for a line of small text.
+   */
+  eyebrow: '#B4502B',
 
   /** Done, confirmed, agreed. The only green in the palette, so it means
    *  one thing wherever it appears. */
   success: '#2F7A4F',
-  successSoft: '#D9EBD3',
+  successSoft: '#DCEFD9',
 } as const;
 
 /**
@@ -77,6 +86,8 @@ export const Fonts = {
   /** Fraunces — the chunky serif used for headlines and space names. */
   display: 'Fraunces_900Black',
   displayBold: 'Fraunces_700Bold',
+  /** The hero's italic "together". */
+  displayItalic: 'Fraunces_700Bold_Italic',
   /** Inter — everything else. */
   body: 'Inter_400Regular',
   bodyMedium: 'Inter_500Medium',
@@ -102,19 +113,23 @@ export const Radii = {
   xl: 28,
 } as const;
 
-/** The signature outline: 2px near-black border on every raised element. */
+/** Hairline border on raised elements. Was a 2px ink outline. */
 export const Border = {
-  width: 2,
-  color: Colors.ink,
+  width: 1,
+  color: '#E6DACB',
 } as const;
 
 /**
- * Hard offset shadow. RN 0.76+ supports the `boxShadow` style prop on the new
- * architecture, which renders a crisp shadow with no blur — unlike the legacy
- * `shadowOffset` API, which always feathers.
+ * Raised-surface shadow: soft and warm-tinted.
+ *
+ * Kept under its old name so the ~20 call sites did not have to change. The
+ * offset now scales the blur and lift rather than drawing a hard edge, so a
+ * larger number still reads as "more raised".
  */
-export function hardShadow(offset = 4, color: string = Colors.ink) {
-  return { boxShadow: `${offset}px ${offset}px 0px ${color}` } as const;
+export function hardShadow(offset = 4, _color?: string) {
+  return {
+    boxShadow: `0px ${Math.round(offset / 2)}px ${offset * 4}px rgba(92, 52, 24, 0.10)`,
+  } as const;
 }
 
 /** Widest the app content grows on a desktop browser. */

@@ -84,7 +84,7 @@ export default function ReferScreen() {
         <Button label={busy ? 'Opening…' : 'Share it'} onPress={send} />
 
         {confirmation && (
-          <Text variant="label" color={result === 'unavailable' ? Colors.accent : Colors.eyebrow}>
+          <Text variant="label" color={result === 'unavailable' ? Colors.eyebrow : Colors.eyebrow}>
             {confirmation}
           </Text>
         )}

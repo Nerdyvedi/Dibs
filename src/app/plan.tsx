@@ -390,7 +390,7 @@ export default function PlanScreen() {
       )}
 
       {error && (
-        <Text variant="label" color={Colors.accent} style={styles.error}>
+        <Text variant="label" color={Colors.eyebrow} style={styles.error}>
           {error}
         </Text>
       )}

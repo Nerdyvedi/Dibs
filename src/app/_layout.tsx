@@ -1,4 +1,8 @@
-import { Fraunces_700Bold, Fraunces_900Black } from '@expo-google-fonts/fraunces';
+import {
+  Fraunces_700Bold,
+  Fraunces_700Bold_Italic,
+  Fraunces_900Black,
+} from '@expo-google-fonts/fraunces';
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -21,6 +25,7 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Fraunces_700Bold,
+    Fraunces_700Bold_Italic,
     Fraunces_900Black,
     Inter_400Regular,
     Inter_500Medium,

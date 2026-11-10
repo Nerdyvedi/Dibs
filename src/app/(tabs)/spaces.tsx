@@ -1,14 +1,16 @@
-import { useRouter } from 'expo-router';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useMemo } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { SpaceCard } from '@/components/space-card';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Colors, Spacing } from '@/constants/theme';
-import { PROFILE } from '@/data/mock';
+import { CATEGORY_LABELS, PROFILE } from '@/data/mock';
 import { useGridColumns } from '@/hooks/use-breakpoint';
 import { useSpaces } from '@/hooks/use-spaces';
 import { firebaseTarget } from '@/lib/firebase';
+import { matchesSearch } from '@/lib/space-search';
 import { useFavourites } from '@/state/favourites';
 
 /**
@@ -24,11 +26,20 @@ export default function BrowseSpacesScreen() {
   const { isFavourite, toggleFavourite } = useFavourites();
   const columns = useGridColumns();
 
-  const { data: spaces, loading, error, fromCache } = useSpaces(PROFILE.city);
+  const { data: allSpaces, loading, error, fromCache } = useSpaces(PROFILE.city);
+
+  // What someone typed into the homepage search, carried over in the URL so
+  // the results can be shared and survive a reload.
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const query = (typeof q === 'string' ? q : '').trim();
+  const spaces = useMemo(
+    () => allSpaces.filter((space) => matchesSearch(space, query, CATEGORY_LABELS)),
+    [allSpaces, query],
+  );
 
   // An empty result served from cache means the backend is unreachable, not
   // that the city has no spaces. Saying "nothing here" would be a lie.
-  const offline = fromCache && spaces.length === 0;
+  const offline = fromCache && allSpaces.length === 0;
 
   return (
     <Screen>
@@ -44,7 +55,9 @@ export default function BrowseSpacesScreen() {
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text variant="display">Spaces in {PROFILE.city} ✦</Text>
+            <Text variant="display">
+              {query ? `“${query}” in ${PROFILE.city}` : `Spaces in ${PROFILE.city} ✦`}
+            </Text>
             {/*
               The count earns its line here in a way it did not on the home
               page: this screen is the answer to "how much is on here", and a
@@ -55,8 +68,21 @@ export default function BrowseSpacesScreen() {
                 ? `Looking for places in ${PROFILE.city}…`
                 : offline
                   ? 'Offline — showing cached data'
-                  : `${spaces.length} place${spaces.length === 1 ? '' : 's'} that lend their space`}
+                  : query
+                    ? `${spaces.length} of ${allSpaces.length} places match`
+                    : `${spaces.length} place${spaces.length === 1 ? '' : 's'} that lend their space`}
             </Text>
+            {query ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.setParams({ q: undefined })}
+                hitSlop={8}
+                style={styles.clear}>
+                <Text variant="label" color={Colors.eyebrow}>
+                  Show all spaces
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         }
         renderItem={({ item }) => (
@@ -75,9 +101,11 @@ export default function BrowseSpacesScreen() {
             {loading ? (
               <ActivityIndicator color={Colors.ink} />
             ) : (
-              <Text variant="body" color={error ? Colors.accent : Colors.inkMuted}>
+              <Text variant="body" color={error ? Colors.eyebrow : Colors.inkMuted}>
                 {error ??
-                  (offline
+                  (query && allSpaces.length > 0
+                    ? `Nothing matches “${query}” yet. Try fewer words, or browse everything.`
+                    : offline
                     ? `Can’t reach Firestore, so this is showing cached data.\n\nThis bundle is targeting ${firebaseTarget()} — it must match the database in the Firebase console. Rebuild after changing .env.local.`
                     : `No spaces in ${PROFILE.city} yet. Run npm run seed to load the starter listings.`)}
               </Text>
@@ -100,6 +128,10 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     marginTop: Spacing.xs,
+  },
+  clear: {
+    alignSelf: 'flex-start',
+    marginTop: Spacing.sm,
   },
   separator: {
     height: Spacing.lg,

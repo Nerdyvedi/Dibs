@@ -104,7 +104,7 @@ export default function SignInScreen() {
         )}
 
         {error && (
-          <Text variant="label" color={Colors.accent}>
+          <Text variant="label" color={Colors.eyebrow}>
             {error}
           </Text>
         )}

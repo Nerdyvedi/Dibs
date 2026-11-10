@@ -1,4 +1,5 @@
 import {
+  Timestamp,
   addDoc,
   arrayRemove,
   arrayUnion,
@@ -24,13 +25,37 @@ function blur(coordinate: number): number {
   return Math.round(coordinate * 100) / 100;
 }
 
+/**
+ * A space's categories, main one first, never empty.
+ *
+ * Listings written before a space could be several things only have
+ * `category`; newer ones have both, and `categories` wins if they disagree.
+ */
+export function readCategories(data: DocumentData): SpaceCategory[] {
+  const list = Array.isArray(data.categories)
+    ? (data.categories.filter((value: unknown) => typeof value === 'string') as SpaceCategory[])
+    : [];
+  if (list.length > 0) return list;
+  return [(data.category ?? 'cafe') as SpaceCategory];
+}
+
+function toIso(value: unknown): string | undefined {
+  if (value instanceof Timestamp) return value.toDate().toISOString();
+  if (typeof value === 'string') return value;
+  return undefined;
+}
+
 function toSpace(snapshot: QueryDocumentSnapshot<DocumentData>): Space {
   const data = snapshot.data();
+  const categories = readCategories(data);
+  const ownerConfirmedAt = toIso(data.ownerConfirmedAt);
   return {
     id: snapshot.id,
     name: data.name ?? '',
     emoji: data.emoji ?? '📍',
-    category: (data.category ?? 'cafe') as SpaceCategory,
+    category: categories[0],
+    categories,
+    ...(ownerConfirmedAt ? { ownerConfirmedAt } : {}),
     // Left undefined when absent rather than defaulted — see the field's note.
     ...(data.exclusivity ? { exclusivity: data.exclusivity as Exclusivity } : {}),
     neighbourhood: data.neighbourhood ?? '',
@@ -121,6 +146,9 @@ export async function createSpace(
 ): Promise<string> {
   const created = await addDoc(collection(getDb(), 'spaces'), {
     ...draft,
+    // Whoever creates a listing through the app is the person running it, so
+    // it is confirmed from the start. Seeded listings never pass through here.
+    ownerConfirmedAt: serverTimestamp(),
     // A blurred copy of the private pin, so an organizer can search "near
     // campus" without the listing publishing anyone's door. Two decimals is
     // about a kilometre: enough to rank by distance, not enough to find a
@@ -147,9 +175,21 @@ export async function createSpace(
   return created.id;
 }
 
-export async function updateSpace(spaceId: string, changes: Partial<SpaceDraft>): Promise<void> {
+/**
+ * Saves changes to a listing.
+ *
+ * Pass `confirmedByOwner` only when the signed-in person is the listing's
+ * owner: saving it is them vouching that the details and availability are
+ * current, which is what flips the card to "Accepting inquiries".
+ */
+export async function updateSpace(
+  spaceId: string,
+  changes: Partial<SpaceDraft>,
+  { confirmedByOwner = false }: { confirmedByOwner?: boolean } = {},
+): Promise<void> {
   await updateDoc(doc(getDb(), 'spaces', spaceId), {
     ...changes,
+    ...(confirmedByOwner ? { ownerConfirmedAt: serverTimestamp() } : {}),
     updatedAt: serverTimestamp(),
   });
 }

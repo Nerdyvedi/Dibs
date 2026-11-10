@@ -61,7 +61,10 @@ export default function ListingEditorScreen() {
   const { data: existing, loading } = useSpace(isNew ? undefined : id);
 
   const [name, setName] = useState('');
-  const [category, setCategory] = useState<SpaceCategory>('cafe');
+  // Every kind of place this is, in the order picked; the first is the main
+  // one, which sets the cover tint and the emoji.
+  const [categories, setCategories] = useState<SpaceCategory[]>(['cafe']);
+  const category: SpaceCategory = categories[0] ?? 'cafe';
   // Nullable: a listing written before this was asked has no answer, and
   // inventing one would misrepresent the space.
   const [exclusivity, setExclusivity] = useState<Exclusivity | null>(null);
@@ -89,7 +92,7 @@ export default function ListingEditorScreen() {
   useEffect(() => {
     if (!existing) return;
     setName(existing.name);
-    setCategory(existing.category);
+    setCategories(existing.categories);
     setExclusivity(existing.exclusivity ?? null);
     setNeighbourhood(existing.neighbourhood);
     setCapacity(String(existing.capacity));
@@ -179,6 +182,11 @@ export default function ListingEditorScreen() {
       return;
     }
 
+    if (categories.length === 0) {
+      setError('Pick at least one kind of space.');
+      return;
+    }
+
     const capacityNumber = Number.parseInt(capacity, 10);
     if (Number.isNaN(capacityNumber) || capacityNumber <= 0) {
       setError('Capacity should be a number of guests.');
@@ -190,6 +198,7 @@ export default function ListingEditorScreen() {
       name: name.trim(),
       emoji: CATEGORY_EMOJI[category],
       category,
+      categories,
       ...(exclusivity ? { exclusivity } : {}),
       neighbourhood: neighbourhood.trim(),
       city: PROFILE.city,
@@ -244,7 +253,9 @@ export default function ListingEditorScreen() {
 
         router.replace(`/space/${spaceId}`);
       } else {
-        await updateSpace(id, draft);
+        // Only the owner saving counts as vouching for the listing; an admin
+        // tidying it up on their behalf does not.
+        await updateSpace(id, draft, { confirmedByOwner: existing?.ownerId === user.uid });
         if (address.line1) {
           await setSpaceAddress(id, address);
         }
@@ -385,7 +396,7 @@ export default function ListingEditorScreen() {
 
         <View>
           <Text variant="eyebrow" color={Colors.inkFaint}>
-            Type
+            Type · pick all that apply
           </Text>
           <ScrollView
             horizontal
@@ -395,8 +406,8 @@ export default function ListingEditorScreen() {
               <Pill
                 key={value}
                 label={`${CATEGORY_EMOJI[value]} ${CATEGORY_LABELS[value]}`}
-                selected={category === value}
-                onPress={() => setCategory(value)}
+                selected={categories.includes(value)}
+                onPress={() => setCategories((current) => toggle(current, value))}
               />
             ))}
           </ScrollView>
@@ -551,7 +562,7 @@ export default function ListingEditorScreen() {
         </View>
 
         {error && (
-          <Text variant="label" color={Colors.accent}>
+          <Text variant="label" color={Colors.eyebrow}>
             {error}
           </Text>
         )}
