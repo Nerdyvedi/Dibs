@@ -16,7 +16,10 @@ import { Pill } from '@/components/ui/pill';
 import { Stepper } from '@/components/ui/stepper';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Fonts, Radii, Spacing, hardShadow } from '@/constants/theme';
+import { submitConciergeRequest } from '@/lib/concierge';
+import { draftProblems, type ConciergeDraft, type DraftProblem } from '@/lib/concierge-model';
 import { formatTime, START_TIMES } from '@/lib/time';
+import { useAuth } from '@/state/auth';
 import type { EventKind, LatLng } from '@/types';
 
 /** The occasions on offer, in the words people use, and the kind each one is. */
@@ -35,17 +38,27 @@ const MAX_PEOPLE = 400;
 
 type Field = 'occasion' | 'near' | 'people' | 'date' | 'time';
 
+/** What to say, and which blank to open, when a required answer is missing. */
+const PROBLEMS: Record<DraftProblem, { field: Field; message: string }> = {
+  occasion: { field: 'occasion', message: 'Pick what you’re planning.' },
+  people: { field: 'people', message: 'Tell us roughly how many people.' },
+  date: { field: 'date', message: 'Pick a date from today on.' },
+};
+
 /**
  * The hero's fill-in-the-blanks planner: "I'm planning a [Birthday] near
  * [2040 Market St.] for [30 people]. It's happening on [Sat, Nov 21] at
  * [7:00 PM]."
  *
- * Every blank is optional. Whatever is filled in goes to the planning flow in
- * the URL, which starts with those answers in place and asks only for the
- * rest — so the card is a head start, never a form that blocks.
+ * This is concierge intake. "Plan with Dibs" saves the answers as a request
+ * for the Dibs team (signing the person in first if needed) and opens its
+ * status page. What, how many and when are required, because the team can't
+ * start without them; where and what time are optional. A missing answer
+ * opens its own blank rather than showing a form error.
  */
 export function PlannerCard({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
+  const { user, signInWithGoogle } = useAuth();
 
   const [occasion, setOccasion] = useState<(typeof OCCASIONS)[number] | null>(null);
   const [near, setNear] = useState('');
@@ -55,23 +68,50 @@ export function PlannerCard({ compact = false }: { compact?: boolean }) {
   const [time, setTime] = useState<number | null>(null);
   const [notes, setNotes] = useState('');
   const [open, setOpen] = useState<Field | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
 
-  function submit() {
-    const params: Record<string, string> = {};
-    if (occasion) {
-      params.kind = occasion.kind;
-      if (occasion.kind !== 'other') params.occasion = occasion.label;
+  function draft(): ConciergeDraft {
+    return {
+      kind: occasion?.kind ?? null,
+      occasion: occasion?.label ?? '',
+      nearLabel: near,
+      ...(pin ? { nearLat: pin.lat, nearLng: pin.lng } : {}),
+      headcount: people,
+      dateISO: date ? toISODate(date) : null,
+      startMinutes: time,
+      notes,
+    };
+  }
+
+  async function submit() {
+    if (sending) return;
+    const request = draft();
+    const [first] = draftProblems(request);
+    if (first) {
+      setHint(PROBLEMS[first].message);
+      if (first === 'people') setPeople((current) => current ?? 20);
+      setOpen(PROBLEMS[first].field);
+      return;
     }
-    if (near.trim()) params.near = near.trim();
-    if (pin) {
-      params.lat = String(pin.lat);
-      params.lng = String(pin.lng);
+
+    setError(null);
+    setSending(true);
+    try {
+      const account = user ?? (await signInWithGoogle());
+      const id = await submitConciergeRequest(request, account);
+      router.push(`/concierge/${id}`);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Couldn’t send your request. Try again.');
+    } finally {
+      setSending(false);
     }
-    if (people) params.people = String(people);
-    if (date) params.date = toISODate(date);
-    if (time != null) params.time = String(time);
-    if (notes.trim()) params.notes = notes.trim();
-    router.push({ pathname: '/plan', params });
+  }
+
+  function close() {
+    setOpen(null);
+    setHint(null);
   }
 
   const dateLabel = date?.toLocaleDateString('en-US', {
@@ -133,16 +173,24 @@ export function PlannerCard({ compact = false }: { compact?: boolean }) {
         />
       </View>
 
+      {error && (
+        <Text variant="label" color={Colors.eyebrow}>
+          {error}
+        </Text>
+      )}
+
       <Pressable
         accessibilityRole="button"
+        accessibilityState={{ busy: sending }}
+        disabled={sending}
         onPress={submit}
-        style={({ pressed }) => [styles.submit, pressed && styles.pressed]}>
+        style={({ pressed }) => [styles.submit, (pressed || sending) && styles.pressed]}>
         <Text variant="heading" color={Colors.onInk}>
-          Plan with Dibs →
+          {sending ? 'Sending…' : 'Plan with Dibs →'}
         </Text>
       </Pressable>
 
-      <Sheet title="What are you planning?" open={open === 'occasion'} onClose={() => setOpen(null)}>
+      <Sheet title="What are you planning?" open={open === 'occasion'} onClose={close} hint={hint}>
         <View style={styles.options}>
           {OCCASIONS.map((option) => (
             <Pill
@@ -151,14 +199,14 @@ export function PlannerCard({ compact = false }: { compact?: boolean }) {
               selected={occasion?.label === option.label}
               onPress={() => {
                 setOccasion(option);
-                setOpen(null);
+                close();
               }}
             />
           ))}
         </View>
       </Sheet>
 
-      <Sheet title="Near where?" open={open === 'near'} onClose={() => setOpen(null)} done>
+      <Sheet title="Near where?" open={open === 'near'} onClose={close} hint={hint} done>
         <AddressAutocomplete
           value={near}
           onChangeText={(text) => {
@@ -172,7 +220,7 @@ export function PlannerCard({ compact = false }: { compact?: boolean }) {
         <Text variant="caption">An address, a corner or a campus building — anything to measure from.</Text>
       </Sheet>
 
-      <Sheet title="How many people?" open={open === 'people'} onClose={() => setOpen(null)} done>
+      <Sheet title="How many people?" open={open === 'people'} onClose={close} hint={hint} done>
         <Stepper
           value={people ?? 20}
           onChange={(next) => setPeople(next)}
@@ -182,17 +230,17 @@ export function PlannerCard({ compact = false }: { compact?: boolean }) {
         />
       </Sheet>
 
-      <Sheet title="Which day?" open={open === 'date'} onClose={() => setOpen(null)}>
+      <Sheet title="Which day?" open={open === 'date'} onClose={close} hint={hint}>
         <DatePicker
           value={date}
           onChange={(picked) => {
             setDate(picked);
-            setOpen(null);
+            close();
           }}
         />
       </Sheet>
 
-      <Sheet title="What time does it start?" open={open === 'time'} onClose={() => setOpen(null)}>
+      <Sheet title="What time does it start?" open={open === 'time'} onClose={close} hint={hint}>
         <ScrollView style={styles.timeList} contentContainerStyle={styles.options}>
           {START_TIMES.map((minutes) => (
             <Pill
@@ -201,7 +249,7 @@ export function PlannerCard({ compact = false }: { compact?: boolean }) {
               selected={time === minutes}
               onPress={() => {
                 setTime(minutes);
-                setOpen(null);
+                close();
               }}
             />
           ))}
@@ -246,12 +294,15 @@ function Sheet({
   title,
   open,
   onClose,
+  hint,
   done = false,
   children,
 }: {
   title: string;
   open: boolean;
   onClose: () => void;
+  /** Why this blank was opened for them, when it was. */
+  hint?: string | null;
   /** Show a Done button, for pickers that do not close on their own. */
   done?: boolean;
   children: ReactNode;
@@ -261,6 +312,11 @@ function Sheet({
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
         <Pressable style={styles.sheet} onPress={() => {}}>
           <Text variant="title">{title}</Text>
+          {hint ? (
+            <Text variant="label" color={Colors.eyebrow}>
+              {hint}
+            </Text>
+          ) : null}
           {children}
           {done && (
             <Pressable

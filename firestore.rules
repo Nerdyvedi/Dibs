@@ -136,6 +136,105 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Concierge requests: an organizer asks the Dibs team to plan an event.
+    // Private to that organizer and the team. The shape and limits mirror
+    // src/lib/concierge-model.ts; change both together.
+    match /concierge_requests/{requestId} {
+      function validNewRequest(d) {
+        return d.keys().hasOnly([
+            'organizerId', 'organizerName', 'organizerEmail',
+            'kind', 'occasion', 'headcount', 'dateISO',
+            'nearLabel', 'nearLat', 'nearLng', 'startMinutes', 'notes',
+            'status', 'createdAt', 'updatedAt', 'statusChangedAt'])
+          && d.keys().hasAll([
+            'organizerId', 'organizerName', 'kind', 'occasion', 'headcount',
+            'dateISO', 'status', 'createdAt', 'updatedAt', 'statusChangedAt'])
+          && d.organizerId == uid()
+          && d.organizerName is string && d.organizerName.size() <= 120
+          // The email, when given, must be the account's own, so the team
+          // never writes to an address the organizer did not sign in with.
+          && (!('organizerEmail' in d) || d.organizerEmail == request.auth.token.email)
+          && d.kind in ['party', 'meeting', 'workshop', 'other']
+          && d.occasion is string && d.occasion.size() > 0 && d.occasion.size() <= 60
+          && d.headcount is int && d.headcount >= 2 && d.headcount <= 400
+          && d.dateISO is string && d.dateISO.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && (!('nearLabel' in d) || (d.nearLabel is string && d.nearLabel.size() <= 200))
+          && (!('nearLat' in d) || (d.nearLat is number && d.nearLat >= -90 && d.nearLat <= 90))
+          && (!('nearLng' in d) || (d.nearLng is number && d.nearLng >= -180 && d.nearLng <= 180))
+          && (!('startMinutes' in d)
+              || (d.startMinutes is int && d.startMinutes >= 0 && d.startMinutes < 1440))
+          && (!('notes' in d) || (d.notes is string && d.notes.size() <= 2000))
+          && d.status == 'submitted'
+          && d.createdAt == request.time
+          && d.updatedAt == request.time
+          && d.statusChangedAt == request.time;
+      }
+
+      function validStatus(status) {
+        return status in ['submitted', 'planning', 'awaiting_decision', 'booked', 'closed'];
+      }
+
+      // A status change must stamp when it happened; any change stamps updatedAt.
+      function stamped() {
+        return request.resource.data.updatedAt == request.time
+          && (request.resource.data.status == resource.data.status
+              || request.resource.data.statusChangedAt == request.time);
+      }
+
+      allow read: if signedIn() && (resource.data.organizerId == uid() || isAdmin());
+
+      allow create: if signedIn() && validNewRequest(request.resource.data);
+
+      // The team moves a request along and decides who owns it. The
+      // organizer's own answers are never rewritten here.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'assigneeId', 'assigneeName', 'updatedAt', 'statusChangedAt'])
+        && validStatus(request.resource.data.status)
+        // A new assignee must be on the team. Checked only when it changes,
+        // so a request still assigned to someone who has left can be moved on.
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['assigneeId'])
+            || request.resource.data.assigneeId == null
+            || exists(/databases/$(database)/documents/team/$(request.resource.data.assigneeId)))
+        && stamped();
+
+      // The organizer may call it off, unless it is already booked.
+      allow update: if signedIn()
+        && resource.data.organizerId == uid()
+        && resource.data.status != 'booked'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'updatedAt', 'statusChangedAt'])
+        && request.resource.data.status == 'closed'
+        && stamped();
+
+      // Requests are kept: closing one is the way to end it.
+      allow delete: if false;
+
+      // Internal notes. The team only; the organizer never sees them.
+      // Append-only, so the record of what was said stays honest.
+      match /notes/{noteId} {
+        allow read: if isAdmin();
+        allow create: if isAdmin()
+          && request.resource.data.keys().hasOnly(['authorId', 'authorName', 'text', 'createdAt'])
+          && request.resource.data.authorId == uid()
+          && request.resource.data.authorName is string
+          && request.resource.data.authorName.size() <= 120
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 4000
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // The Dibs team roster, so a request can be assigned to someone by name.
+    // Written only by scripts/team-access with the Admin SDK, alongside the
+    // admin claim, so it can never disagree with who actually has access.
+    match /team/{memberId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     // A request to use a space, and the conversation that follows.
     match /threads/{threadId} {
       function isParticipant() {

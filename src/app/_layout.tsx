@@ -109,6 +109,10 @@ function RootNavigator() {
       <Stack.Screen name="contact" options={{ title: 'Contact' }} />
       <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
       <Stack.Screen name="terms" options={{ title: 'Terms' }} />
+      <Stack.Screen name="concierge/index" options={{ title: 'Your requests' }} />
+      <Stack.Screen name="concierge/[id]" options={{ title: 'Your request' }} />
+      <Stack.Screen name="team/index" options={{ title: 'Team console' }} />
+      <Stack.Screen name="team/[id]" options={{ title: 'Request' }} />
       <Stack.Screen name="refer" options={{ title: 'Refer a venue' }} />
       {/*
         Its own space, with no tab bar: a flow you finish or leave. Public,

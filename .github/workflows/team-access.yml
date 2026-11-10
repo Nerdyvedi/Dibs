@@ -1,8 +1,9 @@
 name: Team access
 
 # Grants or revokes Dibs team access (the `admin` custom claim that
-# firestore.rules checks). Run by hand from the Actions tab: pick an action
-# and give the email the person signs in to Dibs with.
+# firestore.rules checks) and keeps the team roster in step. Run by hand from
+# the Actions tab: pick an action and give the email the person signs in to
+# Dibs with. `sync` rebuilds the roster from whoever holds the claim.
 #
 # Uses the deploy service account, which is already a repository secret, so
 # no one copies a key anywhere. Only people with write access to this
@@ -13,10 +14,10 @@ on:
       action:
         description: What to do
         type: choice
-        options: [grant, revoke, list]
+        options: [grant, revoke, list, sync]
         default: grant
       email:
-        description: Email the person signs in to Dibs with (not needed for list)
+        description: Email the person signs in to Dibs with (not needed for list or sync)
         type: string
         required: false
 
@@ -56,6 +57,8 @@ jobs:
           EMAIL: ${{ inputs.email }}
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
           GCLOUD_PROJECT: common-grounds-8eaeb
+          # The app's named Firestore database, where the team roster lives.
+          FIRESTORE_DATABASE: ${{ vars.EXPO_PUBLIC_FIREBASE_DB_ID }}
 
       - name: Remove the key file
         if: always()
