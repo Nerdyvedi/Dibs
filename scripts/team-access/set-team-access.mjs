@@ -38,12 +38,30 @@ if (![...NEEDS_EMAIL, 'list', 'sync'].includes(action)) {
   fail('usage: set-team-access.mjs grant|revoke <email>  or  set-team-access.mjs list|sync');
 }
 if (NEEDS_EMAIL.includes(action) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email ?? '')) {
-  fail('give the email address the person signs in to Dibs with.');
+  fail(`${action} needs the email the person signs in to Dibs with. To refresh the roster, run sync instead; it needs no email.`);
 }
 
 const app = initializeApp({ credential: applicationDefault(), projectId: process.env.GCLOUD_PROJECT });
 const auth = getAuth(app);
 const roster = getFirestore(app, process.env.FIRESTORE_DATABASE || 'default').collection('team');
+
+const MISSING_ROLE =
+  'the service account may not write to Firestore. In Google Cloud IAM, give it the ' +
+  '"Cloud Datastore User" role, then run this again.';
+
+function isPermissionDenied(error) {
+  return error?.code === 7 || error?.code === 'permission-denied' || /PERMISSION_DENIED/.test(String(error?.message));
+}
+
+/** Runs a roster write, turning Firestore's bare refusal into the actual fix. */
+async function rosterWrite(write) {
+  try {
+    await write();
+  } catch (error) {
+    if (isPermissionDenied(error)) fail(MISSING_ROLE);
+    throw error;
+  }
+}
 
 function rosterEntry(user) {
   return {
@@ -75,9 +93,12 @@ if (action === 'list') {
 if (action === 'sync') {
   const members = await teamMembers();
   const keep = new Set(members.map((member) => member.uid));
-  for (const member of members) await roster.doc(member.uid).set(rosterEntry(member));
-  const stale = (await roster.get()).docs.filter((entry) => !keep.has(entry.id));
-  for (const entry of stale) await entry.ref.delete();
+  let stale = [];
+  await rosterWrite(async () => {
+    for (const member of members) await roster.doc(member.uid).set(rosterEntry(member));
+    stale = (await roster.get()).docs.filter((entry) => !keep.has(entry.id));
+    for (const entry of stale) await entry.ref.delete();
+  });
   console.log(`Roster synced: ${members.length} on the team, ${stale.length} removed.`);
   process.exit(0);
 }
@@ -94,24 +115,33 @@ try {
 
 // Keep any other claims the account has; only `admin` is ours to change.
 const claims = { ...(user.customClaims ?? {}) };
+
 if (action === 'grant') {
+  // Roster first, access second: if the roster write is refused, nothing has
+  // changed, rather than leaving someone with access but unassignable.
+  await rosterWrite(() => roster.doc(user.uid).set(rosterEntry(user)));
   claims.admin = true;
+  try {
+    await auth.setCustomUserClaims(user.uid, claims);
+  } catch (error) {
+    // Undo the roster entry so the two never disagree.
+    await roster.doc(user.uid).delete().catch(() => {});
+    throw error;
+  }
 } else {
+  // Access first, roster second: removing access is the part that matters,
+  // so it happens even if the roster cannot be updated.
   delete claims.admin;
-}
-
-await auth.setCustomUserClaims(user.uid, claims);
-
-if (action === 'grant') {
-  await roster.doc(user.uid).set(rosterEntry(user));
-} else {
-  await roster.doc(user.uid).delete();
-}
-
-if (action === 'revoke') {
+  await auth.setCustomUserClaims(user.uid, claims);
   // Without this, a revoked member keeps access until their current ID token
   // expires, up to an hour.
   await auth.revokeRefreshTokens(user.uid);
+  try {
+    await roster.doc(user.uid).delete();
+  } catch (error) {
+    if (!isPermissionDenied(error)) throw error;
+    fail(`access for ${email} is revoked, but their roster entry remains: ${MISSING_ROLE}`);
+  }
 }
 
 console.log(
