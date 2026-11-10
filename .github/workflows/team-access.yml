@@ -14,8 +14,9 @@ on:
       action:
         description: What to do
         type: choice
-        options: [grant, revoke, list, sync]
-        default: grant
+        # Read-only by default, so running it without changing anything is harmless.
+        options: [list, sync, grant, revoke]
+        default: list
       email:
         description: Email the person signs in to Dibs with (not needed for list or sync)
         type: string
