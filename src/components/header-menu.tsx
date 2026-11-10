@@ -60,7 +60,15 @@ const SWITCH_TO_HOSTING = {
  * just demoted: it is in the menu, and it still interrupts anyone who tries to
  * do something that needs an account.
  */
-export function HeaderActions({ side = 'organizer' }: { side?: HeaderSide }) {
+export function HeaderActions({
+  side = 'organizer',
+  hideOfferLink = false,
+}: {
+  side?: HeaderSide;
+  /** When the nav already has a "For space owners" link, the inline ask
+   *  would say the same thing twice. Hosts still get "Switch to hosting". */
+  hideOfferLink?: boolean;
+}) {
   const router = useRouter();
   const { user, signOut } = useAuth();
   const { data: profile } = useUserProfile(user?.uid);
@@ -89,7 +97,7 @@ export function HeaderActions({ side = 'organizer' }: { side?: HeaderSide }) {
     <View style={styles.actions}>
       {/* On a phone this would crowd the wordmark, and it is the first item in
           the menu anyway. */}
-      {isWide && (
+      {isWide && !(hideOfferLink && side === 'organizer' && !hosts) && (
         <Pressable
           accessibilityRole="button"
           // Named explicitly: the accessibility tree showed this button with
