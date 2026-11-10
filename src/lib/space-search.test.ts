@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import type { Space, SpaceCategory } from '@/types';
 
-import { matchesSearch, POPULAR_CHIPS } from './space-search.ts';
+import { matchesSearch, POPULAR_CHIPS, readPlanText } from './space-search.ts';
 
 const LABELS = {
   cafe: 'Café',
@@ -67,5 +67,24 @@ describe('POPULAR_CHIPS', () => {
   it('only starts kinds the planning flow understands', () => {
     const kinds = new Set(['party', 'meeting', 'workshop', 'other']);
     for (const chip of POPULAR_CHIPS) assert.ok(kinds.has(chip.kind), chip.label);
+  });
+});
+
+describe('readPlanText', () => {
+  it('reads the examples in the placeholder', () => {
+    assert.deepEqual(readPlanText('birthday dinner for 15'), { kind: 'party', headcount: 15 });
+    assert.deepEqual(readPlanText('book club'), { kind: 'meeting' });
+  });
+
+  it('reads a headcount phrased as people', () => {
+    assert.deepEqual(readPlanText('Art workshop, 20 people'), { kind: 'workshop', headcount: 20 });
+  });
+
+  it('leaves out what it cannot tell', () => {
+    assert.deepEqual(readPlanText('something fun on saturday'), {});
+  });
+
+  it('ignores a headcount of one', () => {
+    assert.deepEqual(readPlanText('dinner for 1'), { kind: 'party' });
   });
 });

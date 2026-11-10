@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 
 import { HeaderActions } from '@/components/header-menu';
@@ -6,6 +7,7 @@ import { useThreads } from '@/hooks/use-threads';
 import { useAuth } from '@/state/auth';
 
 export default function TabsLayout() {
+  const router = useRouter();
   const { user } = useAuth();
   const { data: threads } = useThreads(user?.uid);
 
@@ -25,7 +27,17 @@ export default function TabsLayout() {
         // same product feel like two.
         tabBarPosition: 'top',
       }}
-      tabBar={(props) => <TabBar {...props} actions={<HeaderActions />} />}>
+      tabBar={(props) => (
+        <TabBar
+          {...props}
+          actions={<HeaderActions hideOfferLink />}
+          links={[
+            // A section of the homepage rather than a page of its own.
+            { label: 'How it works', onPress: () => router.push('/?section=how') },
+            { label: 'For space owners', onPress: () => router.push('/list-your-space') },
+          ]}
+        />
+      )}>
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="spaces" options={{ title: 'Explore spaces' }} />
       {/*

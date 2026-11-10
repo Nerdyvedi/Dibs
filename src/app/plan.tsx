@@ -13,6 +13,7 @@ import { OptionCard } from '@/components/ui/option-card';
 import { Badge, Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Stepper } from '@/components/ui/stepper';
+import { readPlanText } from '@/lib/space-search';
 import { formatDuration, formatTime, formatWindow, START_TIMES } from '@/lib/time';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, MaxFormWidth, Radii, Spacing } from '@/constants/theme';
@@ -44,6 +45,7 @@ const VENDORS: VendorKind[] = ['catering', 'photography', 'music', 'av', 'furnit
 const STEPS = ['What', 'Venue', 'Where', 'When', 'Help', 'Post'] as const;
 
 const DEFAULT_HEADCOUNT = 20;
+const MAX_HEADCOUNT = 400;
 /** Long enough for most things, short enough that nobody over-books a room. */
 const DEFAULT_DURATION_HOURS = 3;
 const DURATIONS = [1, 1.5, 2, 3, 4, 6];
@@ -72,8 +74,14 @@ export default function PlanScreen() {
   const router = useRouter();
   const { user, signInWithGoogle } = useAuth();
 
-  const { kind: kindParam } = useLocalSearchParams<{ kind?: string }>();
-  const initialKind = KINDS.includes(kindParam as EventKind) ? (kindParam as EventKind) : null;
+  const { kind: kindParam, q } = useLocalSearchParams<{ kind?: string; q?: string }>();
+  // What someone typed on the homepage. It becomes the event's description,
+  // and fills in the kind and headcount when it plainly says them.
+  const typed = typeof q === 'string' ? q.trim() : '';
+  const fromText = readPlanText(typed);
+  const initialKind = KINDS.includes(kindParam as EventKind)
+    ? (kindParam as EventKind)
+    : (fromText.kind ?? null);
 
   const [kind, setKind] = useState<EventKind | null>(initialKind);
   const [step, setStep] = useState(initialKind ? 1 : 0);
@@ -86,12 +94,14 @@ export default function PlanScreen() {
   const [date, setDate] = useState<Date | null>(null);
   const [startMinutes, setStartMinutes] = useState<number | null>(null);
   const [durationHours, setDurationHours] = useState(DEFAULT_DURATION_HOURS);
-  const [headcount, setHeadcount] = useState(DEFAULT_HEADCOUNT);
+  const [headcount, setHeadcount] = useState(
+    Math.min(fromText.headcount ?? DEFAULT_HEADCOUNT, MAX_HEADCOUNT),
+  );
 
   const [wantedVendors, setWantedVendors] = useState<VendorKind[]>([]);
 
   const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(typed);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -312,7 +322,7 @@ export default function PlanScreen() {
               value={headcount}
               onChange={setHeadcount}
               min={HEADCOUNT_STEP}
-              max={400}
+              max={MAX_HEADCOUNT}
               step={HEADCOUNT_STEP}
               hint="Places too small for this are left out."
               maxHint="That is more than anywhere here holds."
