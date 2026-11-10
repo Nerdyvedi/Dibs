@@ -7,6 +7,7 @@ import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing, hardShadow } from '@/constants/theme';
 import { useIsWide } from '@/hooks/use-breakpoint';
 import { useIsTeam } from '@/hooks/use-concierge';
+import { useThreads } from '@/hooks/use-threads';
 import { useUserProfile } from '@/hooks/use-user-profile';
 import { useAuth } from '@/state/auth';
 
@@ -74,6 +75,14 @@ export function HeaderActions({
   const { user, signOut } = useAuth();
   // Shown only to the team; the rules guard the console either way.
   const { isTeam } = useIsTeam();
+
+  // Messages moved here from a tab, so the unread count moved with it. Only
+  // conversations this person started as an organizer: requests to spaces
+  // they host are the hosting side's work and are counted there.
+  const { data: threads } = useThreads(side === 'organizer' ? user?.uid : undefined);
+  const unread = threads.filter(
+    (thread) => thread.organizerId === user?.uid && thread.status === 'new',
+  ).length;
   const { data: profile } = useUserProfile(user?.uid);
   const isWide = useIsWide();
   const pathname = usePathname();
@@ -153,11 +162,13 @@ export function HeaderActions({
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Menu"
+        accessibilityLabel={unread > 0 ? `Menu, ${unread} unread message${unread === 1 ? '' : 's'}` : 'Menu'}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(true)}
         style={({ pressed }) => [styles.menuButton, pressed && styles.pressedButton]}>
         <RNText style={styles.burger}>☰</RNText>
+        {/* So a new reply is still noticed now that Messages is not a tab. */}
+        {unread > 0 && <View style={styles.unreadDot} />}
       </Pressable>
 
       <Modal
@@ -192,7 +203,23 @@ export function HeaderActions({
 
             <View style={styles.divider} />
 
+            {/*
+              On a phone the nav row has no room for these, so the menu is
+              where they live. A wide screen shows them in the nav already.
+            */}
+            {!isWide && side === 'organizer' && (
+              <>
+                <Row label="Explore spaces" onPress={() => go('/spaces')} />
+                <Row label="How it works" onPress={() => go('/?section=how')} />
+                <Row label="For space owners" onPress={() => go('/list-your-space')} />
+                <View style={styles.divider} />
+              </>
+            )}
+
             {!user && <Row label="Log in or sign up" onPress={() => go('/sign-in')} />}
+            {user && side === 'organizer' && (
+              <Row label="Messages" badge={unread} onPress={() => go('/messages')} />
+            )}
             {user && <Row label="Your requests" onPress={() => go('/concierge')} />}
             {isTeam && <Row label="Team console" onPress={() => go('/team')} />}
             <Row label="Refer a venue" onPress={() => go('/refer')} />
@@ -223,13 +250,22 @@ export function HeaderActions({
   );
 }
 
-function Row({ label, onPress }: { label: string; onPress: () => void }) {
+function Row({ label, badge, onPress }: { label: string; badge?: number; onPress: () => void }) {
+  const count = badge && badge > 0 ? badge : 0;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={count ? `${label}, ${count} unread` : label}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressedRow]}>
+      style={({ pressed }) => [styles.row, styles.rowWithBadge, pressed && styles.pressedRow]}>
       <Text variant="body">{label}</Text>
+      {count > 0 && (
+        <View style={styles.rowBadge}>
+          <Text variant="label" color={Colors.onInk} style={styles.rowBadgeText}>
+            {count > 99 ? '99+' : String(count)}
+          </Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -286,6 +322,35 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 20,
     color: Colors.ink,
+  },
+  unreadDot: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 10,
+    height: 10,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.accent,
+    borderWidth: 2,
+    borderColor: Colors.surface,
+  },
+  rowWithBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  rowBadge: {
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.accent,
+  },
+  rowBadgeText: {
+    fontSize: 12,
+    lineHeight: 16,
   },
   backdrop: {
     flex: 1,

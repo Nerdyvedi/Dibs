@@ -3,20 +3,11 @@ import { Tabs } from 'expo-router/js-tabs';
 
 import { HeaderActions } from '@/components/header-menu';
 import { TabBar } from '@/components/tab-bar';
-import { useThreads } from '@/hooks/use-threads';
 import { useAuth } from '@/state/auth';
 
 export default function TabsLayout() {
   const router = useRouter();
   const { user } = useAuth();
-  const { data: threads } = useThreads(user?.uid);
-
-  // Requests for spaces this account hosts are the hosting side's work, and
-  // are counted there — otherwise this badge sends people to an inbox that
-  // does not contain what the badge is pointing at.
-  const unread = threads.filter(
-    (thread) => thread.organizerId === user?.uid && thread.status === 'new',
-  ).length;
 
   return (
     <Tabs
@@ -49,10 +40,11 @@ export default function TabsLayout() {
         who tries to do something that actually needs an account.
       */}
       <Tabs.Protected guard={!!user}>
-        <Tabs.Screen
-          name="messages"
-          options={{ title: 'Messages', tabBarBadge: unread || undefined }}
-        />
+        {/*
+          Reachable, but not a tab: it lives in the header menu, which also
+          carries the unread count. The centre row is for exploring.
+        */}
+        <Tabs.Screen name="messages" options={{ title: 'Messages', href: null }} />
         {/*
           Reachable, but not a tab: the avatar in the header goes here. The
           centre row is for moving around the marketplace, and your own
