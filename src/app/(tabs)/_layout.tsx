@@ -38,7 +38,8 @@ export default function TabsLayout() {
           ]}
         />
       )}>
-      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      {/* The homepage, reached from the wordmark rather than a tab. */}
+      <Tabs.Screen name="index" options={{ title: 'Home', href: null }} />
       <Tabs.Screen name="spaces" options={{ title: 'Explore spaces' }} />
       {/*
         Nothing here for someone signed out: no conversations, and no profile.

@@ -1,0 +1,17 @@
+{
+  "name": "dibs-rules-tests",
+  "private": true,
+  "type": "module",
+  "description": "Firestore security rules tests. Run in CI against the emulator; needs Java locally.",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-dibs-rules \"node --test\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "5.0.2",
+    "firebase": "12.18.0",
+    "firebase-tools": "15.34.1"
+  }
+}

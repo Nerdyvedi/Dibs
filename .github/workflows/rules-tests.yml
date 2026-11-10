@@ -1,0 +1,36 @@
+name: Rules tests
+
+# Security rules publish to the live project on every merge to main, so they
+# are tested before that can happen: on every pull request, against the
+# Firestore emulator. The emulator needs Java, which is why this runs here
+# rather than as part of `npm test`.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/rules-tests/package-lock.json
+
+      - run: npm ci
+        working-directory: scripts/rules-tests
+
+      - run: npm test
+        working-directory: scripts/rules-tests

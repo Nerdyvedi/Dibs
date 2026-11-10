@@ -6,6 +6,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing, hardShadow } from '@/constants/theme';
 import { useIsWide } from '@/hooks/use-breakpoint';
+import { useIsTeam } from '@/hooks/use-concierge';
 import { useUserProfile } from '@/hooks/use-user-profile';
 import { useAuth } from '@/state/auth';
 
@@ -71,6 +72,8 @@ export function HeaderActions({
 }) {
   const router = useRouter();
   const { user, signOut } = useAuth();
+  // Shown only to the team; the rules guard the console either way.
+  const { isTeam } = useIsTeam();
   const { data: profile } = useUserProfile(user?.uid);
   const isWide = useIsWide();
   const pathname = usePathname();
@@ -190,6 +193,8 @@ export function HeaderActions({
             <View style={styles.divider} />
 
             {!user && <Row label="Log in or sign up" onPress={() => go('/sign-in')} />}
+            {user && <Row label="Your requests" onPress={() => go('/concierge')} />}
+            {isTeam && <Row label="Team console" onPress={() => go('/team')} />}
             <Row label="Refer a venue" onPress={() => go('/refer')} />
             <Row label="Help centre" onPress={() => go('/help')} />
 

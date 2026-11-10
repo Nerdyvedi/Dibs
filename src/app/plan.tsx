@@ -13,6 +13,7 @@ import { OptionCard } from '@/components/ui/option-card';
 import { Badge, Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
 import { Stepper } from '@/components/ui/stepper';
+import { readPlanParams, type PlanParams } from '@/lib/plan-params';
 import { readPlanText } from '@/lib/space-search';
 import { formatDuration, formatTime, formatWindow, START_TIMES } from '@/lib/time';
 import { Text } from '@/components/ui/text';
@@ -74,33 +75,33 @@ export default function PlanScreen() {
   const router = useRouter();
   const { user, signInWithGoogle } = useAuth();
 
-  const { kind: kindParam, q } = useLocalSearchParams<{ kind?: string; q?: string }>();
-  // What someone typed on the homepage. It becomes the event's description,
+  const params = useLocalSearchParams<PlanParams & { q?: string }>();
+  // The homepage planner card's answers, checked on the way in.
+  const prefill = readPlanParams(params);
+  // Free text typed on the homepage. It becomes the event's description,
   // and fills in the kind and headcount when it plainly says them.
-  const typed = typeof q === 'string' ? q.trim() : '';
+  const typed = (typeof params.q === 'string' ? params.q.trim() : '') || (prefill.notes ?? '');
   const fromText = readPlanText(typed);
-  const initialKind = KINDS.includes(kindParam as EventKind)
-    ? (kindParam as EventKind)
-    : (fromText.kind ?? null);
+  const initialKind = prefill.kind ?? fromText.kind ?? null;
 
   const [kind, setKind] = useState<EventKind | null>(initialKind);
   const [step, setStep] = useState(initialKind ? 1 : 0);
 
   const [categories, setCategories] = useState<SpaceCategory[]>([]);
 
-  const [nearLabel, setNearLabel] = useState('');
-  const [nearPin, setNearPin] = useState<LatLng | null>(null);
+  const [nearLabel, setNearLabel] = useState(prefill.near ?? '');
+  const [nearPin, setNearPin] = useState<LatLng | null>(prefill.pin ?? null);
 
-  const [date, setDate] = useState<Date | null>(null);
-  const [startMinutes, setStartMinutes] = useState<number | null>(null);
+  const [date, setDate] = useState<Date | null>(prefill.date ?? null);
+  const [startMinutes, setStartMinutes] = useState<number | null>(prefill.startMinutes ?? null);
   const [durationHours, setDurationHours] = useState(DEFAULT_DURATION_HOURS);
   const [headcount, setHeadcount] = useState(
-    Math.min(fromText.headcount ?? DEFAULT_HEADCOUNT, MAX_HEADCOUNT),
+    Math.min(prefill.headcount ?? fromText.headcount ?? DEFAULT_HEADCOUNT, MAX_HEADCOUNT),
   );
 
   const [wantedVendors, setWantedVendors] = useState<VendorKind[]>([]);
 
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(prefill.title ?? '');
   const [description, setDescription] = useState(typed);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);

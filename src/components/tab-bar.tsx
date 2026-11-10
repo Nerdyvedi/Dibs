@@ -67,16 +67,23 @@ export function TabBar({ state, descriptors, navigation, glyphs, actions, links 
    * organizer side is down to a single tab and the bar becomes what it should
    * be at that point: a wordmark and a way in.
    */
-  const showTabs = routes.length > 1;
+  const showTabs = routes.length > 1 || (isWide && (links?.length ?? 0) > 0);
 
   return (
     <View style={[styles.bar, { paddingTop: insets.top + Spacing.sm }]}>
       <View style={[styles.inner, isWide && styles.innerWide]}>
         {/* The whole bar on a wide screen; the first of two rows on a phone. */}
         <View style={[styles.brandRow, isWide && styles.brandRowWide]}>
-          <RNText style={styles.wordmark} accessibilityRole="header" accessibilityLabel="Dibs">
-            dibs<RNText style={styles.wordmarkDot}>.</RNText>
-          </RNText>
+          {/* The way home: the redesign has no Home tab, as most sites don't. */}
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Dibs home"
+            onPress={() => navigation.navigate('index')}
+            hitSlop={8}>
+            <RNText style={styles.wordmark}>
+              dibs<RNText style={styles.wordmarkDot}>.</RNText>
+            </RNText>
+          </Pressable>
           {!isWide && actions}
         </View>
 
