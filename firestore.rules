@@ -17,12 +17,15 @@ service cloud.firestore {
       return request.auth.uid;
     }
 
-    // Seeding and moderation. Replace with your own uid from
-    // Authentication -> Users, then publish the rules again.
+    // The Dibs team: seeding, moderation and concierge work.
+    //
+    // Membership is a custom claim on the account, not a list in this file,
+    // so no account is named in the repo and the team can change without a
+    // deploy. Grant or revoke it with the "Team access" workflow in GitHub
+    // Actions (scripts/team-access). Only the Admin SDK can set a claim, and
+    // Firebase signs it into the ID token, so a client cannot fake it.
     function isAdmin() {
-      return signedIn() && uid() in [
-        'REPLACE_WITH_YOUR_UID'
-      ];
+      return signedIn() && request.auth.token.admin == true;
     }
 
     // Fields a client must never set on itself.
