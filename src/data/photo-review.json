@@ -1,0 +1,97 @@
+{
+  "review_date": "2026-12-17",
+  "photo_count": 10,
+  "publication_gate": "Confirm the photo depicts the precise venue/room and obtain appropriate publication rights before going live.",
+  "photos": [
+    {
+      "id": "1916-cobbs-creek",
+      "name": "1916 by Fitler Club",
+      "original_photo_url": "https://www.cobbscreekgolf.org/wp-content/uploads/sites/9461/2026/03/20260226_JHuns_CCF1916Event_6377.jpg?w=1024",
+      "source_page": "https://www.cobbscreekgolf.org/little-horse-tavern-events/",
+      "asset": "assets/venues/1916-cobbs-creek.webp",
+      "review": "high_confidence_source_match",
+      "permission": "not_obtained_private_reference_only"
+    },
+    {
+      "id": "bloomsday-private",
+      "name": "Bloomsday — Private Dining Room",
+      "original_photo_url": "https://media.eventective.com/3387043_lg.jpg",
+      "source_page": "https://www.eventective.com/philadelphia-pa/bloomsday-cafe-695948.html",
+      "asset": "assets/venues/bloomsday-private.webp",
+      "review": "high_confidence_source_match",
+      "permission": "not_obtained_private_reference_only"
+    },
+    {
+      "id": "dock-street",
+      "name": "Dock Street Fishtown",
+      "original_photo_url": "https://images.squarespace-cdn.com/content/v1/55c8df6be4b051f0536b7701/1de12f03-bba4-42cd-9d10-3baaa51f1832/DS%2Bfishtown%2Bview.JPG",
+      "source_page": "https://www.dockstreetbeer.com/dock-street-fishtown",
+      "asset": "assets/venues/dock-street.webp",
+      "review": "high_confidence_source_match",
+      "permission": "not_obtained_private_reference_only"
+    },
+    {
+      "id": "front-street-liaison",
+      "name": "Front Street Cafe — Liaison Room",
+      "original_photo_url": "https://s3.us-east-1.amazonaws.com/uploads.thevendry.co/24989/1712560476337_Liaison-Bar-at-Front-Street-Cafe-Philadelphia-%28c%29FSC.jpg",
+      "source_page": "https://thevendry.com/venue/30242/front-street-cafe-philadelphia-pa/space/184893",
+      "asset": "assets/venues/front-street-liaison.webp",
+      "review": "high_confidence_source_match",
+      "permission": "not_obtained_private_reference_only"
+    },
+    {
+      "id": "mural-city",
+      "name": "Mural City Cellars",
+      "original_photo_url": "https://cloudfront-us-east-1.images.arcpublishing.com/pmn/5DSKBO6KEVBRNGRVMSWYU64MSM.JPG",
+      "source_page": "https://www.inquirer.com/food/mural-city-cellars-philadelphia-wineries-wine-bars-fishtown-20240321.html",
+      "asset": "assets/venues/mural-city.webp",
+      "review": "needs_independent_exact_image_reconfirmation",
+      "permission": "not_obtained_private_reference_only"
+    },
+    {
+      "id": "philly-brewing",
+      "name": "Philadelphia Brewing Co. — Tasting Room",
+      "original_photo_url": "https://s3.us-east-1.amazonaws.com/uploads.thevendry.co/23052/1669618737259_TR_Looking-Lt.jpg",
+      "source_page": "https://thevendry.com/venue/166678/philadelphia-brewing-co.-philadelphia-pa",
+      "asset": "assets/venues/philly-brewing.webp",
+      "review": "high_confidence_source_match",
+      "permission": "not_obtained_private_reference_only"
+    },
+    {
+      "id": "starbolt",
+      "name": "Star|Bolt",
+      "original_photo_url": "https://s3.us-east-1.amazonaws.com/uploads.thevendry.co/23050/1704382637704_376235124_1003350164052749_523634108980384651_n.jpg",
+      "source_page": "https://thevendry.com/venue/263479/star%7Cbolt-philadelphia-pa/space/161449",
+      "asset": "assets/venues/starbolt.webp",
+      "review": "high_confidence_source_match",
+      "permission": "not_obtained_private_reference_only"
+    },
+    {
+      "id": "high-street-back-room",
+      "name": "The Back Room",
+      "original_photo_url": "https://thebackroomphilly.com/wp-content/uploads/2026/10/The-Backroom-Philly-3.jpg",
+      "source_page": "https://thebackroomphilly.com/",
+      "asset": "assets/venues/high-street-back-room.webp",
+      "review": "high_confidence_source_match",
+      "permission": "not_obtained_private_reference_only"
+    },
+    {
+      "id": "time-peace",
+      "name": "Time & Peace Cafe & Gallery",
+      "original_photo_url": "https://images.squarespace-cdn.com/content/v1/65269e661b7147754a30e095/6e6c6b10-11d7-42a5-bdfb-7d534949c618/Cafe%2B2.png",
+      "source_page": "https://www.time-and-peace.com/new",
+      "asset": "assets/venues/time-peace.webp",
+      "review": "needs_independent_exact_image_reconfirmation",
+      "permission": "not_obtained_private_reference_only"
+    },
+    {
+      "id": "two-locals",
+      "name": "Two Locals Brewing",
+      "original_photo_url": "https://www.inquirer.com/resizer/v2/C2KQIVMHXZB65OGODNOXULDNFY.jpg?auth=5b282c2dd1adb0a8e30362f328118c3233c7c2b71956f1e66f977809f28c4be8&height=507&smart=true&width=760",
+      "source_page": "https://www.inquirer.com/food/restaurants/philadelphia-black-owned-brewery-two-locals-20240129.html",
+      "asset": "assets/venues/two-locals.webp",
+      "review": "needs_independent_exact_image_reconfirmation",
+      "permission": "not_obtained_private_reference_only"
+    }
+  ]
+}

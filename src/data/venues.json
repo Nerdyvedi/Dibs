@@ -1,0 +1,521 @@
+{
+  "market": "Philadelphia, Pennsylvania, USA",
+  "checked_on": "2026-12-17",
+  "status": "Research-reviewed draft inventory; not claimed, partnered or licensed for public use",
+  "selection_policy": "Each listing corresponds to a real, specific venue or room with a public private-event or group-hire offering and attributable location-matched photo. Availability, pricing, permission to publish and ownership require direct confirmation.",
+  "changes_from_v1": [
+    {
+      "removed": "Bar Cicci, Field Day, Forest & Main Fishtown",
+      "reason": "Private hire at the listed location could not be substantiated; retain as internal outreach leads only."
+    },
+    {
+      "removed": "Lillian’s",
+      "reason": "Private event hire is advertised, but a reliable image of the venue interior was not established for this version."
+    },
+    {
+      "corrected": "Little Horse Tavern",
+      "reason": "Use the specifically named 1916 by Fitler Club bookable event floor and its own photo."
+    },
+    {
+      "corrected": "The Back Room",
+      "reason": "Its own venue website lists 834 Chestnut Street and info@thebackroomphilly.com; the prior address was the adjacent High Street restaurant."
+    }
+  ],
+  "spaces": [
+    {
+      "id": "1916-cobbs-creek",
+      "name": "1916 by Fitler Club",
+      "neighborhood": "West Philadelphia",
+      "type": "Private event space",
+      "address": "7403 Lansdowne Avenue, Philadelphia, PA 19151, USA",
+      "website": "https://www.cobbscreekgolf.org/little-horse-tavern-events/",
+      "phone": "267-900-3740",
+      "contact": "info@cobbscreekgolf.org",
+      "contact_url": "https://www.cobbscreekgolf.org/golf-events/",
+      "detail": "The private event floor on the upper level of Lincoln Financial Center at Cobbs Creek. The venue advertises flexible layouts and catering for celebrations and corporate gatherings.",
+      "capacity": null,
+      "event_hire": "Advertised by venue",
+      "source": "https://www.cobbscreekgolf.org/little-horse-tavern-events/",
+      "sources": [
+        {
+          "field": "identity, address, public contact, private events, photo",
+          "url": "https://www.cobbscreekgolf.org/little-horse-tavern-events/"
+        },
+        {
+          "field": "specific location and public inquiry",
+          "url": "https://www.cobbscreekgolf.org/golf-events/"
+        }
+      ],
+      "photo": "https://www.cobbscreekgolf.org/wp-content/uploads/sites/9461/2026/03/20260226_JHuns_CCF1916Event_6377.jpg?w=1024",
+      "photo_source": "https://www.cobbscreekgolf.org/little-horse-tavern-events/",
+      "photo_credit": "Cobbs Creek Golf Campus — gathering inside 1916 event space",
+      "photo_permission": "Not obtained; reference imagery for private design review only",
+      "claim_status": "unclaimed",
+      "publication_status": "draft_pending_owner_review_and_media_rights",
+      "checked_on": "2026-12-17",
+      "audit_notes": "Corrected Little Horse Tavern listing to the actual separately named bookable event floor. Capacity wording differs between campus pages; omitted. Photo shows an event in progress on the official 1916 page; other campus images showed the golf range and were rejected.",
+      "image_match_status": "Source-linked real venue photograph; visually reviewed for correct room or named venue",
+      "display_type": "Private event rooms",
+      "purpose_summary": "Flexible rooms for meetings, receptions and celebrations.",
+      "advertised_event_uses": [
+        "Corporate meetings",
+        "Birthday parties",
+        "Weddings and receptions"
+      ],
+      "purpose_source_note": "Plain-English summary of publicly advertised uses from the existing venue sources; not a guarantee of suitability, availability or acceptance.",
+      "capacity_on_card": null,
+      "capacity_attribution": null,
+      "photo_asset": "assets/venues/1916-cobbs-creek.webp"
+    },
+    {
+      "id": "bloomsday-private",
+      "name": "Bloomsday — Private Dining Room",
+      "neighborhood": "Society Hill",
+      "type": "Private dining room",
+      "address": "414 South 2nd Street, Philadelphia, PA 19147, USA",
+      "website": "https://bloomsdayphilly.com/events",
+      "phone": "267-319-8018",
+      "contact": null,
+      "contact_url": "https://bloomsdayphilly.com/events",
+      "detail": "An intimate room at the back of Bloomsday, with skylights, a wireless projector and a hand-painted mural. Advertised for dinners, meetings and celebrations.",
+      "capacity": "24 seated · 35 standing",
+      "event_hire": "Advertised by venue",
+      "source": "https://bloomsdayphilly.com/events",
+      "sources": [
+        {
+          "field": "specific room, event hire, capacity, photo, phone",
+          "url": "https://bloomsdayphilly.com/events"
+        },
+        {
+          "field": "address and phone",
+          "url": "https://bloomsdayphilly.com/team-contact"
+        },
+        {
+          "field": "matched private dining room photograph",
+          "url": "https://www.eventective.com/philadelphia-pa/bloomsday-cafe-695948.html"
+        }
+      ],
+      "photo": "https://media.eventective.com/3387043_lg.jpg",
+      "photo_source": "https://www.eventective.com/philadelphia-pa/bloomsday-cafe-695948.html",
+      "photo_credit": "Eventective — Bloomsday private dining room with its painted mural",
+      "photo_permission": "Not obtained; reference imagery for private design review only",
+      "claim_status": "unclaimed",
+      "publication_status": "draft_pending_owner_review_and_media_rights",
+      "checked_on": "2026-12-17",
+      "audit_notes": "Official venue page is primary; a third-party directory lists a lower seated count. Venue confirmation required. Original page image was a decorative texture; replaced with an attributable image of the actual mural room.",
+      "image_match_status": "Source-linked real venue photograph; visually reviewed for correct room or named venue",
+      "display_type": "Private dining room",
+      "purpose_summary": "A private room for small dinners, board meetings and showers.",
+      "advertised_event_uses": [
+        "Private dinners",
+        "Board meetings",
+        "Baby showers"
+      ],
+      "purpose_source_note": "Plain-English summary of publicly advertised uses from the existing venue sources; not a guarantee of suitability, availability or acceptance.",
+      "capacity_on_card": "24 seated · 35 standing",
+      "capacity_attribution": "Published by the venue; check with the venue.",
+      "photo_asset": "assets/venues/bloomsday-private.webp"
+    },
+    {
+      "id": "dock-street",
+      "name": "Dock Street Fishtown",
+      "neighborhood": "Fishtown",
+      "type": "Private taproom",
+      "address": "1229 N Front Street, Philadelphia, PA 19122, USA",
+      "website": "https://www.dockstreetbeer.com/dock-street-fishtown",
+      "phone": "267-284-0345",
+      "contact": "fishtown@dockstreetbeer.com",
+      "contact_url": "https://www.dockstreetbeer.com/private-events",
+      "detail": "A private-event taproom with brewery drinks, bring-your-own-food and catering options. The Fishtown location advertises private parties and events.",
+      "capacity": null,
+      "event_hire": "Advertised by venue",
+      "source": "https://www.dockstreetbeer.com/dock-street-fishtown",
+      "sources": [
+        {
+          "field": "location, direct phone and email, private event hire, photo",
+          "url": "https://www.dockstreetbeer.com/dock-street-fishtown"
+        },
+        {
+          "field": "event program and alternative capacity",
+          "url": "https://www.dockstreetbeer.com/private-events"
+        },
+        {
+          "field": "public contact",
+          "url": "https://www.dockstreetbeer.com/contact"
+        }
+      ],
+      "photo": "https://images.squarespace-cdn.com/content/v1/55c8df6be4b051f0536b7701/1de12f03-bba4-42cd-9d10-3baaa51f1832/DS%2Bfishtown%2Bview.JPG",
+      "photo_source": "https://www.dockstreetbeer.com/dock-street-fishtown",
+      "photo_credit": "Dock Street Brewery — Fishtown taproom",
+      "photo_permission": "Not obtained; reference imagery for private design review only",
+      "claim_status": "unclaimed",
+      "publication_status": "draft_pending_owner_review_and_media_rights",
+      "checked_on": "2026-12-17",
+      "audit_notes": "Official pages give 40 vs 45 maximum and a conflicting footer phone. Display the location-specific 267-284-0345 number and omit capacity pending confirmation.",
+      "image_match_status": "Source-linked real venue photograph; visually reviewed for correct room or named venue",
+      "display_type": "Private brewery bar",
+      "purpose_summary": "A private bar for group drinks, parties and get-togethers.",
+      "advertised_event_uses": [
+        "Private parties",
+        "Group drinks",
+        "Social gatherings"
+      ],
+      "purpose_source_note": "Plain-English summary of publicly advertised uses from the existing venue sources; not a guarantee of suitability, availability or acceptance.",
+      "capacity_on_card": null,
+      "capacity_attribution": null,
+      "photo_asset": "assets/venues/dock-street.webp"
+    },
+    {
+      "id": "front-street-liaison",
+      "name": "Front Street Cafe — Liaison Room",
+      "neighborhood": "Fishtown",
+      "type": "Private dining & lounge",
+      "address": "1253 N Front Street, Philadelphia, PA 19122, USA",
+      "website": "https://frontstreetcafe.net/",
+      "phone": "215-515-3073",
+      "contact": "contact@frontstreetcafe.net",
+      "contact_url": "https://frontstreetcafe.tripleseat.com/party_request/14380",
+      "detail": "The second-floor Liaison Room is advertised for private dining and special events, with a lounge and bar that can be arranged for the occasion.",
+      "capacity": null,
+      "event_hire": "Advertised by venue",
+      "source": "https://frontstreetcafe.net/",
+      "sources": [
+        {
+          "field": "specific room, photo, address, contact, event inquiries",
+          "url": "https://frontstreetcafe.net/"
+        },
+        {
+          "field": "current bookable rooms and inquiry form",
+          "url": "https://frontstreetcafe.tripleseat.com/party_request/14380"
+        },
+        {
+          "field": "owner-attributed Liaison Room photograph",
+          "url": "https://thevendry.com/venue/30242/front-street-cafe-philadelphia-pa/space/184893"
+        }
+      ],
+      "photo": "https://s3.us-east-1.amazonaws.com/uploads.thevendry.co/24989/1712560476337_Liaison-Bar-at-Front-Street-Cafe-Philadelphia-%28c%29FSC.jpg",
+      "photo_source": "https://thevendry.com/venue/30242/front-street-cafe-philadelphia-pa/space/184893",
+      "photo_credit": "Front Street Cafe (via The Vendry) — Liaison Room bar",
+      "photo_permission": "Not obtained; reference imagery for private design review only",
+      "claim_status": "unclaimed",
+      "publication_status": "draft_pending_owner_review_and_media_rights",
+      "checked_on": "2026-12-17",
+      "audit_notes": "Official venue refers to both Fishtown and Northern Liberties; venue describes the event space as Fishtown. Use general phone and event form; ext. 2 for events per official site. Venue's linked event form says outdoor garden is no longer rented privately; omit it. Combined Liaison & Library capacity is not shown for this individual room. Official image failed to load in preview; substituted a named, venue-attributed photograph of the same room.",
+      "image_match_status": "Source-linked real venue photograph; visually reviewed for correct room or named venue",
+      "display_type": "Private lounge & bar",
+      "purpose_summary": "An upstairs lounge for private dinners, receptions and parties.",
+      "advertised_event_uses": [
+        "Private dinners",
+        "Cocktail receptions",
+        "Private parties"
+      ],
+      "purpose_source_note": "Plain-English summary of publicly advertised uses from the existing venue sources; not a guarantee of suitability, availability or acceptance.",
+      "capacity_on_card": null,
+      "capacity_attribution": null,
+      "photo_asset": "assets/venues/front-street-liaison.webp"
+    },
+    {
+      "id": "mural-city",
+      "name": "Mural City Cellars",
+      "neighborhood": "Fishtown",
+      "type": "Winery & wine bar",
+      "address": "1831 Frankford Avenue, Philadelphia, PA 19125, USA",
+      "website": "https://www.muralcitycellars.com/events",
+      "phone": "215-291-9161",
+      "contact": "info@muralcitycellars.com",
+      "contact_url": "https://www.muralcitycellars.com/event-contact-form",
+      "detail": "An urban winery and wine bar that advertises private events, weekday party packages and cellar tastings. Ask the venue which area is available for your gathering.",
+      "capacity": null,
+      "event_hire": "Advertised by venue",
+      "source": "https://www.muralcitycellars.com/events",
+      "sources": [
+        {
+          "field": "address, event hire, public contact",
+          "url": "https://www.muralcitycellars.com/events"
+        },
+        {
+          "field": "private event inquiry",
+          "url": "https://www.muralcitycellars.com/event-contact-form"
+        },
+        {
+          "field": "photo source and matched article location",
+          "url": "https://www.inquirer.com/food/mural-city-cellars-philadelphia-wineries-wine-bars-fishtown-20240321.html"
+        }
+      ],
+      "photo": "https://cloudfront-us-east-1.images.arcpublishing.com/pmn/5DSKBO6KEVBRNGRVMSWYU64MSM.JPG",
+      "photo_source": "https://www.inquirer.com/food/mural-city-cellars-philadelphia-wineries-wine-bars-fishtown-20240321.html",
+      "photo_credit": "The Philadelphia Inquirer — current Frankford Avenue winery and wine bar",
+      "photo_permission": "Not obtained; reference imagery for private design review only",
+      "claim_status": "unclaimed",
+      "publication_status": "draft_pending_owner_review_and_media_rights",
+      "checked_on": "2026-12-17",
+      "audit_notes": "Photograph shows the current winery location, not a promised exclusive room or layout.",
+      "image_match_status": "Source-linked real venue photograph; visually reviewed for correct room or named venue",
+      "display_type": "Winery & wine bar",
+      "purpose_summary": "A winery for private parties and group wine tastings.",
+      "advertised_event_uses": [
+        "Private parties",
+        "Cellar tastings",
+        "Weekday gatherings"
+      ],
+      "purpose_source_note": "Plain-English summary of publicly advertised uses from the existing venue sources; not a guarantee of suitability, availability or acceptance.",
+      "capacity_on_card": null,
+      "capacity_attribution": null,
+      "photo_asset": "assets/venues/mural-city.webp"
+    },
+    {
+      "id": "philly-brewing",
+      "name": "Philadelphia Brewing Co. — Tasting Room",
+      "neighborhood": "Kensington",
+      "type": "Brewery event room",
+      "address": "2440 Frankford Avenue, Philadelphia, PA 19125, USA",
+      "website": "https://philadelphiabrewing.com/private-events/",
+      "phone": "215-427-2739",
+      "contact": "events@philabrewers.com",
+      "contact_url": "https://philadelphiabrewing.com/private-events/",
+      "detail": "An upstairs tasting room in a historic brewery, advertised for private and semi-private events. The venue permits outside food.",
+      "capacity": "Up to 130 guests",
+      "event_hire": "Advertised by venue",
+      "source": "https://philadelphiabrewing.com/private-events/",
+      "sources": [
+        {
+          "field": "specific room, capacity, private events, event email",
+          "url": "https://philadelphiabrewing.com/private-events/"
+        },
+        {
+          "field": "address and phone",
+          "url": "https://philadelphiabrewing.com/"
+        },
+        {
+          "field": "matched tasting room image",
+          "url": "https://thevendry.com/venue/166678/philadelphia-brewing-co.-philadelphia-pa"
+        }
+      ],
+      "photo": "https://s3.us-east-1.amazonaws.com/uploads.thevendry.co/23052/1669618737259_TR_Looking-Lt.jpg",
+      "photo_source": "https://thevendry.com/venue/166678/philadelphia-brewing-co.-philadelphia-pa",
+      "photo_credit": "The Vendry — Philadelphia Brewing Company Tasting Room",
+      "photo_permission": "Not obtained; reference imagery for private design review only",
+      "claim_status": "unclaimed",
+      "publication_status": "draft_pending_owner_review_and_media_rights",
+      "checked_on": "2026-12-17",
+      "audit_notes": "Use the venue's advertised 130-person capacity rather than larger third-party claims.",
+      "image_match_status": "Source-linked real venue photograph; visually reviewed for correct room or named venue",
+      "display_type": "Brewery event room",
+      "purpose_summary": "A spacious tasting room for parties, work events and fundraisers.",
+      "advertised_event_uses": [
+        "Birthday parties",
+        "Corporate events",
+        "Fundraisers"
+      ],
+      "purpose_source_note": "Plain-English summary of publicly advertised uses from the existing venue sources; not a guarantee of suitability, availability or acceptance.",
+      "capacity_on_card": "Up to 130 guests",
+      "capacity_attribution": "Published by the venue; check with the venue.",
+      "photo_asset": "assets/venues/philly-brewing.webp"
+    },
+    {
+      "id": "starbolt",
+      "name": "Star|Bolt",
+      "neighborhood": "Fishtown",
+      "type": "Restaurant & event venue",
+      "address": "1936 N Front Street, Philadelphia, PA 19122, USA",
+      "website": "https://www.starboltphilly.com/",
+      "phone": "267-455-0275",
+      "contact": "info@starboltphilly.com",
+      "contact_url": "https://www.starboltphilly.com/",
+      "detail": "A restaurant and bar with a dedicated event inquiry form. The photographed interior is the venue's full-buyout space; ask which setup is available.",
+      "capacity": null,
+      "event_hire": "Advertised by venue",
+      "source": "https://www.starboltphilly.com/",
+      "sources": [
+        {
+          "field": "address, location, phone, email, event inquiry",
+          "url": "https://www.starboltphilly.com/"
+        },
+        {
+          "field": "full buyout photograph",
+          "url": "https://thevendry.com/venue/263479/star%7Cbolt-philadelphia-pa/space/161449"
+        }
+      ],
+      "photo": "https://s3.us-east-1.amazonaws.com/uploads.thevendry.co/23050/1704382637704_376235124_1003350164052749_523634108980384651_n.jpg",
+      "photo_source": "https://thevendry.com/venue/263479/star%7Cbolt-philadelphia-pa/space/161449",
+      "photo_credit": "The Vendry — Star|Bolt full buyout",
+      "photo_permission": "Not obtained; reference imagery for private design review only",
+      "claim_status": "unclaimed",
+      "publication_status": "draft_pending_owner_review_and_media_rights",
+      "checked_on": "2026-12-17",
+      "audit_notes": "Official venue describes itself as Fishtown. Capacity omitted as official website does not publish a clear comparable value.",
+      "image_match_status": "Source-linked real venue photograph; visually reviewed for correct room or named venue",
+      "display_type": "Restaurant & bar",
+      "purpose_summary": "A restaurant and bar available for private event inquiries.",
+      "advertised_event_uses": [
+        "Private events",
+        "Restaurant buyouts"
+      ],
+      "purpose_source_note": "Plain-English summary of publicly advertised uses from the existing venue sources; not a guarantee of suitability, availability or acceptance.",
+      "capacity_on_card": null,
+      "capacity_attribution": null,
+      "photo_asset": "assets/venues/starbolt.webp"
+    },
+    {
+      "id": "high-street-back-room",
+      "name": "The Back Room",
+      "neighborhood": "Washington Square West",
+      "type": "Private dining room",
+      "address": "834 Chestnut Street, Philadelphia, PA 19107, USA",
+      "website": "https://thebackroomphilly.com/",
+      "phone": null,
+      "contact": "info@thebackroomphilly.com",
+      "contact_url": "https://thebackroomphilly.com/",
+      "detail": "High Street Hospitality Group's dedicated private dining room, with its own street-level entrance and private bar. The venue offers custom menus and flexible event arrangements.",
+      "capacity": "35 seated",
+      "event_hire": "Advertised by venue",
+      "source": "https://thebackroomphilly.com/",
+      "sources": [
+        {
+          "field": "dedicated room, event entrance, email, capacity, photo",
+          "url": "https://thebackroomphilly.com/"
+        },
+        {
+          "field": "operator and capacity corroboration",
+          "url": "https://highsthospitality.com/restaurants/the-back-room/"
+        }
+      ],
+      "photo": "https://thebackroomphilly.com/wp-content/uploads/2026/10/The-Backroom-Philly-3.jpg",
+      "photo_source": "https://thebackroomphilly.com/",
+      "photo_credit": "The Back Room — official private dining room photograph",
+      "photo_permission": "Not obtained; reference imagery for private design review only",
+      "claim_status": "unclaimed",
+      "publication_status": "draft_pending_owner_review_and_media_rights",
+      "checked_on": "2026-12-17",
+      "audit_notes": "Corrected from the main restaurant's 101 S 9th St address to the room's 834 Chestnut St entrance. Standing capacity is stated differently across operator sites; omitted. Dedicated site lists email, no direct phone.",
+      "image_match_status": "Source-linked real venue photograph; visually reviewed for correct room or named venue",
+      "display_type": "Private dining room",
+      "purpose_summary": "A private dining room for celebrations and corporate dinners.",
+      "advertised_event_uses": [
+        "Private dinners",
+        "Corporate dinners",
+        "Celebrations"
+      ],
+      "purpose_source_note": "Plain-English summary of publicly advertised uses from the existing venue sources; not a guarantee of suitability, availability or acceptance.",
+      "capacity_on_card": "35 seated",
+      "capacity_attribution": "Published by the venue; check with the venue.",
+      "photo_asset": "assets/venues/high-street-back-room.webp"
+    },
+    {
+      "id": "time-peace",
+      "name": "Time & Peace Cafe & Gallery",
+      "neighborhood": "Center City East",
+      "type": "Café & gallery",
+      "address": "36 S 7th Street, Philadelphia, PA 19106, USA",
+      "website": "https://www.time-and-peace.com/new",
+      "phone": null,
+      "contact": null,
+      "contact_url": "https://www.time-and-peace.com/contact",
+      "detail": "An art-filled café and gallery that advertises after-hours rentals for workshops, dinners, celebrations and offsites.",
+      "capacity": "Up to 40 standing (booking partner)",
+      "event_hire": "Advertised by venue",
+      "source": "https://www.time-and-peace.com/new",
+      "sources": [
+        {
+          "field": "address, event rental, photo",
+          "url": "https://www.time-and-peace.com/new"
+        },
+        {
+          "field": "public contact form",
+          "url": "https://www.time-and-peace.com/contact"
+        },
+        {
+          "field": "capacity and public event-rental options",
+          "url": "https://www.task-up.com/book-time-peace"
+        }
+      ],
+      "photo": "https://images.squarespace-cdn.com/content/v1/65269e661b7147754a30e095/6e6c6b10-11d7-42a5-bdfb-7d534949c618/Cafe%2B2.png",
+      "photo_source": "https://www.time-and-peace.com/new",
+      "photo_credit": "Time & Peace Cafe & Gallery — official interior photograph",
+      "photo_permission": "Not obtained; reference imagery for private design review only",
+      "claim_status": "unclaimed",
+      "publication_status": "draft_pending_owner_review_and_media_rights",
+      "checked_on": "2026-12-17",
+      "audit_notes": "Venue website links to its event booking listing. Do not display the partner's generic email as if it belonged to the café.",
+      "image_match_status": "Source-linked real venue photograph; visually reviewed for correct room or named venue",
+      "display_type": "Café & art gallery",
+      "purpose_summary": "An art-filled café for workshops, private dinners and team offsites.",
+      "advertised_event_uses": [
+        "Workshops",
+        "Private dinners",
+        "Corporate offsites"
+      ],
+      "purpose_source_note": "Plain-English summary of publicly advertised uses from the existing venue sources; not a guarantee of suitability, availability or acceptance.",
+      "capacity_on_card": "Up to 40 standing",
+      "capacity_attribution": "Published by the venue’s booking partner; check with the venue.",
+      "photo_asset": "assets/venues/time-peace.webp"
+    },
+    {
+      "id": "two-locals",
+      "name": "Two Locals Brewing",
+      "neighborhood": "University City",
+      "type": "Brewery & taproom",
+      "address": "3675 Market Street, Suite 100, Philadelphia, PA 19104, USA",
+      "website": "https://www.twolocalsbrewing.com/philly-event-venue",
+      "phone": "267-969-3837",
+      "contact": null,
+      "contact_url": "https://www.twolocalsbrewing.com/philly-event-venue",
+      "detail": "A brewery and taproom near University City that advertises private gatherings, corporate events, birthdays and other celebrations.",
+      "capacity": null,
+      "event_hire": "Advertised by venue",
+      "source": "https://www.twolocalsbrewing.com/philly-event-venue",
+      "sources": [
+        {
+          "field": "private event hire and booking link",
+          "url": "https://www.twolocalsbrewing.com/philly-event-venue"
+        },
+        {
+          "field": "address and entrance on 37th Street",
+          "url": "https://www.twolocalsbrewing.com/visit"
+        },
+        {
+          "field": "phone",
+          "url": "https://www.twolocalsbrewing.com/contact"
+        },
+        {
+          "field": "matched taproom photo",
+          "url": "https://www.inquirer.com/food/restaurants/philadelphia-black-owned-brewery-two-locals-20240129.html"
+        }
+      ],
+      "photo": "https://www.inquirer.com/resizer/v2/C2KQIVMHXZB65OGODNOXULDNFY.jpg?auth=5b282c2dd1adb0a8e30362f328118c3233c7c2b71956f1e66f977809f28c4be8&height=507&smart=true&width=760",
+      "photo_source": "https://www.inquirer.com/food/restaurants/philadelphia-black-owned-brewery-two-locals-20240129.html",
+      "photo_credit": "The Philadelphia Inquirer — Two Locals taproom interior",
+      "photo_permission": "Not obtained; reference imagery for private design review only",
+      "claim_status": "unclaimed",
+      "publication_status": "draft_pending_owner_review_and_media_rights",
+      "checked_on": "2026-12-17",
+      "audit_notes": "Describe the taproom, not its separate seasonal beer garden. No maximum capacity published on venue event page.",
+      "image_match_status": "Source-linked real venue photograph; visually reviewed for correct room or named venue",
+      "display_type": "Brewery & bar",
+      "purpose_summary": "A neighbourhood brewery for birthdays, work events and receptions.",
+      "advertised_event_uses": [
+        "Birthday parties",
+        "Corporate events",
+        "Wedding receptions"
+      ],
+      "purpose_source_note": "Plain-English summary of publicly advertised uses from the existing venue sources; not a guarantee of suitability, availability or acceptance.",
+      "capacity_on_card": null,
+      "capacity_attribution": null,
+      "photo_asset": "assets/venues/two-locals.webp"
+    }
+  ],
+  "quality_check": {
+    "photo_loads_in_preview": "10 of 10 loaded in browser",
+    "photo_content_review": "All ten visually inspected; one photo shows an actual event in progress and some show common areas rather than a promised exclusive room. Named-room listings use room-specific photos.",
+    "contact_and_address_review": "Public source links included for all listed fields; uncertain or conflicting capacity and phone information omitted or explained in individual audit notes.",
+    "rights": "Reference photos are not licensed for public Dibs publication. Owner consent or appropriately licensed replacements required.",
+    "content_design": "All ten listings now have an organiser-oriented purpose sentence and source-grounded event use labels."
+  },
+  "display_policy": {
+    "purpose_summary": "One plain-English sentence describing the use of the physical space, based on advertised event offerings.",
+    "advertised_event_uses": "A short list of concrete uses evidenced by sources, not Dibs recommendations or availability guarantees.",
+    "capacity": "Show on cards only when a reliable published fact is available. If not known or sources disagree, omit on cards and state that the organiser should ask the venue in details.",
+    "claim_status": "Use Unclaimed for a venue that has not joined; explain what that means in the detail page. It is distinct from the public-source data review."
+  },
+  "photo_review_note": "High confidence location-level matches; exact image still to be independently reconfirmed for Mural City Cellars, Time & Peace, and Two Locals Brewing. All reference images require publication permission."
+}

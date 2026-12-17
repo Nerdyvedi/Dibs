@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 
+import { DiscoveryPage, EmptyState, ResultsHeader } from '@/components/discovery/page';
 import { ThreadConversation } from '@/components/thread-conversation';
 import { ThreadRow } from '@/components/thread-row';
 import { Pill } from '@/components/ui/pill';
@@ -11,6 +12,7 @@ import { Border, Colors, Radii, Spacing, hardShadow } from '@/constants/theme';
 import { useIsWide } from '@/hooks/use-breakpoint';
 import { useThreads } from '@/hooks/use-threads';
 import { useAuth } from '@/state/auth';
+import { useExploreReset } from '@/state/discovery';
 
 type Filter = 'all' | 'pending' | 'approved';
 
@@ -24,6 +26,7 @@ export default function MessagesScreen() {
   const router = useRouter();
   const isWide = useIsWide();
   const { user } = useAuth();
+  const { resetExplore } = useExploreReset();
   const [filter, setFilter] = useState<Filter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -71,6 +74,29 @@ export default function MessagesScreen() {
       )}
     </View>
   );
+
+  // No conversations at all — the case for everyone today, since none of the
+  // listed venues has joined Dibs and only a venue that has can be messaged.
+  if (!loading && !error && allThreads.length === 0) {
+    return (
+      <DiscoveryPage>
+        <ResultsHeader
+          level={1}
+          title="Messages"
+          subtitle="Your conversations with venues."
+        />
+        <EmptyState
+          title="No messages yet"
+          body="You can start a conversation when a venue joins Dibs and claims its listing. Until then, use the contact details on each venue."
+          action="Explore spaces"
+          onAction={() => {
+            resetExplore();
+            router.navigate('/');
+          }}
+        />
+      </DiscoveryPage>
+    );
+  }
 
   const list = (
     <View style={[styles.listWrapper, isWide && styles.listWrapperWide]}>

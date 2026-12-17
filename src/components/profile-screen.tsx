@@ -38,7 +38,7 @@ export function ProfileScreen() {
   // Set by the planning flow on the way here, so the confirmation belongs to
   // that arrival and not to the profile itself.
   const { posted } = useLocalSearchParams<{ posted?: string }>();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { favouriteIds } = useFavourites();
   const { data: profile } = useUserProfile(user?.uid);
 
@@ -278,8 +278,17 @@ export function ProfileScreen() {
         ))
       )}
 
-      {/* Logging out lives in the header menu now, with the other actions
-          that are about the account rather than about the person. */}
+      {/*
+        Signing out lives here, at the end of "My account", now that the
+        organiser header is just Explore and Profile. Last and apart from the
+        rest, because it is the one action on the page Back cannot undo.
+      */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => signOut()}
+        style={({ pressed }) => [styles.editButton, styles.signOut, pressed && { opacity: 0.7 }]}>
+        <Text variant="label">Sign out</Text>
+      </Pressable>
 
       <ProfileEditor
         visible={editing}
@@ -367,6 +376,12 @@ const styles = StyleSheet.create({
     borderWidth: Border.width,
     borderColor: Border.color,
     backgroundColor: Colors.surface,
+  },
+  signOut: {
+    alignSelf: 'flex-start',
+    marginTop: Spacing.xxl,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   name: {
     marginTop: Spacing.md,
