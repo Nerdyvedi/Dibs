@@ -18,6 +18,7 @@ import { useEffect, useRef } from 'react';
 import { Colors, Fonts } from '@/constants/theme';
 import { useUserProfile } from '@/hooks/use-user-profile';
 import { AuthProvider, useAuth } from '@/state/auth';
+import { DiscoveryProvider } from '@/state/discovery';
 import { FavouritesProvider } from '@/state/favourites';
 
 SplashScreen.preventAutoHideAsync();
@@ -40,8 +41,12 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <FavouritesProvider>
-        <StatusBar style="dark" />
-        <RootNavigator />
+        {/* The sign-in prompt, toasts and the Explore reset, shared by the
+            discovery screens and the header around them. */}
+        <DiscoveryProvider>
+          <StatusBar style="dark" />
+          <RootNavigator />
+        </DiscoveryProvider>
       </FavouritesProvider>
     </AuthProvider>
   );

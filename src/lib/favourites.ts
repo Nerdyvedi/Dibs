@@ -1,11 +1,23 @@
-import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+} from 'firebase/firestore';
 
 import { getDb } from '@/lib/firebase';
 
 /**
- * Favourites live at users/{uid}/favourites/{spaceId} — one empty document per
+ * Favourites live at users/{uid}/favourites/{spaceId} — one document per
  * saved space. Keying by space id makes saving a single write and checking a
- * single lookup, with no array to read-modify-write.
+ * single lookup, with no array to read-modify-write. Saving the same space
+ * twice writes the same document, so a retried save never duplicates.
+ *
+ * Most recently saved first: the Favourites page lists them in that order.
  */
 export function watchFavourites(
   uid: string,
@@ -13,7 +25,7 @@ export function watchFavourites(
   onError: (error: Error) => void,
 ): () => void {
   return onSnapshot(
-    collection(getDb(), 'users', uid, 'favourites'),
+    query(collection(getDb(), 'users', uid, 'favourites'), orderBy('savedAt', 'desc')),
     (snapshot) => onChange(snapshot.docs.map((entry) => entry.id)),
     (error) => onError(error),
   );
