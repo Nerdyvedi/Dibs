@@ -73,6 +73,9 @@ let firestoreInstance: Firestore | undefined;
  */
 const authEmulator = __DEV__ ? process.env.EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR : undefined;
 
+/** True when Auth talks to the local emulator rather than the live project. */
+export const usesAuthEmulator = Boolean(authEmulator);
+
 export function getAuthInstance(): Auth {
   assertConfigured();
   if (!authInstance) {

@@ -13,7 +13,12 @@ import { httpsCallable } from 'firebase/functions';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
-import { getAuthInstance, getFunctionsInstance, isFirebaseConfigured } from '@/lib/firebase';
+import {
+  getAuthInstance,
+  getFunctionsInstance,
+  isFirebaseConfigured,
+  usesAuthEmulator,
+} from '@/lib/firebase';
 import { clearPendingSignIn, writePendingSignIn } from '@/lib/pending-sign-in';
 import { buildContinueUrl, type SignInIntent } from '@/lib/sign-in-link';
 import { createUserProfile } from '@/lib/users';
@@ -68,14 +73,17 @@ function toMessage(error: unknown): string {
       return 'This sign-in method isn’t enabled yet.';
     case 'auth/unauthorized-domain':
     case 'auth/unauthorized-continue-uri':
+    case 'functions/permission-denied':
       return 'This site isn’t authorised for sign-in yet.';
     case 'auth/network-request-failed':
     case 'functions/unavailable':
       return 'Couldn’t connect. Check your connection and try again.';
     case 'auth/invalid-email':
+    case 'functions/invalid-argument':
       return 'Enter a valid email address.';
     case 'auth/quota-exceeded':
     case 'auth/too-many-requests':
+    case 'functions/resource-exhausted':
       return 'Too many attempts. Wait a few minutes and try again.';
     case 'auth/invalid-action-code':
       return 'This sign-in link has expired or has already been used.';
@@ -152,19 +160,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
 
       /**
-       * Passwordless email: Firebase emails a one-time link that lands on
-       * /auth/finish. Nothing beyond the address is asked for, and no profile
-       * document is written for these accounts — the email stays in Auth,
-       * where only its owner can see it.
+       * Passwordless email: a one-time link that lands on /auth/finish.
+       * Nothing beyond the address is asked for, and no profile document is
+       * written for these accounts — the email stays in Auth, where only its
+       * owner can see it.
+       *
+       * The sendSignInEmail function generates the link with the Admin SDK
+       * and sends our own branded email (see functions/index.js). Against the
+       * local Auth emulator there is no function to call, so Firebase sends
+       * it and the emulator prints the link instead.
        */
       async sendSignInLink(email: string, intent: SignInIntent): Promise<void> {
         requireWeb();
         const address = email.trim();
+        const continueUrl = buildContinueUrl(window.location.origin, intent);
         try {
-          await sendSignInLinkToEmail(getAuthInstance(), address, {
-            url: buildContinueUrl(window.location.origin, intent),
-            handleCodeInApp: true,
-          });
+          if (usesAuthEmulator) {
+            await sendSignInLinkToEmail(getAuthInstance(), address, {
+              url: continueUrl,
+              handleCodeInApp: true,
+            });
+          } else {
+            await httpsCallable(getFunctionsInstance(), 'sendSignInEmail')({
+              email: address,
+              continueUrl,
+            });
+          }
         } catch (error) {
           throw new Error(toMessage(error));
         }

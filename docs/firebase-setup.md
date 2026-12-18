@@ -59,8 +59,11 @@ two providers:
   your own is fine.
 - **Email/Password** — not offered anywhere in the app, and deliberately
   enabled anyway, because `npm run seed` and `npm run diagnose` sign in with it.
-  Turning it off breaks both scripts. Leave "Email link (passwordless
-  sign-in)" off.
+  Turning it off breaks both scripts. Turn on **Email link (passwordless
+  sign-in)** under it as well; the sign-in dialog offers it.
+
+**Project settings → General → Public-facing name**: set it to **Dibs**. It is
+the name Google's consent screen and any Firebase-sent email show.
 
 Then **Authentication → Settings → Authorized domains**. `localhost` and
 `<project>.firebaseapp.com` are there by default; the custom domain is not.
@@ -121,6 +124,49 @@ Two things have to be true before that value goes live, or sign-in fails with
    `https://thespacefix.com/__/auth/handler` to **Authorized redirect URIs**.
    The trailing `/__/auth/handler` matters.
 2. `thespacefix.com` is in Authorized domains, per above.
+
+### The sign-in email
+
+Firebase's own sign-in email comes from `noreply@<project>.firebaseapp.com`
+and can only be lightly edited, so we send our own. The `sendSignInEmail`
+function (in `functions/index.js`) generates the one-time link with the Admin
+SDK and sends a branded email through [Resend](https://resend.com) from
+`Dibs <noreply@godibz.com>`. The template is in `functions/sign-in-email.js`;
+its logo is served from `public/email/dibs-wordmark.png`.
+
+One-time setup, and all of it before the function first deploys — a missing
+secret fails the deploy, which stops the site deploying too:
+
+1. **Resend → Domains → Add domain** `godibz.com`, and add the records it shows
+   at the DNS provider: an SPF `TXT` and an `MX` on the `send` subdomain, and
+   a DKIM `TXT` at `resend._domainkey`. Add a DMARC record if there is none:
+   `TXT _dmarc.godibz.com "v=DMARC1; p=none;"`. Wait for **Verified**.
+2. In that domain's settings, turn **click tracking off** (open tracking too).
+   Click tracking rewrites every link through Resend's servers, which would
+   put each sign-in link in a third party's logs and change its address.
+3. **Resend → API keys**: a key with *Sending access* restricted to
+   `godibz.com`. Store it as a secret, never in the repo:
+
+   ```bash
+   npx firebase-tools functions:secrets:set RESEND_API_KEY
+   ```
+
+4. The CI service account deploys functions, and a function with a secret
+   needs it to read the secret and grant the runtime access: give it
+   **Secret Manager Admin** (`roles/secretmanager.admin`) in Google Cloud
+   console → IAM.
+5. Optional: a Firestore **TTL policy** on collection group `signInThrottle`,
+   field `expireAt`, so rate-limit records delete themselves. They are tiny
+   and keyed by hashes, so this is housekeeping only.
+
+Rate limits: five emails an hour per address (at least 30 seconds apart) and
+twenty an hour per IP. The link itself is never returned to the browser,
+logged or stored.
+
+The link in the email goes straight to `/auth/finish` on our own domain with
+Firebase's one-time code attached, rather than through Firebase's action
+handler on `firebaseapp.com`. With the Auth emulator configured, the app
+falls back to Firebase's own send, and the emulator prints the link.
 
 ## 4. Create the Firestore database
 

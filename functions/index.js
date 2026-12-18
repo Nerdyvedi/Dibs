@@ -1,8 +1,21 @@
+import { createHash } from 'node:crypto';
+
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
+import { logger } from 'firebase-functions';
+import { defineSecret } from 'firebase-functions/params';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
+
+import {
+  checkRateLimit,
+  directSignInLink,
+  LIMITS,
+  normaliseEmail,
+  renderSignInEmail,
+  sanitiseContinueUrl,
+} from './sign-in-email.js';
 
 initializeApp();
 
@@ -186,5 +199,157 @@ export const api = onRequest(
       body.error ? 'no-store' : `public, max-age=${CACHE_SECONDS}, s-maxage=${CACHE_SECONDS}`,
     );
     response.status(body.error ? 502 : 200).json(body);
+  },
+);
+
+/**
+ * Branded passwordless sign-in.
+ *
+ * Firebase's own sign-in email can only be lightly edited, comes from
+ * noreply@<project>.firebaseapp.com and names the project rather than Dibs.
+ * So the client asks this function instead: the Admin SDK generates the same
+ * one-time link Firebase would have sent, and we send it ourselves, through
+ * Resend, from our own domain.
+ *
+ * Nothing about the flow after the email changes. The link lands on
+ * /auth/finish with the same parameters, and the browser that asked still
+ * finishes without being asked for the address again.
+ *
+ * The link is a credential, so it is never returned to the caller, never
+ * logged and never stored; only Resend and the recipient see it. Rate limits
+ * are kept against hashes, so the throttle collection holds no addresses.
+ */
+
+const RESEND_API_KEY = defineSecret('RESEND_API_KEY');
+
+/**
+ * Resend only accepts a From on a domain verified in the account. Override
+ * with SIGN_IN_FROM in functions/.env if the sender ever needs to change
+ * without a code edit.
+ */
+const SIGN_IN_FROM = process.env.SIGN_IN_FROM || 'Dibs <noreply@godibz.com>';
+
+/** Throttle records, written by the Admin SDK only; no rule allows clients. */
+const THROTTLE = 'signInThrottle';
+
+function hashKey(kind, value) {
+  return `${kind}_${createHash('sha256').update(`${kind}:${value}`).digest('hex')}`;
+}
+
+/**
+ * The caller's address, as Google's front end saw it. That front end appends
+ * the address it received the connection from to X-Forwarded-For, so the last
+ * entry is the one a client cannot forge; anything before it is whatever the
+ * client chose to send.
+ */
+function clientIp(rawRequest) {
+  const forwarded = rawRequest?.headers?.['x-forwarded-for'];
+  const last = typeof forwarded === 'string' ? forwarded.split(',').pop().trim() : '';
+  return last || rawRequest?.ip || 'unknown';
+}
+
+/**
+ * Records this send against both the address and the IP, atomically, or
+ * refuses it. Both must pass; a refused send records nothing.
+ */
+async function takeRateLimit(email, ip) {
+  const db = getFirestore(DATABASE_ID);
+  const keys = [
+    { ref: db.collection(THROTTLE).doc(hashKey('email', email.toLowerCase())), limit: LIMITS.email },
+    { ref: db.collection(THROTTLE).doc(hashKey('ip', ip)), limit: LIMITS.ip },
+  ];
+
+  return db.runTransaction(async (tx) => {
+    const now = Date.now();
+    const snapshots = await Promise.all(keys.map((key) => tx.get(key.ref)));
+    const decisions = keys.map((key, i) =>
+      checkRateLimit(snapshots[i].get('times'), now, key.limit),
+    );
+    if (decisions.some((d) => !d.allowed)) return false;
+
+    keys.forEach((key, i) => {
+      tx.set(key.ref, {
+        times: decisions[i].times,
+        // For a Firestore TTL policy on this field, so old records clear
+        // themselves; correctness does not depend on it.
+        expireAt: Timestamp.fromMillis(now + key.limit.windowSeconds * 1000),
+      });
+    });
+    return true;
+  });
+}
+
+const RESEND_TIMEOUT_MS = 10_000;
+
+async function sendWithResend({ to, subject, html, text }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), RESEND_TIMEOUT_MS);
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${RESEND_API_KEY.value()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from: SIGN_IN_FROM, to: [to], subject, html, text }),
+    });
+    if (!response.ok) {
+      // Resend's error names the problem (unverified domain, bad key) and
+      // never echoes the message body, so it is safe to log.
+      const detail = await response.json().catch(() => ({}));
+      logger.error('sign-in email rejected by Resend', {
+        status: response.status,
+        name: detail?.name,
+        message: detail?.message,
+      });
+      return false;
+    }
+    return true;
+  } catch (error) {
+    logger.error('sign-in email could not reach Resend', { name: error?.name });
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const sendSignInEmail = onCall(
+  { region: 'us-central1', maxInstances: 5, secrets: [RESEND_API_KEY] },
+  async (request) => {
+    const email = normaliseEmail(request.data?.email);
+    if (!email) {
+      throw new HttpsError('invalid-argument', 'Enter a valid email address.');
+    }
+    const continueUrl = sanitiseContinueUrl(request.data?.continueUrl);
+    if (!continueUrl) {
+      throw new HttpsError('permission-denied', 'This site isn’t authorised for sign-in.');
+    }
+
+    if (!(await takeRateLimit(email, clientIp(request.rawRequest)))) {
+      throw new HttpsError('resource-exhausted', 'Too many attempts. Wait a few minutes.');
+    }
+
+    let generated;
+    try {
+      generated = await getAuth().generateSignInWithEmailLink(email, {
+        url: continueUrl,
+        handleCodeInApp: true,
+      });
+    } catch (error) {
+      // The code alone: the message can quote the continue URL.
+      logger.error('could not generate a sign-in link', { code: error?.code });
+      if (error?.code === 'auth/unauthorized-continue-uri') {
+        throw new HttpsError('permission-denied', 'This site isn’t authorised for sign-in.');
+      }
+      throw new HttpsError('internal', 'Couldn’t create a sign-in link.');
+    }
+
+    const message = renderSignInEmail({ link: directSignInLink(generated, continueUrl), email });
+    if (!(await sendWithResend({ to: email, ...message }))) {
+      throw new HttpsError('unavailable', 'Couldn’t send the email. Try again.');
+    }
+
+    return { sent: true };
   },
 );
