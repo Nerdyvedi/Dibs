@@ -99,12 +99,13 @@ jobs:
       # Before hosting, because hosting carries the /api rewrite that points
       # at this function. Shipping the rewrite first would publish a route to
       # something that does not exist yet.
-      # Still non-blocking until it has gone green once: the APIs are now
-      # enabled and the deploy identity can act as the runtime service
-      # account, but this step has never completed. Make it blocking after the
-      # first successful run, so a broken function cannot ship.
+      # Blocking: a function that fails to deploy stops the run before the
+      # site goes out, rather than passing silently. The one-time setup it
+      # needs is done — the APIs are enabled, the deploy identity can act as
+      # the runtime service account, and the image cleanup policy is set
+      # (`firebase functions:artifacts:setpolicy`), without which every deploy
+      # ends in an error even after the functions update.
       - name: Deploy functions
-        continue-on-error: true
         run: npx firebase-tools deploy --only functions --non-interactive
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
