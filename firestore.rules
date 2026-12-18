@@ -42,9 +42,17 @@ service cloud.firestore {
       allow create, update: if signedIn() && uid() == userId && noPrivilegeEscalation();
       allow delete: if false;
 
-      // Favourites are private to the user who saved them.
+      // Favourites are private to the user who saved them. A favourite holds
+      // only the time it was saved, stamped by the server, so the list can be
+      // ordered newest first and cannot be used to store anything else.
+      // Deleting the account (the deleteAccount function, Admin SDK) removes
+      // them along with the profile; clients can never delete a profile.
       match /favourites/{spaceId} {
-        allow read, write: if signedIn() && uid() == userId;
+        allow read, delete: if signedIn() && uid() == userId;
+        allow create, update: if signedIn() && uid() == userId
+          && spaceId.size() <= 80
+          && request.resource.data.keys().hasOnly(['savedAt'])
+          && request.resource.data.savedAt == request.time;
       }
     }
 

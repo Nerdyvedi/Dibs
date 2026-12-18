@@ -1,3 +1,4 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScrollView } from 'react-native';
@@ -6,8 +7,8 @@ import { DiscoveryHero } from '@/components/discovery/discovery-hero';
 import { DiscoveryPage, EmptyState, ResultsHeader } from '@/components/discovery/page';
 import { VenueDetail } from '@/components/discovery/venue-detail';
 import { VenueGrid } from '@/components/discovery/venue-grid';
-import { VENUES } from '@/data/venues';
-import { searchVenues, venueCountLabel, type Venue } from '@/lib/venues';
+import { findVenue, VENUES } from '@/data/venues';
+import { searchVenues, venueCountLabel } from '@/lib/venues';
 import { useExploreReset } from '@/state/discovery';
 
 /**
@@ -16,12 +17,20 @@ import { useExploreReset } from '@/state/discovery';
  * choose, no questionnaire before the photos.
  */
 export default function ExploreScreen() {
+  const router = useRouter();
   const scroller = useRef<ScrollView>(null);
 
-  /** What is typed, and what was last searched for. */
-  const [input, setInput] = useState('');
-  const [query, setQuery] = useState('');
-  const [openVenue, setOpenVenue] = useState<Venue | null>(null);
+  /**
+   * The search and the open venue live in the URL (/?q=…&venue=…), so a
+   * shared or reloaded link shows the same thing, and signing in by an
+   * emailed link returns to exactly this view.
+   */
+  const params = useLocalSearchParams<{ q?: string; venue?: string }>();
+  const query = typeof params.q === 'string' ? params.q.trim() : '';
+  const openVenue = (typeof params.venue === 'string' && findVenue(params.venue)) || null;
+
+  /** What is typed; the search runs on submit. */
+  const [input, setInput] = useState(query);
 
   const results = useMemo(() => searchVenues(VENUES, query), [query]);
 
@@ -31,18 +40,17 @@ export default function ExploreScreen() {
   useEffect(() => {
     if (exploreResetToken === firstToken.current) return;
     setInput('');
-    setQuery('');
-    setOpenVenue(null);
+    router.setParams({ q: undefined, venue: undefined });
     scroller.current?.scrollTo({ y: 0, animated: false });
-  }, [exploreResetToken]);
+  }, [exploreResetToken, router]);
 
   function submit() {
-    setQuery(input.trim());
+    router.setParams({ q: input.trim() || undefined });
   }
 
   function clear() {
     setInput('');
-    setQuery('');
+    router.setParams({ q: undefined });
   }
 
   return (
@@ -65,7 +73,7 @@ export default function ExploreScreen() {
         />
 
         {results.length > 0 ? (
-          <VenueGrid venues={results} onOpen={setOpenVenue} />
+          <VenueGrid venues={results} onOpen={(venue) => router.setParams({ venue: venue.id })} />
         ) : query ? (
           <EmptyState
             title="No venues match your search"
@@ -81,7 +89,7 @@ export default function ExploreScreen() {
         )}
       </DiscoveryPage>
 
-      <VenueDetail venue={openVenue} onClose={() => setOpenVenue(null)} />
+      <VenueDetail venue={openVenue} onClose={() => router.setParams({ venue: undefined })} />
     </>
   );
 }

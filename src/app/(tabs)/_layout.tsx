@@ -8,6 +8,7 @@ const PLACES: Record<string, DiscoveryPlace> = {
   index: 'explore',
   favourites: 'favourites',
   messages: 'messages',
+  account: 'account',
   profile: 'account',
 };
 
@@ -37,12 +38,13 @@ export default function TabsLayout() {
       */}
       <Tabs.Screen name="spaces" options={{ title: 'Spaces', href: null }} />
       {/*
-        Private destinations, reached from the Profile menu. Signed out, the
-        menu asks to sign in first; a direct link falls back to Explore.
+        Private destinations, reached from the Profile menu once signed in. A
+        direct link while signed out falls back to Explore.
       */}
       <Tabs.Protected guard={!!user}>
         <Tabs.Screen name="favourites" options={{ title: 'Favourites', href: null }} />
         <Tabs.Screen name="messages" options={{ title: 'Messages', href: null }} />
+        <Tabs.Screen name="account" options={{ title: 'Account settings', href: null }} />
         <Tabs.Screen name="profile" options={{ title: 'My account', href: null }} />
       </Tabs.Protected>
     </Tabs>

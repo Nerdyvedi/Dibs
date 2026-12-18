@@ -1,3 +1,4 @@
+import type { User } from 'firebase/auth';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -13,10 +14,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { D, DFonts, DISCOVERY_MAX_WIDTH, HEADER_HEIGHT, useDiscoveryLayout } from '@/constants/discovery';
+import { accountName } from '@/lib/sign-in-link';
 import { useAuth } from '@/state/auth';
-import { useExploreReset, useSignInPrompt } from '@/state/discovery';
+import { useExploreReset, useNotify, useSignInPrompt } from '@/state/discovery';
 import { useFavourites } from '@/state/favourites';
 
+import { AccountAvatar } from './account-avatar';
 import { Wordmark } from './wordmark';
 
 /** Where the person is, for the active marker and the menu's current item. */
@@ -73,14 +76,16 @@ export function SiteHeader({ place }: { place: DiscoveryPlace }) {
 }
 
 /**
- * Profile: a pill that opens a small menu — Favourites, Messages, then
- * Sign in or My account. Closes on selection, Escape or a click outside.
+ * Profile: a pill that opens a small menu. Signed out it holds Sign in;
+ * signed in, who you are, then Favourites, Messages, Account settings and
+ * Sign out. Closes on selection, Escape or a click outside.
  */
 function ProfileMenu({ place }: { place: DiscoveryPlace }) {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { favouriteIds } = useFavourites();
   const requestSignIn = useSignInPrompt();
+  const notify = useNotify();
   const { width: windowWidth } = useWindowDimensions();
   const { isPhone } = useDiscoveryLayout();
 
@@ -110,14 +115,24 @@ function ProfileMenu({ place }: { place: DiscoveryPlace }) {
     return () => subscription.remove();
   }, [open]);
 
-  /** A private destination: straight there signed in, via sign-in otherwise. */
-  function goPrivate(href: Href, title: string) {
+  function go(href: Href) {
     close({ refocus: false });
-    if (user) {
-      router.push(href);
-      return;
+    router.push(href);
+  }
+
+  /**
+   * Leaves any private page first, so nothing of this account stays on
+   * screen; favourites and other private state are dropped with the session.
+   */
+  async function signOutNow() {
+    close({ refocus: false });
+    if (place !== 'explore') router.navigate('/');
+    try {
+      await signOut();
+      notify('Signed out');
+    } catch {
+      notify('Couldn’t sign out. Try again.');
     }
-    requestSignIn({ title, then: () => router.push(href) });
   }
 
   const count = favouriteIds.length;
@@ -151,29 +166,34 @@ function ProfileMenu({ place }: { place: DiscoveryPlace }) {
           onPress={() => close()}
         />
         {anchor && (
-          <View role="menu" aria-label="Profile" style={[styles.menu, anchor]}>
-            <MenuItem
-              label="Favourites"
-              current={place === 'favourites'}
-              badge={count > 0 ? String(count) : undefined}
-              accessibilityLabel={count > 0 ? `Favourites, ${count} saved` : 'Favourites'}
-              onPress={() => goPrivate('/favourites', 'Sign in to view your favourites')}
-            />
-            <MenuItem
-              label="Messages"
-              current={place === 'messages'}
-              onPress={() => goPrivate('/messages', 'Sign in to view your messages')}
-            />
-            <View style={styles.divider} />
+          <View
+            role="menu"
+            aria-label="Profile"
+            style={[styles.menu, user && styles.menuSignedIn, anchor]}>
             {user ? (
-              <MenuItem
-                label="My account"
-                current={place === 'account'}
-                onPress={() => {
-                  close({ refocus: false });
-                  router.push('/profile');
-                }}
-              />
+              <>
+                <Identity user={user} />
+                <View style={styles.divider} />
+                <MenuItem
+                  label="Favourites"
+                  current={place === 'favourites'}
+                  badge={count > 0 ? String(count) : undefined}
+                  accessibilityLabel={count > 0 ? `Favourites, ${count} saved` : 'Favourites'}
+                  onPress={() => go('/favourites')}
+                />
+                <MenuItem
+                  label="Messages"
+                  current={place === 'messages'}
+                  onPress={() => go('/messages')}
+                />
+                <MenuItem
+                  label="Account settings"
+                  current={place === 'account'}
+                  onPress={() => go('/account')}
+                />
+                <View style={styles.divider} />
+                <MenuItem label="Sign out" onPress={signOutNow} />
+              </>
             ) : (
               <MenuItem
                 label="Sign in"
@@ -186,6 +206,26 @@ function ProfileMenu({ place }: { place: DiscoveryPlace }) {
           </View>
         )}
       </Modal>
+    </View>
+  );
+}
+
+/** Who is signed in: photo and name, not a control. */
+function Identity({ user }: { user: User }) {
+  const name = accountName(user);
+  return (
+    <View style={styles.identity}>
+      <AccountAvatar account={user} size={32} />
+      <View style={styles.identityText}>
+        <Text style={styles.identityName} numberOfLines={1}>
+          {name}
+        </Text>
+        {user.email && user.email !== name ? (
+          <Text style={styles.identityEmail} numberOfLines={1}>
+            {user.email}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -379,6 +419,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     boxShadow: '0px 8px 30px rgba(0, 0, 0, 0.13)',
   },
+  /** Room for a name and an email address. */
+  menuSignedIn: {
+    width: 248,
+  },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -409,6 +453,29 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     color: D.favBadgeInk,
+  },
+  identity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
+  identityText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  identityName: {
+    fontFamily: DFonts.semi,
+    fontSize: 14,
+    lineHeight: 19,
+    color: D.ink,
+  },
+  identityEmail: {
+    fontFamily: DFonts.regular,
+    fontSize: 12,
+    lineHeight: 17,
+    color: D.muted,
   },
   divider: {
     height: 1,

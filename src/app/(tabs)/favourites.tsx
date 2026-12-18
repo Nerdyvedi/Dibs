@@ -59,8 +59,8 @@ export default function FavouritesScreen() {
         ) : (
           <EmptyState
             title="No favourites yet"
-            body="Tap the heart on any space to save it to your shortlist."
-            action="Explore spaces"
+            body="Save venues you like by tapping the heart icon."
+            action="Explore venues"
             onAction={explore}
           />
         )}

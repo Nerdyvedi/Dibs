@@ -1,6 +1,7 @@
 import { getApp, getApps, initializeApp, type FirebaseOptions } from 'firebase/app';
-import { initializeAuth, type Auth } from 'firebase/auth';
+import { connectAuthEmulator, initializeAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
+import { getFunctions, type Functions } from 'firebase/functions';
 
 import { persistence, popupResolver } from './auth-persistence';
 
@@ -64,10 +65,30 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 let authInstance: Auth | undefined;
 let firestoreInstance: Firestore | undefined;
 
+/**
+ * Development only: point Auth at the local emulator (`firebase emulators:start
+ * --only auth`), so sign-in links can be tried without sending real email.
+ * Set EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR=http://127.0.0.1:9099 in .env.local.
+ * Ignored in production builds.
+ */
+const authEmulator = __DEV__ ? process.env.EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR : undefined;
+
 export function getAuthInstance(): Auth {
   assertConfigured();
-  authInstance ??= initializeAuth(app, { persistence, popupRedirectResolver: popupResolver });
+  if (!authInstance) {
+    authInstance = initializeAuth(app, { persistence, popupRedirectResolver: popupResolver });
+    if (authEmulator) connectAuthEmulator(authInstance, authEmulator, { disableWarnings: true });
+  }
   return authInstance;
+}
+
+let functionsInstance: Functions | undefined;
+
+/** Callable functions live beside the API proxy, in us-central1. */
+export function getFunctionsInstance(): Functions {
+  assertConfigured();
+  functionsInstance ??= getFunctions(app, 'us-central1');
+  return functionsInstance;
 }
 
 export function getDb(): Firestore {

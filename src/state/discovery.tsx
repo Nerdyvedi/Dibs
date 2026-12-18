@@ -3,9 +3,7 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -28,8 +26,17 @@ import { useFavourites } from '@/state/favourites';
 
 type SignInRequest = {
   title: string;
-  /** Run once, after sign-in has landed. Never run on cancel. */
+  /**
+   * Run once, after a sign-in in this window succeeds. Never run on cancel or
+   * failure.
+   */
   then?: (user: User) => void;
+  /**
+   * The same intent, in a form an emailed link can carry: a venue to save.
+   * The link may be opened in another tab or on another device, where `then`
+   * does not exist; /auth/finish completes it there.
+   */
+  save?: string;
 };
 
 type DiscoveryValue = {
@@ -48,16 +55,15 @@ export function DiscoveryProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
   const [exploreResetToken, setExploreResetToken] = useState(0);
 
-  // The action waits for the session to land in context, not just for the
-  // popup to resolve: protected routes check context, and navigating before
-  // it updates would bounce off the guard.
-  const queued = useRef<SignInRequest['then'] | null>(null);
-  useEffect(() => {
-    if (!user || !queued.current) return;
-    const action = queued.current;
-    queued.current = null;
-    action(user);
-  }, [user]);
+  // Any change of account closes the prompt: a sign-in (here, or by a link
+  // opened in another tab) answers it, and a sign-out must not bring back a
+  // prompt left over from before. Adjusted during render rather than in an
+  // effect, so the stale dialog never paints.
+  const [seenUser, setSeenUser] = useState(user);
+  if (seenUser !== user) {
+    setSeenUser(user);
+    setRequest(null);
+  }
 
   const notify = useCallback((message: string) => {
     setToast({ id: Date.now(), message });
@@ -79,14 +85,22 @@ export function DiscoveryProvider({ children }: { children: ReactNode }) {
         {children}
         <Toast key={toast?.id} message={toast?.message ?? null} />
       </View>
-      <SignInDialog
-        title={request?.title ?? null}
-        onCancel={() => setRequest(null)}
-        onSignedIn={() => {
-          queued.current = request?.then ?? null;
-          setRequest(null);
-        }}
-      />
+      {/* Mounted only while asked for, so it opens above whatever dialog
+          asked (a venue's detail): web modals stack in mount order. */}
+      {request && !user ? (
+        <SignInDialog
+          title={request.title}
+          save={request.save}
+          onCancel={() => setRequest(null)}
+          onSignedIn={(signedIn) => {
+            // `request` is the one this dialog was opened for, captured when
+            // the sign-in began; the state may already have been cleared by
+            // the session landing.
+            request.then?.(signedIn);
+            setRequest(null);
+          }}
+        />
+      ) : null}
     </DiscoveryContext.Provider>
   );
 }
@@ -134,6 +148,7 @@ export function useFavouriteAction() {
       }
       requestSignIn({
         title: 'Sign in to add to favourites',
+        save: spaceId,
         then: (signedIn) => {
           setFavourite(signedIn.uid, spaceId, true)
             .then(() => notify('Added to favourites'))

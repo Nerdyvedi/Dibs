@@ -80,15 +80,11 @@ export default function MessagesScreen() {
   if (!loading && !error && allThreads.length === 0) {
     return (
       <DiscoveryPage>
-        <ResultsHeader
-          level={1}
-          title="Messages"
-          subtitle="Your conversations with venues."
-        />
+        <ResultsHeader level={1} title="Messages" />
         <EmptyState
           title="No messages yet"
-          body="You can start a conversation when a venue joins Dibs and claims its listing. Until then, use the contact details on each venue."
-          action="Explore spaces"
+          body="Your conversations with venues will appear here."
+          action="Explore venues"
           onAction={() => {
             resetExplore();
             router.navigate('/');

@@ -5,13 +5,16 @@ import { D, DFonts } from '@/constants/discovery';
 type ButtonProps = {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary';
+  variant?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 };
 
-/** The discovery screens' one button shape: ink fill, or white with an ink rule. */
+/**
+ * The discovery screens' one button shape: ink fill, or white with an ink
+ * rule; red only for something that cannot be undone.
+ */
 export function DButton({
   label,
   onPress,
@@ -21,6 +24,7 @@ export function DButton({
   style,
 }: ButtonProps) {
   const primary = variant === 'primary';
+  const danger = variant === 'danger';
   return (
     <Pressable
       accessibilityRole="button"
@@ -30,12 +34,17 @@ export function DButton({
       onPress={onPress}
       style={({ pressed }) => [
         buttonStyles.base,
-        primary ? buttonStyles.primary : buttonStyles.secondary,
-        pressed && (primary ? buttonStyles.primaryPressed : buttonStyles.secondaryPressed),
+        primary ? buttonStyles.primary : danger ? buttonStyles.danger : buttonStyles.secondary,
+        pressed &&
+          (primary
+            ? buttonStyles.primaryPressed
+            : danger
+              ? buttonStyles.dangerPressed
+              : buttonStyles.secondaryPressed),
         disabled && buttonStyles.disabled,
         style,
       ]}>
-      <Text style={[buttonStyles.label, primary && buttonStyles.labelPrimary]}>{label}</Text>
+      <Text style={[buttonStyles.label, (primary || danger) && buttonStyles.labelPrimary]}>{label}</Text>
     </Pressable>
   );
 }
@@ -62,6 +71,14 @@ export const buttonStyles = StyleSheet.create({
   },
   secondaryPressed: {
     backgroundColor: D.soft,
+  },
+  /** Only for destructive actions, such as deleting an account. */
+  danger: {
+    backgroundColor: '#b3261e',
+    borderColor: '#b3261e',
+  },
+  dangerPressed: {
+    backgroundColor: '#8f1f19',
   },
   disabled: {
     opacity: 0.6,
