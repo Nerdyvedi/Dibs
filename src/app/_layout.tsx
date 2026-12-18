@@ -44,12 +44,12 @@ export default function RootLayout() {
 }
 
 /**
- * The tab icon, linked under a versioned name. Browsers keep favicons in a
- * cache of their own, keyed by address, that largely ignores the server's
- * cache headers: after the icon changed, browsers that had seen the old one
- * at /favicon.ico kept showing it. A new address has nothing cached against
- * it. When the icon next changes, add the new file under a new name
- * (dibs-icon-v3.png) and point this at it.
+ * The tab icon, linked under its own name rather than /favicon.ico. Browsers
+ * keep favicons in a cache of their own, keyed by address, that largely
+ * ignores the server's cache headers: after the icon changed, browsers that
+ * had seen the old one at /favicon.ico kept showing it. A new address has
+ * nothing cached against it. If the icon changes again, give the new file a
+ * new name too and point this at it.
  *
  * public/favicon.ico holds the same tile for anything that asks for the
  * conventional address without reading the page.
@@ -57,7 +57,7 @@ export default function RootLayout() {
 function SiteIcon() {
   return (
     <Head>
-      <link rel="icon" type="image/png" href="/dibs-icon-v2.png" />
+      <link rel="icon" type="image/png" href="/favicon-dibs.png" />
     </Head>
   );
 }
