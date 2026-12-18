@@ -58,7 +58,7 @@
     "deploy": "npm run predeploy && npx firebase-tools deploy --only hosting",
     "deploy:rules": "npx firebase-tools deploy --only firestore:rules,storage",
     "deploy:all": "npm run predeploy && npx firebase-tools deploy",
-    "test": "node --test --experimental-strip-types \"src/**/*.test.ts\""
+    "test": "node --test --experimental-strip-types \"src/**/*.test.ts\" \"functions/*.test.js\""
   },
   "private": true
 }
