@@ -11,6 +11,7 @@ import {
 } from '@expo-google-fonts/inter';
 import { useFonts } from 'expo-font';
 import { Redirect, Stack } from 'expo-router';
+import Head from 'expo-router/head';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
@@ -34,10 +35,34 @@ export default function RootLayout() {
     Inter_700Bold,
   });
 
-  if (!fontsLoaded && !fontError) {
-    return null;
-  }
+  return (
+    <>
+      <SiteIcon />
+      {fontsLoaded || fontError ? <App /> : null}
+    </>
+  );
+}
 
+/**
+ * The tab icon, linked under a versioned name. Browsers keep favicons in a
+ * cache of their own, keyed by address, that largely ignores the server's
+ * cache headers: after the icon changed, browsers that had seen the old one
+ * at /favicon.ico kept showing it. A new address has nothing cached against
+ * it. When the icon next changes, add the new file under a new name
+ * (dibs-icon-v3.png) and point this at it.
+ *
+ * public/favicon.ico holds the same tile for anything that asks for the
+ * conventional address without reading the page.
+ */
+function SiteIcon() {
+  return (
+    <Head>
+      <link rel="icon" type="image/png" href="/dibs-icon-v2.png" />
+    </Head>
+  );
+}
+
+function App() {
   return (
     <AuthProvider>
       <FavouritesProvider>

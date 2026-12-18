@@ -20,8 +20,7 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "static",
-      "favicon": "./assets/brand/dibs-favicon.png"
+      "output": "static"
     },
     "plugins": [
       "expo-router",
