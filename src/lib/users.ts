@@ -44,7 +44,7 @@ export function watchUserProfile(
 /** Called after sign-up so the account has a profile from the start. */
 export async function createUserProfile(
   uid: string,
-  fields: { name: string; city: string; photoUrl?: string },
+  fields: { name: string; photoUrl?: string },
 ): Promise<void> {
   await setDoc(
     doc(getDb(), 'users', uid),

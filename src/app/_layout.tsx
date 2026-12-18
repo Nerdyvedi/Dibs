@@ -104,6 +104,8 @@ function RootNavigator() {
         that the person has already seen what they would be signing up for.
       */}
       <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+      {/* Where an emailed sign-in link lands. Public by necessity. */}
+      <Stack.Screen name="auth/finish" options={{ headerShown: false }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="space/[id]" options={{ title: 'Space' }} />
       <Stack.Screen name="event/[id]" options={{ title: 'Event' }} />

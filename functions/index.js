@@ -1,4 +1,62 @@
-import { onRequest } from 'firebase-functions/v2/https';
+import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
+import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
+
+initializeApp();
+
+/**
+ * The project's Firestore database is named "default" — not the special
+ * "(default)" — and the storage bucket is named outright, as firebase.json
+ * and .firebaserc explain. Both must match those files.
+ */
+const DATABASE_ID = 'default';
+const BUCKET = 'common-grounds-8eaeb.firebasestorage.app';
+
+/** Matches RECENT_SIGN_IN_MS in src/state/auth.tsx. */
+const RECENT_SIGN_IN_SECONDS = 5 * 60;
+
+/**
+ * Deletes the caller's own account: their profile document with everything
+ * under it (favourites included), their uploaded profile and event photos,
+ * and finally the sign-in account itself.
+ *
+ * Only ever the caller — the uid comes from the verified ID token, never from
+ * the request body — and only shortly after a sign-in, so an unattended,
+ * signed-in browser is not enough to delete someone.
+ *
+ * Data goes first and the account last: if anything fails part-way, the
+ * person can still sign in and try again, rather than being left with data
+ * they can no longer reach.
+ *
+ * Conversations, event pages and concierge requests from the earlier product
+ * involve other people and are left in place.
+ */
+export const deleteAccount = onCall(
+  { region: 'us-central1', maxInstances: 5 },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) {
+      throw new HttpsError('unauthenticated', 'Sign in to delete your account.');
+    }
+
+    const authTime = Number(request.auth.token.auth_time ?? 0);
+    if (Date.now() / 1000 - authTime > RECENT_SIGN_IN_SECONDS) {
+      throw new HttpsError('failed-precondition', 'Sign in again to delete your account.');
+    }
+
+    // The profile and every subcollection under it, favourites included.
+    const db = getFirestore(DATABASE_ID);
+    await db.recursiveDelete(db.doc(`users/${uid}`));
+
+    // users/{uid}/avatar.jpg and users/{uid}/events/*.
+    await getStorage().bucket(BUCKET).deleteFiles({ prefix: `users/${uid}/` });
+
+    await getAuth().deleteUser(uid);
+    return { deleted: true };
+  },
+);
 
 /**
  * Address lookup, proxied.
