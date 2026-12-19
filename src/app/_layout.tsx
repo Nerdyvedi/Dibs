@@ -132,6 +132,8 @@ function RootNavigator() {
       {/* Where an emailed sign-in link lands. Public by necessity. */}
       <Stack.Screen name="auth/finish" options={{ headerShown: false }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      {/* Hosting mode: same account, its own header. Guards its private pages. */}
+      <Stack.Screen name="hosting" options={{ headerShown: false }} />
       <Stack.Screen name="space/[id]" options={{ title: 'Space' }} />
       <Stack.Screen name="event/[id]" options={{ title: 'Event' }} />
       <Stack.Screen name="events" options={{ title: 'What’s on' }} />
