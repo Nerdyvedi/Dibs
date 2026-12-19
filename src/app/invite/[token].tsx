@@ -9,7 +9,7 @@ import { VenuePhoto } from '@/components/discovery/venue-photo';
 import { Wordmark } from '@/components/discovery/wordmark';
 import { VideoEmbed } from '@/components/onboarding/video-embed';
 import { D, DFonts, useDiscoveryLayout } from '@/constants/discovery';
-import { findVenue } from '@/data/venues';
+import { useVenues } from '@/hooks/use-listings';
 import {
   deadInviteCopy,
   invitePath,
@@ -21,7 +21,12 @@ import { claimSpace, getInvitation, OnboardingFailure, trackInvitation } from '@
 import { venueMeta } from '@/lib/venues';
 import { useAuth } from '@/state/auth';
 
-const VIDEO = 'https://www.youtube.com/embed/vWasJP5AlEQ';
+/**
+ * YouTube's privacy-enhanced player: no cookies until the owner presses play.
+ * The page's address never reaches it — the frame is sent only our origin as
+ * its referrer (see video-embed.web.tsx) — so neither does the token.
+ */
+const VIDEO = 'https://www.youtube-nocookie.com/embed/vWasJP5AlEQ?rel=0';
 
 /**
  * /invite/:token — the personal invitation a venue owner receives.
@@ -115,8 +120,6 @@ function useInvitation(token: string): [Loaded, () => void] {
 }
 
 function Invitation({ token }: { token: string }) {
-  const router = useRouter();
-  const { isPhone } = useDiscoveryLayout();
   const [loaded, retry] = useInvitation(token);
 
   if (loaded.status === 'loading') return <Spinner label="Loading your invitation" />;
@@ -129,9 +132,23 @@ function Invitation({ token }: { token: string }) {
   }
   const { summary } = loaded;
   if (summary.state !== 'pending' || !summary.venueId) return <DeadInvite summary={summary} />;
+  return <LiveInvitation token={token} summary={summary} venueId={summary.venueId} />;
+}
 
-  const venue = findVenue(summary.venueId);
-  const venueId = summary.venueId;
+function LiveInvitation({
+  token,
+  summary,
+  venueId,
+}: {
+  token: string;
+  summary: InviteSummary;
+  venueId: string;
+}) {
+  const router = useRouter();
+  const { isPhone } = useDiscoveryLayout();
+  // The venue as organisers see it, so a space the team added or corrected in
+  // the admin portal shows its own photograph here, not only bundled ones.
+  const venue = useVenues().find((candidate) => candidate.id === venueId);
 
   function claim() {
     trackInvitation(token, 'claim_your_space_clicked');

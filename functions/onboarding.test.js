@@ -523,6 +523,80 @@ describe('editing a listing', () => {
   });
 });
 
+describe('the team’s photos of a venue', () => {
+  function teamPhoto(venueId, name) {
+    const path = `venue-photos/${venueId}/${name}.jpg`;
+    return {
+      kind: 'upload',
+      path,
+      url: `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/${encodeURIComponent(path)}?alt=media&token=t`,
+    };
+  }
+
+  /** A venue the team made in the admin portal, with photos, then invited. */
+  async function claimedWithTeamPhotos() {
+    const store = memoryStore();
+    const front = teamPhoto('two-locals', 'front');
+    const room = teamPhoto('two-locals', 'room');
+    await store.set('venues/two-locals', {
+      name: 'Two Locals',
+      origin: 'admin',
+      photos: [front, room, teamPhoto('mural-city', 'stray'), { kind: 'nonsense' }],
+    });
+    const { token } = await invited(store, { seed: { ...SEED, hasReferencePhoto: false } });
+    await claimSpace(store, { token, ...asOwner(), now: at(1000) });
+    return { store, front, room };
+  }
+
+  const save = (store, photos, now = at(2000)) =>
+    updateListing(store, {
+      uid: 'owner-1',
+      venueId: 'two-locals',
+      changes: { photos },
+      bucket: BUCKET,
+      now,
+    });
+
+  it('carries over to the claimed listing, so claiming never loses them', async () => {
+    const { store, front, room } = await claimedWithTeamPhotos();
+    const listing = store.docs.get('listings/two-locals');
+    assert.deepEqual(listing.photos, [front, room], 'only this venue’s own team photos');
+    assert.equal(listing.referenceAvailable, false);
+  });
+
+  it('falls back to the bundled reference photo when the team keeps no gallery', async () => {
+    const { store, token } = await invited();
+    await store.set('venues/two-locals', { origin: 'catalogue', archived: false });
+    await claimSpace(store, { token, ...asOwner(), now: at(1000) });
+    assert.deepEqual(store.docs.get('listings/two-locals').photos, [{ kind: 'reference' }]);
+  });
+
+  it('the owner can reorder and drop them; dropping one never deletes the team’s file', async () => {
+    const { store, front, room } = await claimedWithTeamPhotos();
+    const mine = uploadPhoto('owner-1', 'two-locals', 'mine');
+    await save(store, [mine, room, front]);
+    assert.equal(store.docs.get('listings/two-locals').photos[0].path, mine.path);
+
+    const dropped = await save(store, [mine], at(3000));
+    assert.deepEqual(dropped.removed, [], 'team photos stay in Storage');
+    const gone = await save(store, [], at(4000));
+    assert.deepEqual(gone.removed, [mine.path], 'the owner’s own uploads are deleted');
+  });
+
+  it('the owner cannot add a team photo the listing did not start with', async () => {
+    const { store, front } = await claimedWithTeamPhotos();
+    await rejects(save(store, [front, teamPhoto('two-locals', 'other')]), 'invalid-input');
+    await rejects(save(store, [front, teamPhoto('mural-city', 'stray')]), 'invalid-input');
+    await rejects(
+      save(store, [{ ...front, url: 'https://evil.example/front.jpg' }]),
+      'invalid-input',
+    );
+    // Dropped once, a team photo cannot be brought back from the client.
+    await save(store, []);
+    await rejects(save(store, [front], at(3000)), 'invalid-input');
+  });
+});
+
 describe('pieces', () => {
   it('masks addresses', () => {
     assert.equal(maskEmail('vedanta@upenn.edu'), 've•••@upenn.edu');
@@ -564,10 +638,14 @@ describe('pieces', () => {
     );
     assert.deepEqual(
       removedUploads(
-        [{ kind: 'reference' }, { kind: 'upload', path: 'p' }],
+        [
+          { kind: 'reference' },
+          { kind: 'upload', path: 'listings/u/v/p.jpg' },
+          { kind: 'upload', path: 'venue-photos/v/team.jpg' },
+        ],
         [{ kind: 'reference' }],
       ),
-      ['p'],
+      ['listings/u/v/p.jpg'],
     );
   });
 
