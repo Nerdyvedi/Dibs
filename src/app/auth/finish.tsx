@@ -99,6 +99,13 @@ export default function FinishSignInScreen() {
   }
 
   function backToSignIn() {
+    // A claim's verification link goes back to its invitation, which sends
+    // a new one; an ordinary sign-in goes back to the sign-in page.
+    const returnTo = intent.current.returnTo;
+    if (returnTo.startsWith('/invite/')) {
+      router.replace(returnTo.split('?')[0] as Href);
+      return;
+    }
     router.replace(
       `/sign-in?redirect=${encodeURIComponent(intent.current.returnTo)}` as Href,
     );

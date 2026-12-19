@@ -7,7 +7,7 @@ import { DiscoveryPage, EmptyState, ResultsHeader } from '@/components/discovery
 import { VenueDetail } from '@/components/discovery/venue-detail';
 import { VenueGrid } from '@/components/discovery/venue-grid';
 import { D } from '@/constants/discovery';
-import { findVenue } from '@/data/venues';
+import { useVenues } from '@/hooks/use-listings';
 import { venueCountLabel, type Venue } from '@/lib/venues';
 import { useExploreReset } from '@/state/discovery';
 import { useFavourites } from '@/state/favourites';
@@ -20,14 +20,16 @@ export default function FavouritesScreen() {
   const router = useRouter();
   const { resetExplore } = useExploreReset();
   const { favouriteIds, loading, error } = useFavourites();
-  const [openVenue, setOpenVenue] = useState<Venue | null>(null);
+  const venues = useVenues();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const openVenue = venues.find((venue) => venue.id === openId) ?? null;
 
   // Saves of anything that is not a current listing are skipped rather than
   // shown as an empty card.
-  const saved = useMemo(
-    () => favouriteIds.map(findVenue).filter((venue): venue is Venue => Boolean(venue)),
-    [favouriteIds],
-  );
+  const saved = useMemo(() => {
+    const byId = new Map(venues.map((venue) => [venue.id, venue]));
+    return favouriteIds.map((id) => byId.get(id)).filter((venue): venue is Venue => Boolean(venue));
+  }, [favouriteIds, venues]);
 
   function explore() {
     resetExplore();
@@ -55,7 +57,7 @@ export default function FavouritesScreen() {
         ) : error && saved.length === 0 ? (
           <EmptyState title="Couldn’t load your favourites" body={error} />
         ) : saved.length > 0 ? (
-          <VenueGrid venues={saved} onOpen={setOpenVenue} />
+          <VenueGrid venues={saved} onOpen={(venue) => setOpenId(venue.id)} />
         ) : (
           <EmptyState
             title="No favourites yet"
@@ -66,7 +68,7 @@ export default function FavouritesScreen() {
         )}
       </DiscoveryPage>
 
-      <VenueDetail venue={openVenue} onClose={() => setOpenVenue(null)} />
+      <VenueDetail venue={openVenue} onClose={() => setOpenId(null)} />
     </>
   );
 }

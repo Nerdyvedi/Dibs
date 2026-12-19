@@ -1,8 +1,8 @@
 import { SaveFormat, ImageManipulator } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import { getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 
-import { app } from '@/lib/firebase';
+import { getStorageInstance } from '@/lib/firebase';
 
 /** Listing photos are shown in a 4:3 frame, so crop to it while picking. */
 const ASPECT: [number, number] = [4, 3];
@@ -75,6 +75,10 @@ export async function takePhoto(): Promise<PickedPhoto | null> {
 }
 
 /** Resizes and re-encodes before upload. */
+export async function compressPhoto(uri: string): Promise<string> {
+  return compress(uri);
+}
+
 async function compress(uri: string): Promise<string> {
   const context = ImageManipulator.manipulate(uri).resize({ width: MAX_WIDTH });
   const rendered = await context.renderAsync();
@@ -94,7 +98,7 @@ export async function uploadAvatar(uid: string, localUri: string): Promise<strin
   const response = await fetch(compressed);
   const blob = await response.blob();
 
-  const storageRef = ref(getStorage(app), `users/${uid}/avatar.jpg`);
+  const storageRef = ref(getStorageInstance(), `users/${uid}/avatar.jpg`);
   await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
 
   return getDownloadURL(storageRef);
@@ -112,7 +116,7 @@ export async function uploadEventPhoto(uid: string, localUri: string): Promise<s
   const response = await fetch(compressed);
   const blob = await response.blob();
 
-  const storageRef = ref(getStorage(app), `users/${uid}/events/${Date.now()}.jpg`);
+  const storageRef = ref(getStorageInstance(), `users/${uid}/events/${Date.now()}.jpg`);
   await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
 
   return getDownloadURL(storageRef);
@@ -138,7 +142,7 @@ export async function uploadSpacePhoto(
 
   // Unique per upload: a listing holds a gallery now, so a fixed name would
   // mean each new photo overwrote the last.
-  const storageRef = ref(getStorage(app), `spaces/${ownerId}/${spaceId}/${Date.now()}.jpg`);
+  const storageRef = ref(getStorageInstance(), `spaces/${ownerId}/${spaceId}/${Date.now()}.jpg`);
   await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
 
   return getDownloadURL(storageRef);

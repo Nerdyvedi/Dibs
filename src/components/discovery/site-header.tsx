@@ -37,7 +37,7 @@ export type DiscoveryPlace =
   // Hosting
   | 'events'
   | 'reservations'
-  | 'spaces'
+  | 'listings'
   // Both
   | 'messages'
   | 'account'
@@ -190,7 +190,7 @@ function SwitchButton({ mode, onPress }: { mode: SiteMode; onPress: () => void }
 /**
  * Profile: a pill that opens a small menu. Signed out it holds Sign in;
  * signed in, who you are, then this mode's own place (Favourites when
- * organising, My Spaces when hosting), Messages, Account settings and Sign
+ * organising, My Listings when hosting), Messages, Account settings and Sign
  * out. Closes on selection, Escape or a click outside.
  */
 function ProfileMenu({ mode, place }: { mode: SiteMode; place: DiscoveryPlace }) {
@@ -290,9 +290,9 @@ function ProfileMenu({ mode, place }: { mode: SiteMode; place: DiscoveryPlace })
                 <View style={styles.divider} />
                 {mode === 'hosting' ? (
                   <MenuItem
-                    label="My Spaces"
-                    current={place === 'spaces'}
-                    onPress={() => go('/hosting/spaces')}
+                    label="My Listings"
+                    current={place === 'listings'}
+                    onPress={() => go('/hosting/listings')}
                   />
                 ) : (
                   <MenuItem

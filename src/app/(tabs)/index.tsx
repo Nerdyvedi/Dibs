@@ -7,7 +7,10 @@ import { DiscoveryHero } from '@/components/discovery/discovery-hero';
 import { DiscoveryPage, EmptyState, ResultsHeader } from '@/components/discovery/page';
 import { VenueDetail } from '@/components/discovery/venue-detail';
 import { VenueGrid } from '@/components/discovery/venue-grid';
-import { findVenue, VENUES } from '@/data/venues';
+import { ClaimForm } from '@/components/onboarding/claim-form';
+import { useVenues } from '@/hooks/use-listings';
+import { isInviteToken, type InviteSummary } from '@/lib/invite-model';
+import { getInvitation } from '@/lib/onboarding';
 import { searchVenues, venueCountLabel } from '@/lib/venues';
 import { useExploreReset } from '@/state/discovery';
 
@@ -25,14 +28,18 @@ export default function ExploreScreen() {
    * shared or reloaded link shows the same thing, and signing in by an
    * emailed link returns to exactly this view.
    */
-  const params = useLocalSearchParams<{ q?: string; venue?: string }>();
+  const params = useLocalSearchParams<{ q?: string; venue?: string; invite?: string }>();
   const query = typeof params.q === 'string' ? params.q.trim() : '';
-  const openVenue = (typeof params.venue === 'string' && findVenue(params.venue)) || null;
+  const venues = useVenues();
+  const openVenue =
+    (typeof params.venue === 'string' && venues.find((venue) => venue.id === params.venue)) || null;
 
   /** What is typed; the search runs on submit. */
   const [input, setInput] = useState(query);
 
-  const results = useMemo(() => searchVenues(VENUES, query), [query]);
+  const results = useMemo(() => searchVenues(venues, query), [venues, query]);
+
+  const claim = useInvitedClaim(params.invite, openVenue?.id ?? null);
 
   // The wordmark and the Explore link both return to the default browse.
   const { exploreResetToken } = useExploreReset();
@@ -40,7 +47,7 @@ export default function ExploreScreen() {
   useEffect(() => {
     if (exploreResetToken === firstToken.current) return;
     setInput('');
-    router.setParams({ q: undefined, venue: undefined });
+    router.setParams({ q: undefined, venue: undefined, invite: undefined });
     scroller.current?.scrollTo({ y: 0, animated: false });
   }, [exploreResetToken, router]);
 
@@ -82,14 +89,61 @@ export default function ExploreScreen() {
             onAction={clear}
           />
         ) : (
-          <EmptyState
-            title="Spaces are being added in Philadelphia."
-            body="Check back soon."
-          />
+          <EmptyState title="Spaces are being added in Philadelphia." body="Check back soon." />
         )}
       </DiscoveryPage>
 
-      <VenueDetail venue={openVenue} onClose={() => router.setParams({ venue: undefined })} />
+      <VenueDetail
+        venue={openVenue}
+        // Closing the listing leaves the invitation too: the claim button
+        // belongs to this one venue, not to browsing.
+        onClose={() => router.setParams({ venue: undefined, invite: undefined })}
+        claim={claim}
+      />
     </>
   );
+}
+
+/**
+ * The claim button, for someone who arrived through an invitation link for
+ * the venue that is open — checked with the server, so a made-up or dead
+ * invitation shows the ordinary listing. Nothing else ever shows it: not
+ * browsing, and not switching to hosting.
+ */
+function useInvitedClaim(rawToken: string | undefined, venueId: string | null) {
+  const token = isInviteToken(rawToken) ? rawToken : null;
+  const [invite, setInvite] = useState<{ token: string; summary: InviteSummary } | null>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!token) return;
+    let live = true;
+    getInvitation(token, 'preview')
+      .then((summary) => live && setInvite({ token, summary }))
+      .catch(() => live && setInvite({ token, summary: { state: 'invalid' } }));
+    return () => {
+      live = false;
+    };
+  }, [token]);
+
+  const summary = invite && invite.token === token ? invite.summary : null;
+  const valid =
+    token !== null &&
+    summary?.state === 'pending' &&
+    venueId !== null &&
+    summary.venueId === venueId;
+
+  return valid
+    ? {
+        onClaim: () => setOpen(true),
+        form: open ? (
+          <ClaimForm
+            token={token}
+            venueName={summary.venueName ?? ''}
+            emailHint={summary.emailHint}
+            onBack={() => setOpen(false)}
+          />
+        ) : null,
+      }
+    : null;
 }

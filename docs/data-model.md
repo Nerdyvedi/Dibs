@@ -175,6 +175,98 @@ Append-only. Participants can read and add; no one can edit or delete. Keeping
 an agreement about a date and a price immutable matters more here than letting
 someone tidy up a typo.
 
+## Venue owner onboarding
+
+The ten discovery listings ship in the bundle (`src/data/venues.json`), all
+unclaimed. An owner claims one by private invitation; from then on the listing
+organisers see is the owner's, kept in Firestore and laid over the bundled one
+(`applyListing` in `src/lib/listing-model.ts`).
+
+The flow, and where each check lives:
+
+1. The team creates an invitation at `/team/invitations` for one unclaimed
+   space and one email address (`createInvitation`, admin claim required).
+2. The owner opens `/invite/{token}`, then the space's own listing
+   (`/?venue={id}&invite={token}`), which shows **Claim this space** only when
+   the server confirms the invitation is live and for that venue.
+3. They enter their address. `sendClaimVerification` refuses any address but
+   the invited one, then emails a Firebase email sign-in link (one-time,
+   expiring) through Resend. Opening it signs in to the existing account for
+   that address or creates one.
+4. The link returns to `/invite/{token}?step=complete`, which calls
+   `claimSpace`. In one transaction it checks the invitation, that the
+   account's **verified** email is the invited one and that nobody owns the
+   space, then creates the listing, marks the invitation redeemed, and queues
+   the welcome notification and email. Retrying as the same account returns
+   the same result and writes nothing.
+5. The owner lands in hosting mode on My Listings, and edits through
+   `updateListing`, which checks ownership on every save.
+
+Switching to hosting mode grants nothing: claiming needs a live invitation and
+a verified address, and editing needs ownership of the listing.
+
+The rules live in `functions/onboarding.js` (tested by
+`functions/onboarding.test.js`); `functions/index.js` wraps them as callables.
+
+### `invitations/{inviteId}`
+
+The id is a hash of the token, so the id is safe to log and to put in
+analytics, and a claim can read the invitation inside a transaction.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `venueId` | string | Which space |
+| `email` | string | The authorised address, lower case |
+| `token` | string | The secret in the link; kept so the team can copy it again |
+| `status` | `pending \| redeemed \| revoked` | "Expired" is worked out from `expiresAt` |
+| `seed` | map | The listing as Dibs had it when invited; the owner's copy starts from it |
+| `createdAt`, `createdBy`, `expiresAt` | | |
+| `redeemedAt`, `redeemedBy` | | Set by the claim |
+| `revokedAt`, `revokedBy`, `supersededBy`, `replaces` | | Revoking and regenerating |
+
+Team-only to read; written only by the functions.
+
+### `listings/{venueId}`
+
+A claimed space. Public to read; **no client writes at all** — created by
+`claimSpace`, changed by `updateListing`.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `ownerId` | string | Who claimed it; never changes |
+| `inviteId`, `claimedAt`, `updatedAt` | | |
+| `name`, `displayType`, `neighborhood`, `purposeSummary`, `description` | string | |
+| `address`, `capacity`, `phone`, `email`, `website` | string | Empty when the owner clears them |
+| `amenities`, `eventUses` | string[] | |
+| `photos` | map[] | Ordered, cover first: `{ kind: 'reference' }` (the bundled photo) or `{ kind: 'upload', path, url }` |
+| `referenceAvailable` | boolean | Whether the bundled photo may be in the gallery |
+
+Uploads go to Storage at `listings/{ownerUid}/{venueId}/{name}.jpg`. The
+storage rules let only that uid write there; `updateListing` accepts only
+photos under the caller's own folder for that venue, with the bucket's own
+download URL, and deletes files that drop out of the gallery.
+
+### `users/{uid}/notifications/{id}`
+
+The persistent welcome (`welcome`, one per account however many spaces it
+claims). Written by `claimSpace`; the person can read theirs and set
+`dismissedAt`, nothing else.
+
+### `mail/welcome-{uid}`
+
+The welcome email, at most once per account: `pending → sending → sent` (or
+`failed`, retried on the next claim call, up to five attempts). Team-only.
+
+### `analytics_events/{id}`
+
+The onboarding funnel: `invitation_created`, `invitation_viewed`,
+`claim_your_space_clicked`, `space_preview_viewed`, `claim_started`,
+`verification_email_sent`, `email_verified`, `space_claimed`,
+`listing_updated`. Each holds `name`, `at` and ids (`inviteId`, `venueId`,
+`uid`) — never a token, an address or a link. `listing_updated` lists which
+fields changed, not their values. Written by the functions only; team-only to
+read.
+
 ## Indexes
 
 The queries in use are single-field (`spaces` by `city`, then by `category`;

@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { BP, D, DFonts } from '@/constants/discovery';
 import {
@@ -12,7 +12,7 @@ import {
   type Venue,
 } from '@/lib/venues';
 
-import { buttonStyles } from './buttons';
+import { buttonStyles, DButton } from './buttons';
 import { DialogShell } from './dialog-shell';
 import { ExternalLink } from './external-link';
 import { HeartButton } from './heart-button';
@@ -20,14 +20,33 @@ import { ClaimStatus } from './venue-card';
 import { VenuePhoto } from './venue-photo';
 
 /**
+ * Opened from a valid invitation for this venue: the owner previewing the
+ * listing Dibs made for them, with the way to claim it.
+ */
+export type ClaimOffer = {
+  onClaim: () => void;
+  /** The claim form, once started; it replaces the listing in the dialog. */
+  form: React.ReactNode | null;
+};
+
+/**
  * Everything public about one venue, over the page it was opened from.
  *
- * For an unclaimed venue — all of them, today — the contact section is the
- * venue's own public business details. There is no Message button and no
- * claim button: messaging needs a venue that has joined Dibs, and claiming
- * is by private invitation only.
+ * For an unclaimed venue the contact section is the venue's own public
+ * business details. There is no Message button, and the claim button appears
+ * only for someone who arrived through a valid invitation for this venue —
+ * claiming is by private invitation only, never by browsing or by switching
+ * to hosting.
  */
-export function VenueDetail({ venue, onClose }: { venue: Venue | null; onClose: () => void }) {
+export function VenueDetail({
+  venue,
+  onClose,
+  claim,
+}: {
+  venue: Venue | null;
+  onClose: () => void;
+  claim?: ClaimOffer | null;
+}) {
   const { width } = useWindowDimensions();
   const isPhone = width < BP.phone;
 
@@ -37,21 +56,66 @@ export function VenueDetail({ venue, onClose }: { venue: Venue | null; onClose: 
       onClose={onClose}
       accessibilityLabel={venue?.name ?? 'Venue'}
       padded={false}>
-      {venue ? <DetailBody venue={venue} isPhone={isPhone} /> : null}
+      {venue && claim?.form ? (
+        claim.form
+      ) : venue ? (
+        <DetailBody venue={venue} isPhone={isPhone} claim={claim ?? null} />
+      ) : null}
     </DialogShell>
   );
 }
 
-function DetailBody({ venue, isPhone }: { venue: Venue; isPhone: boolean }) {
+function DetailBody({
+  venue,
+  isPhone,
+  claim,
+}: {
+  venue: Venue;
+  isPhone: boolean;
+  claim: ClaimOffer | null;
+}) {
   const email = publicEmail(venue);
   const enquiryUrl = distinctEnquiryUrl(venue);
   const uses = venue.advertised_event_uses;
+  const claimed = isClaimed(venue);
+  const morePhotos = venue.gallery?.slice(1) ?? [];
 
   return (
     <View>
       <VenuePhoto venue={venue} aspectRatio={isPhone ? 1.5 : 1.75} />
 
+      {morePhotos.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          accessibilityLabel="More photos"
+          contentContainerStyle={[styles.gallery, isPhone && styles.galleryPhone]}>
+          {morePhotos.map((image) => (
+            <VenuePhoto
+              key={image.kind === 'upload' ? image.path : 'reference'}
+              venue={venue}
+              image={image}
+              aspectRatio={4 / 3}
+              style={styles.galleryItem}
+            />
+          ))}
+        </ScrollView>
+      ) : null}
+
       <View style={isPhone ? styles.contentPhone : styles.content}>
+        {claim && !claimed ? (
+          <View style={styles.claimBox} role="region" aria-label="Claim this space">
+            <Text role="heading" aria-level={3} style={styles.claimTitle}>
+              Is this your space?
+            </Text>
+            <Text style={styles.claimBody}>
+              We’ve made this listing from public information. Claim it to update the details and
+              photos, and start hearing from event organisers.
+            </Text>
+            <DButton label="Claim this space" onPress={claim.onClaim} style={styles.claimButton} />
+          </View>
+        ) : null}
+
         <View style={styles.heading}>
           <View style={styles.headingText}>
             <Text role="heading" aria-level={2} style={[styles.name, isPhone && styles.namePhone]}>
@@ -83,6 +147,21 @@ function DetailBody({ venue, isPhone }: { venue: Venue; isPhone: boolean }) {
           </View>
         ) : null}
 
+        {venue.amenities && venue.amenities.length > 0 ? (
+          <View style={styles.uses}>
+            <Text role="heading" aria-level={3} style={styles.h3}>
+              What the space offers
+            </Text>
+            <View role="list" style={styles.chips}>
+              {venue.amenities.map((amenity) => (
+                <View key={amenity} role="listitem" style={styles.chip}>
+                  <Text style={styles.chipText}>{amenity}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
         <View style={styles.capacityRow}>
           <Text style={styles.capacityLabel}>Capacity</Text>
           <Text style={styles.capacityValue}>{venue.capacity ?? 'Ask the venue'}</Text>
@@ -92,16 +171,17 @@ function DetailBody({ venue, isPhone }: { venue: Venue; isPhone: boolean }) {
             'We don’t have a reliable capacity figure for this listing.'}
         </Text>
 
-        {isClaimed(venue) ? null : (
-          <View style={styles.contact}>
-            <Text role="heading" aria-level={3} style={styles.contactTitle}>
-              Contact the venue directly
-            </Text>
-            <Text style={styles.contactExplanation}>
-              This venue has not joined Dibs yet. Use its public contact information below to check
-              availability, costs and event requirements.
-            </Text>
+        <View style={styles.contact}>
+          <Text role="heading" aria-level={3} style={styles.contactTitle}>
+            {claimed ? 'Contact the venue' : 'Contact the venue directly'}
+          </Text>
+          <Text style={styles.contactExplanation}>
+            {claimed
+              ? 'This venue manages its own listing on Dibs. Get in touch to check availability, costs and event requirements.'
+              : 'This venue has not joined Dibs yet. Use its public contact information below to check availability, costs and event requirements.'}
+          </Text>
 
+          {venue.address ? (
             <ContactRow label="Address">
               <ExternalLink
                 href={mapsHref(venue.address)}
@@ -109,22 +189,24 @@ function DetailBody({ venue, isPhone }: { venue: Venue; isPhone: boolean }) {
                 <Text style={styles.linkText}>{venue.address}</Text>
               </ExternalLink>
             </ContactRow>
-            {venue.phone ? (
-              <ContactRow label="Phone">
-                <ExternalLink href={telHref(venue.phone)}>
-                  <Text style={styles.linkText}>{venue.phone}</Text>
-                </ExternalLink>
-              </ContactRow>
-            ) : null}
-            {email ? (
-              <ContactRow label="Email">
-                <ExternalLink href={`mailto:${email}`}>
-                  <Text style={styles.linkText}>{email}</Text>
-                </ExternalLink>
-              </ContactRow>
-            ) : null}
+          ) : null}
+          {venue.phone ? (
+            <ContactRow label="Phone">
+              <ExternalLink href={telHref(venue.phone)}>
+                <Text style={styles.linkText}>{venue.phone}</Text>
+              </ExternalLink>
+            </ContactRow>
+          ) : null}
+          {email ? (
+            <ContactRow label="Email">
+              <ExternalLink href={`mailto:${email}`}>
+                <Text style={styles.linkText}>{email}</Text>
+              </ExternalLink>
+            </ContactRow>
+          ) : null}
 
-            <View style={styles.actions}>
+          <View style={styles.actions}>
+            {venue.website ? (
               <ExternalLink
                 href={venue.website}
                 style={[
@@ -137,35 +219,42 @@ function DetailBody({ venue, isPhone }: { venue: Venue; isPhone: boolean }) {
                   Venue website
                 </Text>
               </ExternalLink>
-              {enquiryUrl ? (
-                <ExternalLink
-                  href={enquiryUrl}
+            ) : null}
+            {enquiryUrl ? (
+              <ExternalLink
+                href={enquiryUrl}
+                style={[
+                  buttonStyles.base,
+                  buttonStyles.primary,
+                  styles.action,
+                  isPhone && styles.actionPhone,
+                ]}>
+                <Text
                   style={[
-                    buttonStyles.base,
-                    buttonStyles.primary,
-                    styles.action,
-                    isPhone && styles.actionPhone,
+                    buttonStyles.label,
+                    buttonStyles.labelPrimary,
+                    isPhone && styles.actionLabelPhone,
                   ]}>
-                  <Text
-                    style={[
-                      buttonStyles.label,
-                      buttonStyles.labelPrimary,
-                      isPhone && styles.actionLabelPhone,
-                    ]}>
-                    Event inquiry site
-                  </Text>
-                </ExternalLink>
-              ) : null}
-            </View>
+                  Event inquiry site
+                </Text>
+              </ExternalLink>
+            ) : null}
           </View>
-        )}
+        </View>
 
-        <Text style={styles.sourceLine}>
-          Public information checked {formatCheckedOn(venue.checked_on)} against the{' '}
-          <ExternalInlineLink href={venue.source}>venue website</ExternalInlineLink>. Event
-          arrangements are subject to venue confirmation.
-        </Text>
-        {venue.photo_source && venue.photo_credit ? (
+        {claimed ? (
+          <Text style={styles.sourceLine}>
+            Listing details provided by the venue. Event arrangements are subject to venue
+            confirmation.
+          </Text>
+        ) : (
+          <Text style={styles.sourceLine}>
+            Public information checked {formatCheckedOn(venue.checked_on)} against the{' '}
+            <ExternalInlineLink href={venue.source}>venue website</ExternalInlineLink>. Event
+            arrangements are subject to venue confirmation.
+          </Text>
+        )}
+        {venue.gallery === undefined && venue.photo_source && venue.photo_credit ? (
           <ExternalLink href={venue.photo_source} style={styles.credit}>
             <Text style={styles.creditText}>Reference photograph: {venue.photo_credit}</Text>
           </ExternalLink>
@@ -194,6 +283,43 @@ function ExternalInlineLink({ href, children }: { href: string; children: string
 }
 
 const styles = StyleSheet.create({
+  gallery: {
+    gap: 8,
+    paddingHorizontal: 30,
+    paddingTop: 10,
+  },
+  galleryPhone: {
+    paddingHorizontal: 22,
+  },
+  galleryItem: {
+    width: 132,
+    borderRadius: 8,
+  },
+  claimBox: {
+    marginBottom: 20,
+    padding: 18,
+    borderRadius: 12,
+    backgroundColor: D.favBadgeBg,
+    borderWidth: 1,
+    borderColor: '#ffd9d3',
+  },
+  claimTitle: {
+    fontFamily: DFonts.bold,
+    fontSize: 18,
+    lineHeight: 24,
+    color: D.ink,
+  },
+  claimBody: {
+    marginTop: 6,
+    fontFamily: DFonts.regular,
+    fontSize: 15,
+    lineHeight: 22,
+    color: D.ink,
+  },
+  claimButton: {
+    marginTop: 14,
+    alignSelf: 'flex-start',
+  },
   content: {
     padding: 30,
     paddingTop: 24,

@@ -1,6 +1,6 @@
 import { Stack, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { requestTitle, requestWhen, StatusBadge } from '@/components/concierge-status';
 import { PageNav } from '@/components/page-nav';
@@ -26,8 +26,27 @@ export default function TeamConsoleScreen() {
       <Stack.Screen options={{ title: 'Team console' }} />
       <PageNav />
       <Text variant="display">Concierge requests</Text>
-      <TeamGate>{() => <Queue />}</TeamGate>
+      <TeamGate>
+        {() => (
+          <>
+            <InvitationsLink />
+            <Queue />
+          </>
+        )}
+      </TeamGate>
     </Screen>
+  );
+}
+
+/** The venue-owner invitations tool, beside the concierge queue. */
+function InvitationsLink() {
+  const router = useRouter();
+  return (
+    <Pressable accessibilityRole="link" onPress={() => router.push('/team/invitations')}>
+      <Text variant="bodyStrong" color={Colors.eyebrow}>
+        Venue invitations →
+      </Text>
+    </Pressable>
   );
 }
 

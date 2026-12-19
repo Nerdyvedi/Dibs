@@ -9,12 +9,29 @@ import { defineSecret } from 'firebase-functions/params';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 
 import {
+  analyticsEvent,
+  checkClaimEmail,
+  claimSpace as claimSpaceCore,
+  CLIENT_EVENTS,
+  createInvitation as createInvitationCore,
+  describeInvitation,
+  finishWelcomeEmail,
+  OnboardingError,
+  regenerateInvitation as regenerateInvitationCore,
+  revokeInvitation as revokeInvitationCore,
+  takeWelcomeEmail,
+  updateListing as updateListingCore,
+} from './onboarding.js';
+import { renderClaimVerificationEmail, renderWelcomeEmail } from './onboarding-email.js';
+import {
   checkRateLimit,
   directSignInLink,
+  isAllowedOrigin,
   LIMITS,
   normaliseEmail,
   renderSignInEmail,
   sanitiseContinueUrl,
+  SITE_ORIGIN,
 } from './sign-in-email.js';
 
 initializeApp();
@@ -65,6 +82,13 @@ export const deleteAccount = onCall(
 
     // users/{uid}/avatar.jpg and users/{uid}/events/*.
     await getStorage().bucket(BUCKET).deleteFiles({ prefix: `users/${uid}/` });
+
+    // Spaces they claimed go back to being unclaimed, with the public
+    // information Dibs listed them with, and their welcome email record goes.
+    const owned = await db.collection('listings').where('ownerId', '==', uid).get();
+    await Promise.all(owned.docs.map((listing) => listing.ref.delete()));
+    await db.doc(`mail/welcome-${uid}`).delete();
+    await getStorage().bucket(BUCKET).deleteFiles({ prefix: `listings/${uid}/` });
 
     await getAuth().deleteUser(uid);
     return { deleted: true };
@@ -281,7 +305,7 @@ async function takeRateLimit(email, ip) {
 
 const RESEND_TIMEOUT_MS = 10_000;
 
-async function sendWithResend({ to, subject, html, text }) {
+async function sendWithResend({ to, subject, html, text, label = 'sign-in email' }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RESEND_TIMEOUT_MS);
   try {
@@ -298,7 +322,7 @@ async function sendWithResend({ to, subject, html, text }) {
       // Resend's error names the problem (unverified domain, bad key) and
       // never echoes the message body, so it is safe to log.
       const detail = await response.json().catch(() => ({}));
-      logger.error('sign-in email rejected by Resend', {
+      logger.error(`${label} rejected by Resend`, {
         status: response.status,
         name: detail?.name,
         message: detail?.message,
@@ -307,7 +331,7 @@ async function sendWithResend({ to, subject, html, text }) {
     }
     return true;
   } catch (error) {
-    logger.error('sign-in email could not reach Resend', { name: error?.name });
+    logger.error(`${label} could not reach Resend`, { name: error?.name });
     return false;
   } finally {
     clearTimeout(timer);
@@ -352,4 +376,356 @@ export const sendSignInEmail = onCall(
 
     return { sent: true };
   },
+);
+
+// ——— Venue owner onboarding ————————————————————————————————————
+//
+// The rules live in onboarding.js, apart from Firebase, where they are
+// tested. Here they meet Firestore, Storage, Auth and Resend.
+
+/**
+ * onboarding.js reads and writes through this: a document path in, plain
+ * data out. Dates go in as Date and come back as Timestamp, which
+ * onboarding.js reads with millis().
+ */
+function adminStore(db) {
+  const view = (snapshot) => (snapshot.exists ? snapshot.data() : null);
+  const toQuery = (collection, filters) =>
+    filters.reduce((q, [field, op, value]) => q.where(field, op, value), db.collection(collection));
+  return {
+    async get(path) {
+      return view(await db.doc(path).get());
+    },
+    async update(path, data) {
+      await db.doc(path).update(data);
+    },
+    async set(path, data) {
+      await db.doc(path).set(data);
+    },
+    runTransaction(fn) {
+      return db.runTransaction((tx) =>
+        fn({
+          get: async (path) => view(await tx.get(db.doc(path))),
+          query: async (collection, filters) =>
+            (await tx.get(toQuery(collection, filters))).docs.map((d) => ({ id: d.id, data: d.data() })),
+          set: (path, data) => void tx.set(db.doc(path), data),
+          update: (path, data) => void tx.update(db.doc(path), data),
+        }),
+      );
+    },
+  };
+}
+
+const store = () => adminStore(getFirestore(DATABASE_ID));
+
+/**
+ * Under `npm run emulators` nothing is emailed: the onboarding emails are
+ * written to the emulator log instead, link included, so the whole flow can
+ * be walked through locally. Never true when deployed.
+ */
+const EMULATED = process.env.FUNCTIONS_EMULATOR === 'true';
+
+/** Where Storage download URLs point: the bucket, or the local emulator. */
+const STORAGE_ORIGIN = process.env.FIREBASE_STORAGE_EMULATOR_HOST
+  ? `http://${process.env.FIREBASE_STORAGE_EMULATOR_HOST}`
+  : 'https://firebasestorage.googleapis.com';
+
+async function sendOnboardingEmail(message) {
+  if (EMULATED) {
+    logger.info(`[emulator] ${message.label} to ${message.to}`, { text: message.text });
+    return true;
+  }
+  return sendWithResend(message);
+}
+
+/** HttpsError codes for onboarding.js's reasons. */
+const REASON_CODES = {
+  invalid: 'not-found',
+  revoked: 'failed-precondition',
+  expired: 'failed-precondition',
+  claimed: 'already-exists',
+  'already-invited': 'already-exists',
+  'wrong-email': 'permission-denied',
+  unverified: 'failed-precondition',
+  notOwner: 'permission-denied',
+  noListing: 'not-found',
+  'invalid-input': 'invalid-argument',
+  unauthenticated: 'unauthenticated',
+};
+
+/**
+ * Turns a refusal into an HttpsError the client can show as it is. The
+ * reason travels in `details`, with any per-field problems, so the client can
+ * also act on it. Anything unexpected is logged by name only — never with the
+ * request, which may hold a token — and reported generically.
+ */
+async function onboarding(label, work) {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof OnboardingError) {
+      throw new HttpsError(REASON_CODES[error.reason] ?? 'failed-precondition', error.message, {
+        reason: error.reason,
+        ...(error.fieldErrors ? { fieldErrors: error.fieldErrors } : {}),
+        ...(error.emailHint ? { emailHint: error.emailHint } : {}),
+      });
+    }
+    if (error instanceof HttpsError) throw error;
+    logger.error(`${label} failed`, { name: error?.name, code: error?.code });
+    throw new HttpsError('internal', 'Something went wrong on our side. Try again in a moment.');
+  }
+}
+
+function requireTeam(request) {
+  if (request.auth?.token?.admin !== true) {
+    throw new HttpsError('permission-denied', 'Only the Dibs team can manage invitations.');
+  }
+  return request.auth.uid;
+}
+
+/** Best effort: the funnel must never cost someone their claim. */
+async function recordEvent(path, event) {
+  try {
+    await getFirestore(DATABASE_ID).doc(path).set(event);
+  } catch (error) {
+    logger.warn('analytics event not recorded', { name: event.name, code: error?.code });
+  }
+}
+
+/** The site the request came from, when it is ours; else the live site. */
+function requestOrigin(request) {
+  const origin = request.rawRequest?.headers?.origin;
+  return typeof origin === 'string' && isAllowedOrigin(origin) ? origin : SITE_ORIGIN;
+}
+
+const CALLABLE = { region: 'us-central1', maxInstances: 10 };
+
+/** Team: invite an owner to claim an unclaimed space. */
+export const createInvitation = onCall(CALLABLE, (request) =>
+  onboarding('createInvitation', () =>
+    createInvitationCore(store(), {
+      adminUid: requireTeam(request),
+      venueId: request.data?.venueId,
+      email: request.data?.email,
+      seed: request.data?.seed,
+      expiresInDays: request.data?.expiresInDays,
+      now: new Date(),
+    }),
+  ),
+);
+
+/** Team: withdraw an invitation so its link stops working. */
+export const revokeInvitation = onCall(CALLABLE, (request) =>
+  onboarding('revokeInvitation', async () => {
+    await revokeInvitationCore(store(), {
+      adminUid: requireTeam(request),
+      inviteId: String(request.data?.inviteId ?? ''),
+      now: new Date(),
+    });
+    return { revoked: true };
+  }),
+);
+
+/** Team: replace an invitation's link with a fresh one. */
+export const regenerateInvitation = onCall(CALLABLE, (request) =>
+  onboarding('regenerateInvitation', () =>
+    regenerateInvitationCore(store(), {
+      adminUid: requireTeam(request),
+      inviteId: String(request.data?.inviteId ?? ''),
+      email: request.data?.email,
+      expiresInDays: request.data?.expiresInDays,
+      now: new Date(),
+    }),
+  ),
+);
+
+/**
+ * Anyone holding the link: which space it is for and whether it still works.
+ * Records the view — the invitation page or the listing it leads to — against
+ * the invitation's id, never its token.
+ */
+export const getInvitation = onCall(CALLABLE, (request) =>
+  onboarding('getInvitation', async () => {
+    const result = await describeInvitation(store(), {
+      token: request.data?.token,
+      uid: request.auth?.uid,
+      now: new Date(),
+    });
+    const view =
+      request.data?.context === 'preview' ? 'space_preview_viewed' : 'invitation_viewed';
+    if (result.inviteId) {
+      await recordEvent(
+        `analytics_events/${view}-${result.inviteId}-${Date.now()}`,
+        analyticsEvent(view, new Date(), {
+          inviteId: result.inviteId,
+          venueId: result.venueId,
+          uid: request.auth?.uid,
+          props: { state: result.state },
+        }),
+      );
+    }
+    return result;
+  }),
+);
+
+/** The two funnel steps only a browser sees: a button pressed, a dialog opened. */
+export const trackInvitation = onCall(CALLABLE, (request) =>
+  onboarding('trackInvitation', async () => {
+    const name = request.data?.event;
+    if (!CLIENT_EVENTS.includes(name)) {
+      throw new HttpsError('invalid-argument', 'Unknown event.');
+    }
+    const result = await describeInvitation(store(), {
+      token: request.data?.token,
+      uid: request.auth?.uid,
+      now: new Date(),
+    });
+    if (result.inviteId) {
+      await recordEvent(
+        `analytics_events/${name}-${result.inviteId}-${Date.now()}`,
+        analyticsEvent(name, new Date(), {
+          inviteId: result.inviteId,
+          venueId: result.venueId,
+          uid: request.auth?.uid,
+        }),
+      );
+    }
+    return { recorded: Boolean(result.inviteId) };
+  }),
+);
+
+/**
+ * Emails the invited owner a one-time link that proves they hold the invited
+ * address. Refused — before anything is sent — for a dead invitation or any
+ * other address. The link is an ordinary Firebase email sign-in link, so
+ * opening it signs in to the existing account for that address or creates
+ * one; it is single-use and expires, and Firebase checks both.
+ */
+export const sendClaimVerification = onCall(
+  { ...CALLABLE, secrets: [RESEND_API_KEY] },
+  (request) =>
+    onboarding('sendClaimVerification', async () => {
+      const token = request.data?.token;
+      const claim = await checkClaimEmail(store(), {
+        token,
+        email: request.data?.email,
+        now: new Date(),
+      });
+
+      // Back to this invitation, to finish the claim, on the site that asked.
+      const continueUrl = sanitiseContinueUrl(
+        `${requestOrigin(request)}/auth/finish?returnTo=${encodeURIComponent(
+          `/invite/${token}?step=complete`,
+        )}`,
+      );
+      if (!continueUrl) {
+        throw new HttpsError('permission-denied', 'This site isn’t authorised for sign-in.');
+      }
+
+      if (!(await takeRateLimit(claim.email, clientIp(request.rawRequest)))) {
+        throw new HttpsError(
+          'resource-exhausted',
+          'We’ve sent several links already. Wait a few minutes, then try again.',
+        );
+      }
+
+      let generated;
+      try {
+        generated = await getAuth().generateSignInWithEmailLink(claim.email, {
+          url: continueUrl,
+          handleCodeInApp: true,
+        });
+      } catch (error) {
+        logger.error('could not generate a claim link', { code: error?.code });
+        throw new HttpsError('internal', 'Couldn’t create a verification link. Try again.');
+      }
+
+      const message = renderClaimVerificationEmail({
+        link: directSignInLink(generated, continueUrl),
+        email: claim.email,
+        venueName: claim.venueName,
+      });
+      if (
+        !(await sendOnboardingEmail({ to: claim.email, ...message, label: 'claim verification email' }))
+      ) {
+        throw new HttpsError(
+          'unavailable',
+          'We couldn’t send the email just now. Check the address and try again in a moment.',
+        );
+      }
+
+      await recordEvent(
+        `analytics_events/verification_email_sent-${claim.inviteId}-${Date.now()}`,
+        analyticsEvent('verification_email_sent', new Date(), {
+          inviteId: claim.inviteId,
+          venueId: claim.venueId,
+          uid: request.auth?.uid,
+        }),
+      );
+      return { sent: true };
+    }),
+);
+
+/**
+ * Claims the space for the signed-in account, once it has proved it holds
+ * the invited address (the verified email on its ID token). Then sends the
+ * welcome email, at most once per account however often this is retried.
+ */
+export const claimSpace = onCall(
+  { ...CALLABLE, secrets: [RESEND_API_KEY] },
+  (request) =>
+    onboarding('claimSpace', async () => {
+      const uid = request.auth?.uid;
+      const db = store();
+      const result = await claimSpaceCore(db, {
+        token: request.data?.token,
+        uid,
+        email: request.auth?.token?.email,
+        emailVerified: request.auth?.token?.email_verified === true,
+        now: new Date(),
+      });
+
+      let welcomeEmail = 'skipped';
+      const mail = await takeWelcomeEmail(db, { uid, now: new Date() });
+      if (mail) {
+        const sent = await sendOnboardingEmail({
+          to: mail.to,
+          ...renderWelcomeEmail({ origin: requestOrigin(request) }),
+          label: 'welcome email',
+        });
+        await finishWelcomeEmail(db, { uid, sent, now: new Date() });
+        welcomeEmail = sent ? 'sent' : 'failed';
+      }
+
+      return { ...result, welcomeEmail };
+    }),
+);
+
+/**
+ * An owner's edits to their own listing. Every write goes through here, so
+ * ownership is checked by the server on every save; the rules refuse direct
+ * client writes to listings outright. Photos that drop out of the gallery are
+ * deleted from Storage afterwards.
+ */
+export const updateListing = onCall(CALLABLE, (request) =>
+  onboarding('updateListing', async () => {
+    const result = await updateListingCore(store(), {
+      uid: request.auth?.uid,
+      venueId: request.data?.venueId,
+      changes: request.data?.changes,
+      bucket: BUCKET,
+      storageOrigin: STORAGE_ORIGIN,
+      now: new Date(),
+    });
+    await Promise.all(
+      result.removed.map((path) =>
+        getStorage()
+          .bucket(BUCKET)
+          .file(path)
+          .delete({ ignoreNotFound: true })
+          .catch((error) => logger.warn('could not delete a removed photo', { code: error?.code })),
+      ),
+    );
+    return { changed: result.changed };
+  }),
 );

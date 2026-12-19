@@ -4,32 +4,48 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 
 import { D, DFonts } from '@/constants/discovery';
 import { venuePhoto } from '@/data/venues';
-import type { Venue } from '@/lib/venues';
+import { coverImage } from '@/lib/listing-model';
+import type { Venue, VenueImage } from '@/lib/venues';
 
 const MARK = require('@/assets/brand/dibs-mark.webp');
 
+/** The image to load for one gallery entry, if there is one. */
+export function imageSource(venueId: string, image: VenueImage | null) {
+  if (!image) return undefined;
+  return image.kind === 'upload' ? { uri: image.url } : venuePhoto(venueId);
+}
+
 /**
- * The venue's own supplied photograph, cropped to fill the frame without
- * stretching. If it is missing or fails to load, a neutral placeholder takes
- * its place — never a photo of somewhere else.
+ * The venue's cover photograph — its owner's, once claimed, else the one
+ * supplied with the listing — cropped to fill the frame without stretching.
+ * If it is missing or fails to load, a neutral placeholder takes its place —
+ * never a photo of somewhere else.
  */
 export function VenuePhoto({
   venue,
   aspectRatio,
   style,
   zoom = false,
+  image,
 }: {
-  venue: Pick<Venue, 'id' | 'name'>;
+  venue: Pick<Venue, 'id' | 'name' | 'gallery'>;
   aspectRatio: number;
   style?: StyleProp<ViewStyle>;
   /** A slight enlargement, for the card's hover state. */
   zoom?: boolean;
+  /** A particular gallery photo rather than the cover. */
+  image?: VenueImage | null;
 }) {
-  const source = venuePhoto(venue.id);
-  const [failed, setFailed] = useState(false);
+  const shown = image === undefined ? coverImage(venue) : image;
+  const source = imageSource(venue.id, shown);
+  // Remembered per photo, so a new cover gets its own chance to load.
+  const key = shown?.kind === 'upload' ? shown.url : `${venue.id}:reference`;
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const failed = failedKey === key;
   // Passed as both: expo-image's web build only copies accessibilityLabel
   // onto the <img> alt for a loaded image.
-  const description = `${venue.name} — reference photograph`;
+  const description =
+    shown?.kind === 'upload' ? `${venue.name} — photograph` : `${venue.name} — reference photograph`;
   const showPhoto = Boolean(source) && !failed;
 
   return (
@@ -41,7 +57,7 @@ export function VenuePhoto({
           accessibilityLabel={description}
           contentFit="cover"
           transition={120}
-          onError={() => setFailed(true)}
+          onError={() => setFailedKey(key)}
           style={[StyleSheet.absoluteFill, zoom && styles.zoom]}
         />
       ) : (

@@ -131,6 +131,8 @@ function RootNavigator() {
       <Stack.Screen name="sign-in" options={{ headerShown: false }} />
       {/* Where an emailed sign-in link lands. Public by necessity. */}
       <Stack.Screen name="auth/finish" options={{ headerShown: false }} />
+      {/* A venue owner's invitation. Public: it is how they first arrive. */}
+      <Stack.Screen name="invite/[token]" options={{ headerShown: false }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       {/* Hosting mode: same account, its own header. Guards its private pages. */}
       <Stack.Screen name="hosting" options={{ headerShown: false }} />
@@ -147,6 +149,7 @@ function RootNavigator() {
       <Stack.Screen name="concierge/[id]" options={{ title: 'Your request' }} />
       <Stack.Screen name="team/index" options={{ title: 'Team console' }} />
       <Stack.Screen name="team/[id]" options={{ title: 'Request' }} />
+      <Stack.Screen name="team/invitations" options={{ title: 'Venue invitations' }} />
       <Stack.Screen name="refer" options={{ title: 'Refer a venue' }} />
       {/*
         Its own space, with no tab bar: a flow you finish or leave. Public,

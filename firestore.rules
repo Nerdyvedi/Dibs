@@ -54,6 +54,52 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['savedAt'])
           && request.resource.data.savedAt == request.time;
       }
+
+      // Messages from Dibs to this person, such as the welcome after claiming
+      // a space. Written only by the claimSpace function, so a notification
+      // cannot be forged; the person may read theirs and dismiss them.
+      match /notifications/{notificationId} {
+        allow read: if signedIn() && uid() == userId;
+        allow update: if signedIn() && uid() == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dismissedAt'])
+          && request.resource.data.dismissedAt == request.time;
+        allow create, delete: if false;
+      }
+    }
+
+    // A claimed space, as its owner keeps it. Public, like the listing it
+    // replaces: organisers read it to see what the owner says.
+    //
+    // No client writes at all. Claiming happens in the claimSpace function,
+    // which checks the invitation and the verified email in one transaction;
+    // edits go through updateListing, which checks ownership on every save.
+    // A client that could write here directly could claim a space by creating
+    // the document, which is the one thing this flow exists to prevent.
+    match /listings/{venueId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Invitations to claim a space. Each holds the secret token in its link,
+    // so only the team may read them, and only the onboarding functions
+    // write them.
+    match /invitations/{inviteId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // The onboarding funnel, recorded by the functions. Ids only; never a
+    // token or an address. The team reads it.
+    match /analytics_events/{eventId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Outgoing email records (the welcome email), so a retry never sends
+    // twice. Hold addresses, so the team only, and written by functions.
+    match /mail/{mailId} {
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     // Space listings. Public: a café's listing is advertising, and a link into

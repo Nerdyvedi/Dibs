@@ -47,7 +47,23 @@ export type Venue = {
   publication_status: string;
   checked_on: string;
   audit_notes: string;
+
+  // Present only once an owner has claimed the venue and its listing is
+  // theirs; see applyListing in listing-model.ts. Never in venues.json.
+
+  /**
+   * The owner's gallery, cover first. Absent means the bundled reference
+   * photo; empty means the owner has removed every photo.
+   */
+  gallery?: VenueImage[];
+  /** What the space offers, in the owner's words. */
+  amenities?: string[];
+  /** uid of the account that claimed it. */
+  owner_id?: string;
 };
+
+/** A listing photo: the bundled reference photograph, or an uploaded one. */
+export type VenueImage = { kind: 'reference' } | { kind: 'upload'; url: string; path: string };
 
 export type VenueCatalogue = {
   market: string;
