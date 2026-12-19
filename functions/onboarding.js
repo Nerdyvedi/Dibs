@@ -261,15 +261,34 @@ export function sanitiseListingFields(input, { partial = false } = {}) {
  */
 export function sanitisePhotos(
   raw,
-  { uid, venueId, bucket, referenceAvailable, storageOrigin = 'https://firebasestorage.googleapis.com' },
+  {
+    uid,
+    venueId,
+    bucket,
+    referenceAvailable,
+    storageOrigin = 'https://firebasestorage.googleapis.com',
+    inherited = [],
+  },
 ) {
   if (!Array.isArray(raw)) throw new OnboardingError('invalid-input', 'Photos must be a list.');
   if (raw.length > MAX_PHOTOS) {
     throw new OnboardingError('invalid-input', `A listing can have up to ${MAX_PHOTOS} photos.`);
   }
   const prefix = `listings/${uid}/${venueId}/`;
+  // The team's photos the listing started with (see teamGallery): the owner
+  // may keep, reorder or drop them, exactly as they are, but never add one.
+  const kept = new Map(
+    inherited
+      .filter((p) => p?.kind === 'upload' && p.path?.startsWith(teamPhotoPrefix(venueId)))
+      .map((p) => [p.path, p.url]),
+  );
   const seen = new Set();
   const photos = raw.map((entry) => {
+    if (entry?.kind === 'upload' && kept.has(entry.path) && kept.get(entry.path) === entry.url) {
+      if (seen.has(entry.path)) throw new OnboardingError('invalid-input', 'A photo appears twice.');
+      seen.add(entry.path);
+      return { kind: 'upload', path: entry.path, url: entry.url };
+    }
     if (entry?.kind === 'reference') {
       if (!referenceAvailable) {
         throw new OnboardingError('invalid-input', 'That photo isn’t available for this listing.');
@@ -310,7 +329,50 @@ export function sanitisePhotos(
 /** Upload paths in `before` that `after` no longer uses. */
 export function removedUploads(before, after) {
   const kept = new Set((after ?? []).filter((p) => p.kind === 'upload').map((p) => p.path));
-  return (before ?? []).filter((p) => p?.kind === 'upload' && !kept.has(p.path)).map((p) => p.path);
+  return (
+    (before ?? [])
+      .filter((p) => p?.kind === 'upload' && !kept.has(p.path))
+      .map((p) => p.path)
+      // Only the owner's own files. A team photo the owner drops stays in
+      // Storage: the venue's record in the admin portal still shows it.
+      .filter((path) => path.startsWith('listings/'))
+  );
+}
+
+/** Where the Dibs team's photos of a venue are stored (admin.js uploads them). */
+export function teamPhotoPrefix(venueId) {
+  return `venue-photos/${venueId}/`;
+}
+
+/**
+ * The gallery a claimed listing starts with when the team keeps a record of
+ * the venue (venues/{venueId}): the photos the invitation page and the public
+ * listing were already showing, so claiming never takes them away. Null when
+ * there is no record gallery, and the invitation's seed decides instead.
+ */
+export function teamGallery(record, venueId) {
+  if (!Array.isArray(record?.photos)) return null;
+  const prefix = teamPhotoPrefix(venueId);
+  const seen = new Set();
+  const photos = [];
+  for (const entry of record.photos) {
+    const key = entry?.kind === 'reference' ? 'reference' : entry?.path;
+    if (!key || seen.has(key)) continue;
+    if (entry.kind === 'reference') {
+      photos.push({ kind: 'reference' });
+    } else if (
+      entry.kind === 'upload' &&
+      typeof entry.path === 'string' &&
+      entry.path.startsWith(prefix) &&
+      typeof entry.url === 'string'
+    ) {
+      photos.push({ kind: 'upload', path: entry.path, url: entry.url });
+    } else {
+      continue;
+    }
+    seen.add(key);
+  }
+  return photos.slice(0, MAX_PHOTOS);
 }
 
 // ——— Analytics ————————————————————————————————————————————————
@@ -565,6 +627,7 @@ export async function claimSpace(store, { token, uid, email, emailVerified, now 
     // Every read first: Firestore transactions require it.
     const invite = await tx.get(invitePath(inviteId));
     const listing = invite ? await tx.get(listingPath(invite.venueId)) : null;
+    const record = invite ? await tx.get(`venues/${invite.venueId}`) : null;
     const notification = await tx.get(`users/${uid}/notifications/welcome`);
     const mail = await tx.get(`mail/welcome-${uid}`);
 
@@ -581,6 +644,8 @@ export async function claimSpace(store, { token, uid, email, emailVerified, now 
     const venueId = invite.venueId;
     if (!listing) {
       const { hasReferencePhoto, ...fields } = invite.seed ?? {};
+      const photos =
+        teamGallery(record, venueId) ?? (hasReferencePhoto ? [{ kind: 'reference' }] : []);
       tx.set(listingPath(venueId), {
         ...fields,
         venueId,
@@ -588,8 +653,9 @@ export async function claimSpace(store, { token, uid, email, emailVerified, now 
         inviteId,
         claimedAt: now,
         updatedAt: now,
-        referenceAvailable: Boolean(hasReferencePhoto),
-        photos: hasReferencePhoto ? [{ kind: 'reference' }] : [],
+        referenceAvailable:
+          Boolean(hasReferencePhoto) || photos.some((photo) => photo.kind === 'reference'),
+        photos,
       });
     }
 
@@ -702,6 +768,7 @@ export async function updateListing(store, { uid, venueId, changes, bucket, stor
         bucket,
         storageOrigin,
         referenceAvailable: Boolean(listing.referenceAvailable),
+        inherited: listing.photos ?? [],
       });
       removed = removedUploads(listing.photos, update.photos);
     }

@@ -116,6 +116,8 @@ export default function FinishSignInScreen() {
       <Head>
         <title>Signing in — Dibs</title>
         <meta name="robots" content="noindex" />
+        {/* The address holds the one-time code and, for a claim, the invitation token. */}
+        <meta name="referrer" content="no-referrer" />
       </Head>
 
       {status.kind === 'working' ? (

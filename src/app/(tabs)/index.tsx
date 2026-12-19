@@ -68,6 +68,11 @@ export default function ExploreScreen() {
           name="description"
           content="Find a venue for your next event in Philadelphia. Discover real spaces, save favourites and contact venues."
         />
+        {/* In invitation mode the address holds the token: send it nowhere,
+            and keep the page out of search results. Direct children only:
+            Head ignores tags inside a fragment. */}
+        {params.invite ? <meta name="referrer" content="no-referrer" /> : null}
+        {params.invite ? <meta name="robots" content="noindex" /> : null}
       </Head>
 
       <DiscoveryPage ref={scroller}>
