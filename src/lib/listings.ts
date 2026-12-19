@@ -13,6 +13,7 @@ import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { getDb, getStorageInstance } from '@/lib/firebase';
 import { toListing, type Listing } from '@/lib/listing-model';
 import { compressPhoto } from '@/lib/photos';
+import { toVenueRecord, type VenueRecord } from '@/lib/venue-records';
 import type { VenueImage } from '@/lib/venues';
 
 /**
@@ -29,6 +30,18 @@ export function watchListings(
   return onSnapshot(
     collection(getDb(), 'listings'),
     (snapshot) => onChange(snapshot.docs.map((d) => toListing(d.id, d.data()))),
+    onError,
+  );
+}
+
+/** The Dibs team's venue records: public, and written only by the admin portal. */
+export function watchVenueRecords(
+  onChange: (records: VenueRecord[]) => void,
+  onError: (error: Error) => void,
+): () => void {
+  return onSnapshot(
+    collection(getDb(), 'venues'),
+    (snapshot) => onChange(snapshot.docs.map((d) => toVenueRecord(d.id, d.data()))),
     onError,
   );
 }

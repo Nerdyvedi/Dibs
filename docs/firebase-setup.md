@@ -182,6 +182,46 @@ email, and its rules ship with the others. Two things to know:
 - To give someone the team tool at `/team/invitations`, grant them team
   access as for the concierge console.
 
+### The admin portal (admin.godibz.com)
+
+An internal portal at `/admin` in the same build (`src/app/admin`), linked
+from nowhere on the public site. Every screen talks to one callable,
+`adminApi` (`functions/index.js`, rules in `functions/admin.js`), which checks
+the caller's **verified** email against an allowlist on every request before
+it reads anything. Frontend hiding decides nothing; neither does the `admin`
+custom claim the team tool uses.
+
+Before the first deploy that includes it, once:
+
+1. **The allowlist.** At most two addresses, comma-separated. More than two,
+   or none, closes the portal to everyone.
+
+   ```bash
+   npx firebase-tools functions:secrets:set ADMIN_EMAILS
+   ```
+
+   The functions deploy fails while this secret is missing, so set it before
+   merging. Changing the list is the same command; redeploy functions after.
+2. **The address.** Hosting → the `dibs-80a24` site → *Add custom domain* →
+   `admin.godibz.com`, and add the DNS records it asks for. It serves the same
+   build; on that host the app opens `/admin`, and invitation links it makes
+   point at `godibz.com`.
+3. **Sign-in.** Authentication → Settings → Authorized domains → add
+   `admin.godibz.com`. (`functions/sign-in-email.js` already allows it as a
+   continue URL.)
+
+Signing in is the existing passwordless email link. Anyone can receive one —
+that is the public sign-in — but only an allowlisted, verified address gets
+anything from `adminApi`. Suspending an account disables it in Auth and
+revokes its refresh tokens; admins cannot be suspended from the portal.
+
+Locally, the Functions emulator reads the allowlist from
+`functions/.secret.local` (git-ignored):
+
+```
+ADMIN_EMAILS=admin@dibs.test,second@dibs.test
+```
+
 ## 4. Create the Firestore database
 
 **Firestore Database → Create database**. Choose a region close to your users

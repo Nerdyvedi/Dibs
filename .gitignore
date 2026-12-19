@@ -44,3 +44,6 @@ example
 
 # Firebase emulator logs
 *-debug.log
+
+# Emulator-only secrets (ADMIN_EMAILS for the admin portal); see docs/firebase-setup.md
+functions/.secret.local

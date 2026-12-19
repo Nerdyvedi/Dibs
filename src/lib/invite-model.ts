@@ -29,6 +29,7 @@ export type FailureReason =
   | 'noListing'
   | 'invalid-input'
   | 'unauthenticated'
+  | 'forbidden'
   | 'rate-limited'
   | 'unavailable'
   | 'unknown';
