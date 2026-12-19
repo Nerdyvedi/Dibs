@@ -6,24 +6,28 @@ import { mergeListings, type Listing } from '@/lib/listing-model';
 import {
   watchListing,
   watchListings,
+  watchVenueRecords,
   watchMyListings,
   watchInvitations,
   watchNotifications,
   type Invitation,
   type PortalNotification,
 } from '@/lib/listings';
+import { mergeCatalogue, type VenueRecord } from '@/lib/venue-records';
 import type { Venue } from '@/lib/venues';
 
 import { useSubscription, type Subscription } from './use-subscription';
 
 const NO_LISTINGS: Listing[] = [];
+const NO_RECORDS: VenueRecord[] = [];
 const NO_NOTIFICATIONS: PortalNotification[] = [];
 
 /**
- * Every venue as organisers should see it: the bundled research listings,
- * with each claimed one replaced by what its owner has written. Until the
- * claimed listings arrive — or if they never do — the bundled ones show, so
- * browsing never waits on the network.
+ * Every venue as organisers should see it: the bundled research listings
+ * with the Dibs team's records laid over them (corrections, new venues,
+ * archived ones taken off), then each claimed one replaced by what its owner
+ * has written. Until those arrive — or if they never do — the bundled ones
+ * show, so browsing never waits on the network.
  */
 export function useVenues(): Venue[] {
   const subscribe = useCallback(
@@ -36,7 +40,20 @@ export function useVenues(): Venue[] {
     [],
     NO_LISTINGS,
   );
-  return useMemo(() => mergeListings(VENUES, listings), [listings]);
+  const subscribeRecords = useCallback(
+    (onChange: (records: VenueRecord[]) => void, onError: (error: Error) => void) =>
+      watchVenueRecords(onChange, onError),
+    [],
+  );
+  const { data: records } = useSubscription(
+    isFirebaseConfigured ? subscribeRecords : null,
+    [],
+    NO_RECORDS,
+  );
+  return useMemo(
+    () => mergeListings(mergeCatalogue(VENUES, records), listings),
+    [records, listings],
+  );
 }
 
 /** The listings this account owns. */

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
@@ -16,16 +16,36 @@ import {
   createInvitation as createInvitationCore,
   describeInvitation,
   finishWelcomeEmail,
+  millis,
   OnboardingError,
   regenerateInvitation as regenerateInvitationCore,
   revokeInvitation as revokeInvitationCore,
   takeWelcomeEmail,
   updateListing as updateListingCore,
 } from './onboarding.js';
+import {
+  accountRows,
+  assertSuspendable,
+  auditEntry,
+  auditRow,
+  authoriseAdmin,
+  checkPhotoBytes,
+  conciergeEnquiryRow,
+  eventRow,
+  invitationRow,
+  overviewCounts,
+  parseAdminEmails,
+  saveVenue,
+  setVenueArchived,
+  threadEnquiryRow,
+  venuePhotoPrefix,
+  venueRecordRow,
+} from './admin.js';
 import { renderClaimVerificationEmail, renderWelcomeEmail } from './onboarding-email.js';
 import {
   checkRateLimit,
   directSignInLink,
+  ADMIN_ORIGIN,
   isAllowedOrigin,
   LIMITS,
   normaliseEmail,
@@ -396,6 +416,9 @@ function adminStore(db) {
     async get(path) {
       return view(await db.doc(path).get());
     },
+    async list(collection) {
+      return (await db.collection(collection).get()).docs.map((d) => ({ id: d.id, data: d.data() }));
+    },
     async update(path, data) {
       await db.doc(path).update(data);
     },
@@ -451,6 +474,7 @@ const REASON_CODES = {
   noListing: 'not-found',
   'invalid-input': 'invalid-argument',
   unauthenticated: 'unauthenticated',
+  forbidden: 'permission-denied',
 };
 
 /**
@@ -727,5 +751,379 @@ export const updateListing = onCall(CALLABLE, (request) =>
       ),
     );
     return { changed: result.changed };
+  }),
+);
+
+// ——— The admin portal ————————————————————————————————————————
+//
+// admin.godibz.com. One callable, so there is one door: every request is
+// checked against the allowlist before anything else is read, whichever
+// action it asks for. The rules in admin.js are tested apart from Firebase;
+// invitations go through the same onboarding.js transactions as the team
+// tool, and are consumed only by claimSpace, after a successful claim.
+
+/**
+ * The two addresses that may use the portal, comma-separated. A secret rather
+ * than a file in the repo, so no account is named in source control:
+ *
+ *   firebase functions:secrets:set ADMIN_EMAILS
+ *
+ * Empty, malformed or more than two addresses lets nobody in.
+ */
+const ADMIN_EMAILS = defineSecret('ADMIN_EMAILS');
+
+function adminAllowlist() {
+  const allowlist = parseAdminEmails(ADMIN_EMAILS.value());
+  if (!allowlist) logger.error('ADMIN_EMAILS is missing or invalid; the admin portal is closed');
+  return allowlist;
+}
+
+/**
+ * Where invitation links point: the public site the owner will use. From the
+ * admin portal that is godibz.com; locally and on previews it is the site
+ * that asked, so a link made there can be opened there.
+ */
+function publicOrigin(request) {
+  const origin = requestOrigin(request);
+  return origin === ADMIN_ORIGIN ? SITE_ORIGIN : origin;
+}
+
+function invitationLink(origin, token) {
+  return `${origin.replace(/\/$/, '')}/invite/${token}`;
+}
+
+async function listAllUsers() {
+  const users = [];
+  let pageToken;
+  do {
+    const page = await getAuth().listUsers(1000, pageToken);
+    users.push(...page.users);
+    pageToken = page.pageToken;
+  } while (pageToken);
+  return users;
+}
+
+/** Email addresses for these uids, 100 at a time as Auth allows. */
+async function emailsFor(uids) {
+  const unique = [...new Set(uids.filter(Boolean))];
+  const emails = new Map();
+  for (let i = 0; i < unique.length; i += 100) {
+    const { users } = await getAuth().getUsers(unique.slice(i, i + 100).map((uid) => ({ uid })));
+    for (const user of users) emails.set(user.uid, user.email ?? '');
+  }
+  return emails;
+}
+
+const byNewest = (key) => (a, b) => (b[key] ?? 0) - (a[key] ?? 0);
+
+/** Every enquiry: requests to venues and requests to the Dibs team. */
+async function allEnquiries(db) {
+  const [threads, concierge] = await Promise.all([
+    db.list('threads'),
+    db.list('concierge_requests'),
+  ]);
+  return [
+    ...threads.map(({ id, data }) => threadEnquiryRow(id, data)),
+    ...concierge.map(({ id, data }) => conciergeEnquiryRow(id, data)),
+  ].sort(byNewest('updatedAt'));
+}
+
+async function allEvents(db) {
+  return (await db.list('events')).map(({ id, data }) => eventRow(id, data)).sort(byNewest('createdAt'));
+}
+
+/**
+ * Writes the audit entry. After the action, never instead of it: an entry
+ * that failed to write is logged loudly, but the action itself has happened
+ * and must be reported as such.
+ */
+async function audit(entry) {
+  try {
+    await getFirestore(DATABASE_ID).collection('audit_logs').add(auditEntry({ ...entry, now: new Date() }));
+  } catch (error) {
+    logger.error('audit entry not recorded', { action: entry.action, code: error?.code });
+  }
+}
+
+const ADMIN_ACTIONS = {
+  /** Who is signed in; the portal's own check that it may open. */
+  session: ({ admin }) => ({ email: admin.email }),
+
+  async overview({ allowlist }) {
+    const db = store();
+    const firestore = getFirestore(DATABASE_ID);
+    const count = async (name) => (await firestore.collection(name).count().get()).data().count;
+    const [invitations, listings, users, events, threads, concierge] = await Promise.all([
+      db.list('invitations'),
+      db.list('listings'),
+      listAllUsers(),
+      count('events'),
+      count('threads'),
+      count('concierge_requests'),
+    ]);
+    return overviewCounts({
+      invitations,
+      accounts: accountRows(users, listings, allowlist),
+      events,
+      enquiries: threads + concierge,
+      now: new Date(),
+    });
+  },
+
+  /**
+   * The team's venue records, who has claimed what, every invitation, and
+   * how many enquiries and events each venue has. The bundled catalogue
+   * ships with the portal, which lays these over it as the public site does.
+   */
+  async venues() {
+    const db = store();
+    const now = new Date();
+    const [records, listings, invitations, enquiries, events] = await Promise.all([
+      db.list('venues'),
+      db.list('listings'),
+      db.list('invitations'),
+      allEnquiries(db),
+      allEvents(db),
+    ]);
+    const owners = await emailsFor(listings.map(({ data }) => data.ownerId));
+    return {
+      records: records.map(({ id, data }) => venueRecordRow(id, data)),
+      claims: listings
+        .filter(({ data }) => data.ownerId)
+        .map(({ id, data }) => ({
+          venueId: id,
+          ownerId: data.ownerId,
+          ownerEmail: owners.get(data.ownerId) ?? '',
+          claimedAt: millis(data.claimedAt),
+        })),
+      invitations: invitations
+        .map(({ id, data }) => invitationRow(id, data, now, () => null))
+        .sort(byNewest('createdAt')),
+      enquiries: enquiries.filter((row) => row.venueId),
+      events: events.filter((row) => row.venueId),
+    };
+  },
+
+  async saveVenue({ admin, data }) {
+    const result = await saveVenue(store(), {
+      venueId: data.venueId,
+      fields: data.fields,
+      photos: data.photos,
+      bucket: BUCKET,
+      storageOrigin: STORAGE_ORIGIN,
+      now: new Date(),
+    });
+    if (result.created || result.changed.length > 0) {
+      await audit({
+        action: result.created ? 'venue.create' : 'venue.update',
+        admin,
+        target: { type: 'venue', id: result.venueId },
+        summary: `${result.created ? 'Created' : 'Updated'} ${String(data.fields?.name ?? '').trim()}`,
+        details: { fields: result.changed },
+      });
+    }
+    return { venueId: result.venueId, created: result.created };
+  },
+
+  async setVenueArchived({ admin, data }) {
+    const result = await setVenueArchived(store(), {
+      venueId: data.venueId,
+      archived: data.archived === true,
+      now: new Date(),
+    });
+    await audit({
+      action: result.archived ? 'venue.archive' : 'venue.restore',
+      admin,
+      target: { type: 'venue', id: result.venueId },
+      summary: `${result.archived ? 'Archived' : 'Restored'} ${String(data.name ?? result.venueId)}`,
+    });
+    return result;
+  },
+
+  /**
+   * One photo for a venue, as a base64 JPEG the portal has already
+   * compressed. Stored with a download token, so it is readable without
+   * opening the bucket to anyone; it joins the gallery only when the venue
+   * is saved with it.
+   */
+  async uploadVenuePhoto({ admin, data }) {
+    const venueId = String(data.venueId ?? '');
+    if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(venueId)) {
+      throw new HttpsError('invalid-argument', 'Save the venue before adding photos.');
+    }
+    const bytes = Buffer.from(String(data.base64 ?? ''), 'base64');
+    checkPhotoBytes(bytes);
+    const path = `${venuePhotoPrefix(venueId)}${Date.now().toString(36)}-${randomBytes(4).toString('hex')}.jpg`;
+    const downloadToken = randomUUID();
+    await getStorage()
+      .bucket(BUCKET)
+      .file(path)
+      .save(bytes, {
+        contentType: 'image/jpeg',
+        metadata: { metadata: { firebaseStorageDownloadTokens: downloadToken } },
+      });
+    await audit({
+      action: 'venue.photo_upload',
+      admin,
+      target: { type: 'venue', id: venueId },
+      summary: 'Uploaded a photo',
+      details: { path },
+    });
+    return {
+      kind: 'upload',
+      path,
+      url: `${STORAGE_ORIGIN}/v0/b/${BUCKET}/o/${encodeURIComponent(path)}?alt=media&token=${downloadToken}`,
+    };
+  },
+
+  /** Every account, with its profile and how many events and enquiries it has. */
+  async organisers({ allowlist }) {
+    const db = store();
+    const [users, listings, profiles, events, enquiries] = await Promise.all([
+      listAllUsers(),
+      db.list('listings'),
+      db.list('users'),
+      allEvents(db),
+      allEnquiries(db),
+    ]);
+    return { accounts: accountRows(users, listings, allowlist, { profiles, events, enquiries }) };
+  },
+
+  /** One organiser: their profile, their events, and everyone they have asked. */
+  async organiser({ allowlist, data }) {
+    const uid = String(data.uid ?? '');
+    const db = store();
+    let user;
+    try {
+      user = await getAuth().getUser(uid);
+    } catch {
+      throw new HttpsError('not-found', 'No such account.');
+    }
+    const [listings, profile, events, enquiries] = await Promise.all([
+      db.list('listings'),
+      db.get(`users/${uid}`),
+      allEvents(db),
+      allEnquiries(db),
+    ]);
+    const mine = (row) => row.organizerId === uid;
+    const [account] = accountRows([user], listings, allowlist, {
+      profiles: profile ? [{ id: uid, data: profile }] : [],
+      events: events.filter(mine),
+      enquiries: enquiries.filter(mine),
+    });
+    return { account, events: events.filter(mine), enquiries: enquiries.filter(mine) };
+  },
+
+  async setAccountSuspended({ admin, allowlist, data }) {
+    const uid = String(data.uid ?? '');
+    const suspended = data.suspended === true;
+    let target;
+    try {
+      target = await getAuth().getUser(uid);
+    } catch {
+      target = null;
+    }
+    assertSuspendable({ target, admin, allowlist });
+    await getAuth().updateUser(uid, { disabled: suspended });
+    // A suspended account's sessions end at their next token refresh, within
+    // the hour; reactivating leaves them to sign in again.
+    if (suspended) await getAuth().revokeRefreshTokens(uid);
+    await audit({
+      action: suspended ? 'account.suspend' : 'account.reactivate',
+      admin,
+      target: { type: 'account', id: uid },
+      summary: `${suspended ? 'Suspended' : 'Reactivated'} ${target.email ?? uid}`,
+    });
+    return { uid, suspended };
+  },
+
+  async events() {
+    const db = store();
+    const [events, enquiries] = await Promise.all([allEvents(db), allEnquiries(db)]);
+    return { events, enquiries };
+  },
+
+  async invitations({ request }) {
+    const now = new Date();
+    const origin = publicOrigin(request);
+    const invitations = await store().list('invitations');
+    return {
+      invitations: invitations
+        .map(({ id, data }) => invitationRow(id, data, now, (token) => invitationLink(origin, token)))
+        .sort(byNewest('createdAt')),
+    };
+  },
+
+  async createInvitation({ admin, data, request }) {
+    const { inviteId, token } = await createInvitationCore(store(), {
+      adminUid: admin.uid,
+      venueId: data.venueId,
+      email: data.email,
+      seed: data.seed,
+      expiresInDays: data.expiresInDays,
+      now: new Date(),
+    });
+    await audit({
+      action: 'invitation.create',
+      admin,
+      target: { type: 'invitation', id: inviteId },
+      summary: `Invited an owner to claim ${String(data.seed?.name ?? data.venueId)}`,
+      details: { venueId: data.venueId },
+    });
+    return { inviteId, link: invitationLink(publicOrigin(request), token) };
+  },
+
+  async revokeInvitation({ admin, data }) {
+    const inviteId = String(data.inviteId ?? '');
+    await revokeInvitationCore(store(), { adminUid: admin.uid, inviteId, now: new Date() });
+    await audit({
+      action: 'invitation.revoke',
+      admin,
+      target: { type: 'invitation', id: inviteId },
+      summary: 'Revoked an invitation',
+    });
+    return { revoked: true };
+  },
+
+  async regenerateInvitation({ admin, data, request }) {
+    const previous = String(data.inviteId ?? '');
+    const { inviteId, token } = await regenerateInvitationCore(store(), {
+      adminUid: admin.uid,
+      inviteId: previous,
+      email: data.email || undefined,
+      expiresInDays: data.expiresInDays,
+      now: new Date(),
+    });
+    await audit({
+      action: 'invitation.regenerate',
+      admin,
+      target: { type: 'invitation', id: inviteId },
+      summary: 'Regenerated an invitation link',
+      details: { replaces: previous },
+    });
+    return { inviteId, link: invitationLink(publicOrigin(request), token) };
+  },
+
+  async auditLogs() {
+    const snapshot = await getFirestore(DATABASE_ID)
+      .collection('audit_logs')
+      .orderBy('at', 'desc')
+      .limit(500)
+      .get();
+    return { entries: snapshot.docs.map((d) => auditRow(d.id, d.data())) };
+  },
+};
+
+export const adminApi = onCall({ ...CALLABLE, secrets: [ADMIN_EMAILS] }, (request) =>
+  onboarding('adminApi', async () => {
+    // First, before the action is even looked at.
+    const allowlist = adminAllowlist();
+    const admin = authoriseAdmin(request.auth, allowlist);
+
+    const action = request.data?.action;
+    const handler =
+      typeof action === 'string' && Object.hasOwn(ADMIN_ACTIONS, action) ? ADMIN_ACTIONS[action] : null;
+    if (!handler) throw new HttpsError('invalid-argument', 'Unknown admin action.');
+    return handler({ admin, allowlist, data: request.data ?? {}, request });
   }),
 );

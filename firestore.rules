@@ -80,6 +80,25 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Dibs' own record of a venue: one the team created in the admin portal,
+    // or the team's corrections to a bundled research listing. Public, like
+    // the listing it becomes, and holding only what that listing shows.
+    //
+    // No client writes at all, the team included: the adminApi function
+    // checks the admin allowlist on every save, and an admin claim on a token
+    // is not a substitute for that list.
+    match /venues/{venueId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // What the admin portal's two administrators did, and when. Written only
+    // by the adminApi function, read only through it: no client, the team
+    // included, can read, add to or rewrite the record.
+    match /audit_logs/{entryId} {
+      allow read, write: if false;
+    }
+
     // Invitations to claim a space. Each holds the secret token in its link,
     // so only the team may read them, and only the onboarding functions
     // write them.

@@ -267,6 +267,41 @@ The onboarding funnel: `invitation_created`, `invitation_viewed`,
 fields changed, not their values. Written by the functions only; team-only to
 read.
 
+## The admin portal
+
+`/admin`, served at admin.godibz.com. Everything it reads and writes goes
+through the `adminApi` function, which checks the admin allowlist on every
+request; see `docs/firebase-setup.md`. It reuses the collections above —
+`invitations` through the same `onboarding.js` transactions, so an invitation
+is still consumed only by a successful `claimSpace` — and adds two.
+
+### `venues/{venueId}`
+
+Dibs' own record of a venue: one the team created (`origin: 'admin'`), or the
+team's corrections to a bundled listing (`origin: 'catalogue'`). Laid over the
+bundled catalogue field by field (`mergeCatalogue` in
+`src/lib/venue-records.ts`), before owners' listings are laid over that.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `origin` | `admin \| catalogue` | Only `admin` records add a venue |
+| `archived` | boolean | Hidden from the public site; the portal still lists it |
+| the listing fields | | Same names and limits as `listings`; only those the team set |
+| `photos` | map[] | `{ kind: 'reference' }` or `{ kind: 'upload', path, url }`, uploads under `venue-photos/{venueId}/` |
+| `createdAt`, `updatedAt` | timestamp | |
+
+Public to read, holding nothing the listing doesn't show. No client writes,
+the team included.
+
+### `audit_logs/{id}`
+
+One administrative action: `action` (`venue.create`, `venue.update`,
+`venue.archive`, `venue.restore`, `venue.photo_upload`, `invitation.create`,
+`invitation.revoke`, `invitation.regenerate`, `account.suspend`,
+`account.reactivate`), `actorUid`, `actorEmail`, `targetType`, `targetId`,
+`summary`, optional `details` (which fields changed, never their values or a
+link) and `at`. Written by `adminApi` only; closed to every client.
+
 ## Indexes
 
 The queries in use are single-field (`spaces` by `city`, then by `category`;

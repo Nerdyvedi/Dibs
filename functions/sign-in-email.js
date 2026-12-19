@@ -19,12 +19,20 @@ export const LOGO_URL = `${SITE_ORIGIN}/email/dibs-wordmark.png`;
 export const SUBJECT = 'Sign in to Dibs';
 
 /**
+ * The internal admin portal. Unlinked from the site; signing in there is the
+ * same passwordless email link, and what it may do is decided by the admin
+ * allowlist on the server, not by which address it is served from.
+ */
+export const ADMIN_ORIGIN = 'https://admin.godibz.com';
+
+/**
  * Origins a sign-in link may return to. Firebase checks the continue URL
  * against Authorized domains as well; this is the first fence, not the only
  * one, and it means a request can never ask us to mail a link to somewhere
  * else.
  */
 const ALLOWED_ORIGINS = new Set([
+  ADMIN_ORIGIN,
   'https://godibz.com',
   'https://www.godibz.com',
   'https://thespacefix.com',

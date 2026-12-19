@@ -60,6 +60,14 @@ export type Venue = {
   amenities?: string[];
   /** uid of the account that claimed it. */
   owner_id?: string;
+
+  // Present only when the Dibs team keeps a record for the venue; see
+  // venue-records.ts. Never in venues.json.
+
+  /** Taken off the public site by the team; the admin portal still lists it. */
+  archived?: boolean;
+  /** 'admin' for a venue the team created, 'catalogue' for a bundled one. */
+  origin?: 'admin' | 'catalogue';
 };
 
 /** A listing photo: the bundled reference photograph, or an uploaded one. */

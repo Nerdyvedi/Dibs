@@ -68,6 +68,7 @@ beforeEach(async () => {
     });
     await setDoc(doc(db, 'mail', `welcome-${OWNER}`), { to: 'owner@example.com', status: 'sent' });
     await setDoc(doc(db, 'analytics_events', 'e1'), { name: 'space_claimed' });
+    await setDoc(doc(db, 'venues', 'two-locals'), { name: 'Two Locals', origin: 'catalogue' });
   });
 });
 
@@ -100,6 +101,30 @@ describe('listings', () => {
     await assertFails(updateDoc(doc(other(), 'listings', 'two-locals'), { ownerId: OTHER }));
     await assertFails(deleteDoc(doc(owner(), 'listings', 'two-locals')));
     await assertFails(updateDoc(doc(team(), 'listings', 'two-locals'), { ownerId: OTHER }));
+  });
+});
+
+describe('venue records', () => {
+  it('are public to read', async () => {
+    await assertSucceeds(getDoc(doc(anonymous(), 'venues', 'two-locals')));
+    await assertSucceeds(getDocs(collection(anonymous(), 'venues')));
+  });
+
+  it('are written only by the admin portal’s function — not even by the team', async () => {
+    for (const db of [anonymous(), owner(), other(), team()]) {
+      await assertFails(setDoc(doc(db, 'venues', 'new-venue'), { name: 'Made up' }));
+      await assertFails(updateDoc(doc(db, 'venues', 'two-locals'), { name: 'Renamed' }));
+      await assertFails(deleteDoc(doc(db, 'venues', 'two-locals')));
+    }
+  });
+});
+
+describe('the audit log', () => {
+  it('is closed to every client, the team included', async () => {
+    for (const db of [anonymous(), owner(), other(), team()]) {
+      await assertFails(getDocs(collection(db, 'audit_logs')));
+      await assertFails(setDoc(doc(db, 'audit_logs', 'forged'), { action: 'venue.create' }));
+    }
   });
 });
 

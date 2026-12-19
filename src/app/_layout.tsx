@@ -10,7 +10,7 @@ import {
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
 import { useFonts } from 'expo-font';
-import { Redirect, Stack } from 'expo-router';
+import { Redirect, Stack, usePathname } from 'expo-router';
 import Head from 'expo-router/head';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -18,6 +18,7 @@ import { useEffect, useRef } from 'react';
 
 import { Colors, Fonts } from '@/constants/theme';
 import { useUserProfile } from '@/hooks/use-user-profile';
+import { isAdminHost } from '@/lib/admin';
 import { AuthProvider, useAuth } from '@/state/auth';
 import { DiscoveryProvider } from '@/state/discovery';
 import { FavouritesProvider } from '@/state/favourites';
@@ -80,12 +81,16 @@ function App() {
 function RootNavigator() {
   const { user, initializing } = useAuth();
   const { data: profile, loading: loadingProfile } = useUserProfile(user?.uid);
+  const pathname = usePathname();
+  const inAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
 
   // Hosts open the app on the hosting side. Only on the first load of a
-  // session — after that, switching to browsing has to stick.
+  // session — after that, switching to browsing has to stick. Never from the
+  // admin portal, which is its own place.
   const hasLanded = useRef(false);
   const isHost = profile?.role === 'host' || profile?.role === 'both';
-  const shouldLandOnHosting = Boolean(user) && !loadingProfile && isHost && !hasLanded.current;
+  const shouldLandOnHosting =
+    Boolean(user) && !loadingProfile && isHost && !hasLanded.current && !inAdmin;
 
   useEffect(() => {
     if (user && !loadingProfile) {
@@ -106,6 +111,12 @@ function RootNavigator() {
 
   if (initializing) {
     return null;
+  }
+
+  // admin.godibz.com serves the same build as the public site; there it
+  // opens the admin portal. Sign-in links still finish at /auth/finish.
+  if (isAdminHost() && !inAdmin && !pathname.startsWith('/auth/finish')) {
+    return <Redirect href="/admin" />;
   }
 
   if (shouldLandOnHosting) {
@@ -151,6 +162,12 @@ function RootNavigator() {
       <Stack.Screen name="team/[id]" options={{ title: 'Request' }} />
       <Stack.Screen name="team/invitations" options={{ title: 'Venue invitations' }} />
       <Stack.Screen name="refer" options={{ title: 'Refer a venue' }} />
+      {/*
+        The internal admin portal (admin.godibz.com), linked from nowhere on
+        the site. Its own sign-in screen; every request it makes is checked
+        against the admin allowlist by the server.
+      */}
+      <Stack.Screen name="admin" options={{ headerShown: false }} />
       {/*
         Its own space, with no tab bar: a flow you finish or leave. Public,
         because the first screen is the pitch — an account is asked for when
