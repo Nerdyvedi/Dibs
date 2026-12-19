@@ -22,25 +22,118 @@ import { useFavourites } from '@/state/favourites';
 import { AccountAvatar } from './account-avatar';
 import { Wordmark } from './wordmark';
 
+/**
+ * Which half of Dibs the header is serving. One account does both: organising
+ * is finding a venue for an event, hosting is offering your space to one.
+ * The route decides the mode, so a link or a reload always shows the right one.
+ */
+export type SiteMode = 'organising' | 'hosting';
+
 /** Where the person is, for the active marker and the menu's current item. */
-export type DiscoveryPlace = 'explore' | 'favourites' | 'messages' | 'account' | null;
+export type DiscoveryPlace =
+  // Organising
+  | 'explore'
+  | 'favourites'
+  // Hosting
+  | 'events'
+  | 'reservations'
+  | 'spaces'
+  // Both
+  | 'messages'
+  | 'account'
+  | null;
+
+type NavItem = { place: DiscoveryPlace; glyph: string; label: string; href: Href };
+
+const NAV: Record<SiteMode, NavItem[]> = {
+  organising: [{ place: 'explore', glyph: '🏠', label: 'Explore Spaces', href: '/' }],
+  hosting: [
+    { place: 'events', glyph: '🎟️', label: 'Explore Events', href: '/hosting' },
+    {
+      place: 'reservations',
+      glyph: '📅',
+      label: 'My Reservations',
+      href: '/hosting/reservations',
+    },
+  ],
+};
+
+/** Each mode's front page: where the wordmark, and switching into it, lead. */
+const HOME: Record<SiteMode, Href> = { organising: '/', hosting: '/hosting' };
 
 /**
- * The organiser header: wordmark on the left, Explore and Profile on the
- * right. Everything private lives in the Profile menu, which a signed-out
- * visitor sees too. There is no top-level Favourites or Messages link.
+ * Below these widths the centre links move to a row of their own: kept at the
+ * true centre, they would otherwise run into the switch and Profile on the
+ * right. Hosting has two links, so it needs more room.
  */
-export function SiteHeader({ place }: { place: DiscoveryPlace }) {
+const STACK_BELOW: Record<SiteMode, number> = { organising: 820, hosting: 1020 };
+
+/**
+ * The one header for both modes: wordmark on the left, the mode's own pages
+ * in the centre, and on the right a way across to the other mode next to the
+ * Profile menu. Everything private lives in that menu, which a signed-out
+ * visitor sees too. On a phone the centre links drop to a row of their own.
+ */
+export function SiteHeader({
+  mode = 'organising',
+  place,
+}: {
+  mode?: SiteMode;
+  place: DiscoveryPlace;
+}) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { gutter, isPhone } = useDiscoveryLayout();
+  const { gutter, isPhone, width } = useDiscoveryLayout();
   const { resetExplore } = useExploreReset();
+  const stacked = width < STACK_BELOW[mode];
 
-  /** Back to the default browse: all ten venues, no search, top of page. */
-  function goExplore() {
-    resetExplore();
-    router.navigate('/');
+  /** Organising: back to the default browse — all venues, no search, top of page. */
+  function goHome() {
+    if (mode === 'organising') resetExplore();
+    router.navigate(HOME[mode]);
   }
+
+  function goTo(item: NavItem) {
+    if (item.place === 'explore') resetExplore();
+    router.navigate(item.href);
+  }
+
+  /** Same account, same session: only the navigation changes. */
+  function switchMode() {
+    if (mode === 'hosting') resetExplore();
+    router.navigate(HOME[mode === 'hosting' ? 'organising' : 'hosting']);
+  }
+
+  const links = (
+    <View
+      role="navigation"
+      aria-label={mode === 'hosting' ? 'Hosting navigation' : 'Main navigation'}
+      style={[styles.nav, stacked && styles.navStacked]}>
+      {NAV[mode].map((item) => {
+        const active = place === item.place;
+        return (
+          <Pressable
+            key={item.label}
+            accessibilityRole="link"
+            accessibilityLabel={item.label}
+            aria-current={active ? 'page' : undefined}
+            onPress={() => goTo(item)}
+            style={[styles.navLink, stacked && styles.navLinkStacked]}>
+            <Text
+              style={[
+                styles.navText,
+                isPhone && styles.navTextPhone,
+                active && styles.navTextActive,
+              ]}>
+              <Text aria-hidden>{item.glyph} </Text>
+              {item.label}
+            </Text>
+            <View style={[styles.underline, active && styles.underlineActive]} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 
   return (
     <View style={[styles.bar, { paddingTop: insets.top }]}>
@@ -49,38 +142,58 @@ export function SiteHeader({ place }: { place: DiscoveryPlace }) {
           styles.inner,
           { paddingHorizontal: gutter, height: isPhone ? 64 : HEADER_HEIGHT },
         ]}>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="Dibs — Explore"
-          onPress={goExplore}
-          hitSlop={6}>
-          <Wordmark compact={isPhone} />
-        </Pressable>
-
-        <View role="navigation" aria-label="Main navigation" style={styles.nav}>
+        <View style={styles.side}>
           <Pressable
             accessibilityRole="link"
-            aria-current={place === 'explore' ? 'page' : undefined}
-            onPress={goExplore}
-            style={styles.navLink}>
-            <Text style={[styles.navText, place === 'explore' && styles.navTextActive]}>
-              Explore
-            </Text>
-            <View style={[styles.underline, place === 'explore' && styles.underlineActive]} />
+            accessibilityLabel={mode === 'hosting' ? 'Dibs — Explore Events' : 'Dibs — Explore'}
+            onPress={goHome}
+            hitSlop={6}>
+            <Wordmark compact={isPhone} />
           </Pressable>
-          <ProfileMenu place={place} />
+        </View>
+
+        {stacked ? null : links}
+
+        <View style={[styles.side, styles.sideEnd, stacked && styles.sideEndStacked]}>
+          <SwitchButton mode={mode} onPress={switchMode} />
+          <ProfileMenu mode={mode} place={place} />
         </View>
       </View>
+
+      {stacked ? <View style={{ paddingHorizontal: gutter }}>{links}</View> : null}
     </View>
+  );
+}
+
+/** The way across to the other mode, worded as what it does. */
+function SwitchButton({ mode, onPress }: { mode: SiteMode; onPress: () => void }) {
+  const { isPhone } = useDiscoveryLayout();
+  const [hovered, setHovered] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      style={({ pressed }) => [
+        styles.switchButton,
+        isPhone && styles.switchButtonPhone,
+        (hovered || pressed) && styles.switchButtonActive,
+      ]}>
+      <Text style={[styles.switchText, isPhone && styles.switchTextPhone]} numberOfLines={1}>
+        {mode === 'hosting' ? 'Switch to Organising' : 'Switch to Hosting'}
+      </Text>
+    </Pressable>
   );
 }
 
 /**
  * Profile: a pill that opens a small menu. Signed out it holds Sign in;
- * signed in, who you are, then Favourites, Messages, Account settings and
- * Sign out. Closes on selection, Escape or a click outside.
+ * signed in, who you are, then this mode's own place (Favourites when
+ * organising, My Spaces when hosting), Messages, Account settings and Sign
+ * out. Closes on selection, Escape or a click outside.
  */
-function ProfileMenu({ place }: { place: DiscoveryPlace }) {
+function ProfileMenu({ mode, place }: { mode: SiteMode; place: DiscoveryPlace }) {
   const router = useRouter();
   const { user, signOut } = useAuth();
   const { favouriteIds } = useFavourites();
@@ -126,7 +239,8 @@ function ProfileMenu({ place }: { place: DiscoveryPlace }) {
    */
   async function signOutNow() {
     close({ refocus: false });
-    if (place !== 'explore') router.navigate('/');
+    const onHome = mode === 'hosting' ? place === 'events' : place === 'explore';
+    if (!onHome) router.navigate(HOME[mode]);
     try {
       await signOut();
       notify('Signed out');
@@ -174,22 +288,30 @@ function ProfileMenu({ place }: { place: DiscoveryPlace }) {
               <>
                 <Identity user={user} />
                 <View style={styles.divider} />
-                <MenuItem
-                  label="Favourites"
-                  current={place === 'favourites'}
-                  badge={count > 0 ? String(count) : undefined}
-                  accessibilityLabel={count > 0 ? `Favourites, ${count} saved` : 'Favourites'}
-                  onPress={() => go('/favourites')}
-                />
+                {mode === 'hosting' ? (
+                  <MenuItem
+                    label="My Spaces"
+                    current={place === 'spaces'}
+                    onPress={() => go('/hosting/spaces')}
+                  />
+                ) : (
+                  <MenuItem
+                    label="Favourites"
+                    current={place === 'favourites'}
+                    badge={count > 0 ? String(count) : undefined}
+                    accessibilityLabel={count > 0 ? `Favourites, ${count} saved` : 'Favourites'}
+                    onPress={() => go('/favourites')}
+                  />
+                )}
                 <MenuItem
                   label="Messages"
                   current={place === 'messages'}
-                  onPress={() => go('/messages')}
+                  onPress={() => go(mode === 'hosting' ? '/hosting/messages' : '/messages')}
                 />
                 <MenuItem
                   label="Account settings"
                   current={place === 'account'}
-                  onPress={() => go('/account')}
+                  onPress={() => go(mode === 'hosting' ? '/hosting/account' : '/account')}
                 />
                 <View style={styles.divider} />
                 <MenuItem label="Sign out" onPress={signOutNow} />
@@ -292,10 +414,35 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 22,
   },
+  /**
+   * The two ends share the leftover width equally, so the links between them
+   * sit at the true centre of the bar whatever the ends hold.
+   */
+  side: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  sideEnd: {
+    justifyContent: 'flex-end',
+    gap: 14,
+  },
+  sideEndStacked: {
+    flexGrow: 0,
+    flexBasis: 'auto',
+    gap: 8,
+  },
   nav: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 25,
+    justifyContent: 'center',
+    gap: 28,
+  },
+  navStacked: {
+    gap: 22,
+    marginTop: -4,
   },
   navLink: {
     paddingTop: 12,
@@ -304,11 +451,41 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
   },
+  navLinkStacked: {
+    paddingTop: 4,
+    paddingBottom: 4,
+    minHeight: 40,
+  },
   navText: {
     fontFamily: DFonts.medium,
     fontSize: 15,
     lineHeight: 20,
     color: D.muted,
+  },
+  navTextPhone: {
+    fontSize: 14,
+  },
+  switchButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 40,
+  },
+  switchButtonPhone: {
+    minHeight: 40,
+    paddingHorizontal: 8,
+  },
+  switchButtonActive: {
+    backgroundColor: '#f6f5f3',
+  },
+  switchText: {
+    fontFamily: DFonts.semi,
+    fontSize: 15,
+    lineHeight: 20,
+    color: D.ink,
+  },
+  switchTextPhone: {
+    fontSize: 13,
   },
   navTextActive: {
     fontFamily: DFonts.semi,

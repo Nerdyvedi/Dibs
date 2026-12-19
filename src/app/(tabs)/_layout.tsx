@@ -14,9 +14,10 @@ const PLACES: Record<string, DiscoveryPlace> = {
 
 /**
  * The organiser side of Dibs. Its header is the approved v4 one: the
- * wordmark, Explore, and a Profile menu holding Favourites, Messages and the
- * account. Nothing here is a visible tab — every route is reached from that
- * header — so the navigator is used for its routes and guards only.
+ * wordmark, Explore Spaces, Switch to Hosting, and a Profile menu holding
+ * Favourites, Messages and the account. Nothing here is a visible tab —
+ * every route is reached from that header — so the navigator is used for
+ * its routes and guards only.
  */
 export default function TabsLayout() {
   const { user } = useAuth();
