@@ -168,6 +168,20 @@ Firebase's one-time code attached, rather than through Firebase's action
 handler on `firebaseapp.com`. With the Auth emulator configured, the app
 falls back to Firebase's own send, and the emulator prints the link.
 
+### Venue owner onboarding
+
+The invitation flow (see `docs/data-model.md`) needs nothing new to set up:
+its functions use the same `RESEND_API_KEY` secret and sender as the sign-in
+email, and its rules ship with the others. Two things to know:
+
+- The welcome email links to `/hosting/listings` on the site the owner
+  claimed from; invitation links are built from the page the team generated
+  them on, so generate them on the live site.
+- Invitation links depend on the Hosting rewrite for `/invite/*` in
+  `firebase.json`: the static export has a single `invite/[token].html` page.
+- To give someone the team tool at `/team/invitations`, grant them team
+  access as for the concierge console.
+
 ## 4. Create the Firestore database
 
 **Firestore Database → Create database**. Choose a region close to your users

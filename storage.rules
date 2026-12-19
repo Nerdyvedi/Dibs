@@ -25,6 +25,24 @@ service firebase.storage {
       allow delete: if request.auth != null && request.auth.uid == ownerId;
     }
 
+    // Photographs of a claimed space, uploaded by its owner. The uid in the
+    // path is the uploader's, so the write is authorised from the path alone,
+    // as above. That makes the upload slot the owner's, not the listing:
+    // a photo only appears on a listing once updateListing accepts it, and
+    // that function checks the caller owns the listing and that every photo
+    // sits under their own folder for that venue.
+    match /listings/{ownerId}/{venueId}/{fileName} {
+      allow read: if true;
+
+      allow write: if request.auth != null
+        && request.auth.uid == ownerId
+        && fileName.matches('[A-Za-z0-9_-]{1,64}[.]jpg')
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+
+      allow delete: if request.auth != null && request.auth.uid == ownerId;
+    }
+
     // Photos of events someone has run, shown on their profile. Anyone signed
     // in can see them — that is the point, they are evidence for a host
     // deciding whether to hand over their space — but only the person

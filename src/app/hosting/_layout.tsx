@@ -7,7 +7,9 @@ import { useAuth } from '@/state/auth';
 const PLACES: Record<string, DiscoveryPlace> = {
   index: 'events',
   reservations: 'reservations',
-  spaces: 'spaces',
+  listings: 'listings',
+  edit: 'listings',
+  spaces: 'listings',
   messages: 'messages',
   account: 'account',
 };
@@ -15,7 +17,7 @@ const PLACES: Record<string, DiscoveryPlace> = {
 /**
  * Hosting mode: the same account and session as organising, under the same
  * header, with the hosting pages in its centre (Explore Events, My
- * Reservations) and My Spaces in the Profile menu. As on the organising side,
+ * Reservations) and My Listings in the Profile menu. As on the organising side,
  * nothing is a visible tab; the navigator supplies the routes and guards.
  */
 export default function HostingLayout() {
@@ -42,7 +44,10 @@ export default function HostingLayout() {
         direct link while signed out falls back to Explore Events.
       */}
       <Tabs.Protected guard={!!user}>
-        <Tabs.Screen name="spaces" options={{ title: 'My Spaces', href: null }} />
+        <Tabs.Screen name="listings" options={{ title: 'My Listings', href: null }} />
+        <Tabs.Screen name="edit" options={{ title: 'Edit listing', href: null }} />
+        {/* The old address of My Listings, kept so links to it still work. */}
+        <Tabs.Screen name="spaces" options={{ title: 'My Listings', href: null }} />
         <Tabs.Screen name="messages" options={{ title: 'Messages', href: null }} />
         <Tabs.Screen name="account" options={{ title: 'Account settings', href: null }} />
       </Tabs.Protected>

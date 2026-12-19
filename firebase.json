@@ -11,8 +11,13 @@
       {
         "source": "/api/**",
         "function": "api"
+      },
+      {
+        "source": "/invite/*",
+        "destination": "/invite/[token].html"
       }
     ],
+    "// invite rewrite": "The static export writes one page for the dynamic route, invite/[token].html, and Hosting knows nothing of Expo Router's parameters: without this, an emailed invitation link 404s. Exact static files still win over rewrites, so nothing else is shadowed.",
     "// rewrites": "Address lookup goes through us rather than straight from the browser. The geocoding services publish per-application rate limits, so client-side calls scale with the number of people typing; behind Hosting these answers are cached by the CDN, and the provider can be swapped without rebuilding a bundle someone has already downloaded. Reserved /__ paths and exact-match static files both take priority over rewrites, so nothing else is shadowed.",
     "ignore": [
       "firebase.json",

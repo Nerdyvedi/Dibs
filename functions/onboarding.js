@@ -1,0 +1,721 @@
+/**
+ * Venue owner onboarding: invitations, claiming a space, and the owner's
+ * edits to their listing.
+ *
+ * This is the part with rules in it, and it is kept apart from Firebase so it
+ * can be tested without an emulator: every function takes a `store` — a thin
+ * view of Firestore (see adminStore in index.js, and the in-memory one in
+ * onboarding.test.js) — and the current time. index.js wraps these as
+ * callable functions; nothing here sends email or touches Storage.
+ *
+ * Collections (see docs/data-model.md):
+ *
+ *   invitations/{inviteId}            one invitation to claim one space
+ *   listings/{venueId}                a claimed space, as its owner edits it
+ *   users/{uid}/notifications/welcome the persistent welcome in the portal
+ *   mail/welcome-{uid}                the welcome email, sent at most once
+ *   analytics_events/{id}             the onboarding funnel
+ *
+ * An invitation's id is a hash of its token. The token is the secret in the
+ * link; the id is safe to put in analytics and logs, and lets a claim look an
+ * invitation up inside a transaction without a query.
+ */
+
+import { createHash, randomBytes } from 'node:crypto';
+
+export const INVITE_TTL_DAYS = 30;
+export const MAX_INVITE_TTL_DAYS = 90;
+export const MAX_PHOTOS = 12;
+
+// ——— Errors ————————————————————————————————————————————————
+
+/**
+ * A refusal the person can act on. `reason` is stable and machine-readable;
+ * `message` is written to be shown as it is.
+ */
+export class OnboardingError extends Error {
+  constructor(reason, message, extra = {}) {
+    super(message);
+    this.name = 'OnboardingError';
+    this.reason = reason;
+    Object.assign(this, extra);
+  }
+}
+
+const MESSAGES = {
+  invalid:
+    'This invitation link isn’t valid. Check that you opened the whole link from your email.',
+  revoked: 'This invitation has been withdrawn. Ask the Dibs team for a new one.',
+  expired: 'This invitation has expired. Ask the Dibs team to send you a new one.',
+  claimed: 'This space has already been claimed. If that wasn’t you, contact the Dibs team.',
+  unverified: 'Confirm your email address before claiming this space.',
+  notOwner: 'You can only change spaces you own.',
+  noListing: 'That listing doesn’t exist.',
+};
+
+function wrongEmail(invite) {
+  return new OnboardingError(
+    'wrong-email',
+    `This invitation was sent to a different email address (${maskEmail(invite.email)}). ` +
+      'Use that address, or ask the Dibs team to update your invitation.',
+    { emailHint: maskEmail(invite.email) },
+  );
+}
+
+// ——— Tokens, ids and email addresses ———————————————————————————
+
+/** 32 random bytes, URL-safe: what goes in the link. */
+export function newToken() {
+  return randomBytes(32).toString('base64url');
+}
+
+export function isWellFormedToken(token) {
+  return typeof token === 'string' && /^[A-Za-z0-9_-]{32,64}$/.test(token);
+}
+
+/** The invitation's document id. One-way, so the id never reveals the token. */
+export function inviteIdFor(token) {
+  return createHash('sha256').update(`invite:${token}`).digest('hex').slice(0, 40);
+}
+
+/**
+ * Lower case and trimmed. Addresses are compared this way everywhere; the
+ * local part is technically case-sensitive, but no provider treats it so.
+ */
+export function normaliseInviteEmail(raw) {
+  if (typeof raw !== 'string') return null;
+  const email = raw.trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  return email;
+}
+
+/** "ve•••@upenn.edu": enough to recognise, not enough to harvest. */
+export function maskEmail(email) {
+  if (typeof email !== 'string' || !email.includes('@')) return '';
+  const [local, domain] = email.split('@');
+  return `${local.slice(0, Math.min(2, Math.max(1, local.length - 1)))}•••@${domain}`;
+}
+
+export function isVenueId(raw) {
+  return typeof raw === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(raw);
+}
+
+/** Firestore Timestamp, Date or number → milliseconds. */
+export function millis(value) {
+  if (value == null) return null;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'number') return value;
+  if (typeof value.toMillis === 'function') return value.toMillis();
+  return null;
+}
+
+/**
+ * Where an invitation stands. "expired" is worked out from the clock rather
+ * than stored, so nothing has to run for an invitation to lapse.
+ */
+export function inviteState(invite, now) {
+  if (!invite) return 'invalid';
+  if (invite.status === 'redeemed') return 'redeemed';
+  if (invite.status === 'revoked') return 'revoked';
+  const expiresAt = millis(invite.expiresAt);
+  if (expiresAt !== null && expiresAt <= now.getTime()) return 'expired';
+  return 'pending';
+}
+
+function invitePath(inviteId) {
+  return `invitations/${inviteId}`;
+}
+
+function listingPath(venueId) {
+  return `listings/${venueId}`;
+}
+
+// ——— Listing fields ————————————————————————————————————————————
+
+/**
+ * Every field an owner can edit, with its limit. The client mirrors these in
+ * src/lib/listing-model.ts so the form can say so before saving; this copy is
+ * the one that holds.
+ */
+export const TEXT_FIELDS = {
+  name: { max: 120, required: true },
+  displayType: { max: 80 },
+  neighborhood: { max: 80 },
+  purposeSummary: { max: 280 },
+  description: { max: 4000 },
+  address: { max: 200 },
+  capacity: { max: 120 },
+  phone: { max: 40 },
+  email: { max: 254 },
+  website: { max: 500 },
+};
+
+export const LIST_FIELDS = {
+  amenities: { maxItems: 30, maxLength: 60 },
+  eventUses: { maxItems: 20, maxLength: 60 },
+};
+
+function cleanText(value) {
+  // Collapse runs of spaces within lines, keep paragraph breaks.
+  return String(value)
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/[\t ]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function cleanList(value, { maxItems, maxLength }, field, errors) {
+  if (!Array.isArray(value)) {
+    errors[field] = 'Must be a list.';
+    return undefined;
+  }
+  const seen = new Set();
+  const items = [];
+  for (const raw of value) {
+    if (typeof raw !== 'string') continue;
+    const item = raw.replace(/\s+/g, ' ').trim();
+    if (!item) continue;
+    if (item.length > maxLength) {
+      errors[field] = `Keep each one under ${maxLength} characters.`;
+      return undefined;
+    }
+    const key = item.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push(item);
+  }
+  if (items.length > maxItems) {
+    errors[field] = `Add up to ${maxItems}.`;
+    return undefined;
+  }
+  return items;
+}
+
+/**
+ * Checks and tidies listing fields. Unknown keys are dropped; with `partial`,
+ * only the fields present are checked. Throws with every field's problem at
+ * once, so a form can show them together.
+ */
+export function sanitiseListingFields(input, { partial = false } = {}) {
+  if (!input || typeof input !== 'object') {
+    throw new OnboardingError('invalid-input', 'Nothing to save.');
+  }
+  const errors = {};
+  const value = {};
+
+  for (const [field, rule] of Object.entries(TEXT_FIELDS)) {
+    if (!(field in input)) {
+      if (!partial && rule.required) errors[field] = 'Required.';
+      continue;
+    }
+    const raw = input[field];
+    if (raw != null && typeof raw !== 'string') {
+      errors[field] = 'Must be text.';
+      continue;
+    }
+    const text = raw == null ? '' : cleanText(raw);
+    if (rule.required && !text) {
+      errors[field] = 'Required.';
+      continue;
+    }
+    if (text.length > rule.max) {
+      errors[field] = `Keep it under ${rule.max} characters.`;
+      continue;
+    }
+    value[field] = text;
+  }
+
+  if (value.email && !normaliseInviteEmail(value.email)) {
+    errors.email = 'Enter a valid email address, or leave it blank.';
+  }
+  if (value.website && !/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(value.website)) {
+    errors.website = 'Enter a full web address starting with https://, or leave it blank.';
+  }
+  if (value.phone && !/^[+()\d\s.-]{7,40}$/.test(value.phone)) {
+    errors.phone = 'Enter a phone number using digits, spaces, dashes or brackets.';
+  }
+
+  for (const [field, rule] of Object.entries(LIST_FIELDS)) {
+    if (!(field in input)) continue;
+    const list = cleanList(input[field], rule, field, errors);
+    if (list) value[field] = list;
+  }
+
+  if (Object.keys(errors).length > 0) {
+    throw new OnboardingError('invalid-input', 'Some details need another look.', {
+      fieldErrors: errors,
+    });
+  }
+  return value;
+}
+
+/**
+ * Photos are an ordered list, cover first. An entry is either the reference
+ * photograph Dibs already had for the venue, or an upload of the owner's.
+ *
+ * An upload must sit under this owner's folder for this venue, and its URL
+ * must be the bucket's own download URL for that file — so a listing can only
+ * ever show photos its owner uploaded for it.
+ */
+export function sanitisePhotos(raw, { uid, venueId, bucket, referenceAvailable }) {
+  if (!Array.isArray(raw)) throw new OnboardingError('invalid-input', 'Photos must be a list.');
+  if (raw.length > MAX_PHOTOS) {
+    throw new OnboardingError('invalid-input', `A listing can have up to ${MAX_PHOTOS} photos.`);
+  }
+  const prefix = `listings/${uid}/${venueId}/`;
+  const seen = new Set();
+  const photos = raw.map((entry) => {
+    if (entry?.kind === 'reference') {
+      if (!referenceAvailable) {
+        throw new OnboardingError('invalid-input', 'That photo isn’t available for this listing.');
+      }
+      if (seen.has('reference'))
+        throw new OnboardingError('invalid-input', 'A photo appears twice.');
+      seen.add('reference');
+      return { kind: 'reference' };
+    }
+    if (
+      entry?.kind !== 'upload' ||
+      typeof entry.path !== 'string' ||
+      typeof entry.url !== 'string'
+    ) {
+      throw new OnboardingError('invalid-input', 'One of the photos isn’t valid.');
+    }
+    const name = entry.path.slice(prefix.length);
+    if (!entry.path.startsWith(prefix) || !/^[A-Za-z0-9_-]{1,64}\.jpg$/.test(name)) {
+      throw new OnboardingError(
+        'invalid-input',
+        'One of the photos wasn’t uploaded for this listing.',
+      );
+    }
+    const expected = `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${encodeURIComponent(entry.path)}?`;
+    if (!entry.url.startsWith(expected) || entry.url.length > 1000) {
+      throw new OnboardingError(
+        'invalid-input',
+        'One of the photos wasn’t uploaded for this listing.',
+      );
+    }
+    if (seen.has(entry.path)) throw new OnboardingError('invalid-input', 'A photo appears twice.');
+    seen.add(entry.path);
+    return { kind: 'upload', path: entry.path, url: entry.url };
+  });
+  return photos;
+}
+
+/** Upload paths in `before` that `after` no longer uses. */
+export function removedUploads(before, after) {
+  const kept = new Set((after ?? []).filter((p) => p.kind === 'upload').map((p) => p.path));
+  return (before ?? []).filter((p) => p?.kind === 'upload' && !kept.has(p.path)).map((p) => p.path);
+}
+
+// ——— Analytics ————————————————————————————————————————————————
+
+export const FUNNEL_EVENTS = [
+  'invitation_created',
+  'invitation_viewed',
+  'claim_your_space_clicked',
+  'space_preview_viewed',
+  'claim_started',
+  'verification_email_sent',
+  'email_verified',
+  'space_claimed',
+  'listing_updated',
+];
+
+/** Events a browser may report itself; the rest are recorded by the server. */
+export const CLIENT_EVENTS = ['claim_your_space_clicked', 'claim_started'];
+
+/**
+ * One analytics record. Ids only — never a token, an email address or a
+ * link — so the collection can be exported without a second thought.
+ */
+export function analyticsEvent(name, now, { inviteId, venueId, uid, props } = {}) {
+  if (!FUNNEL_EVENTS.includes(name)) throw new Error(`Unknown analytics event ${name}`);
+  return {
+    name,
+    at: now,
+    ...(inviteId ? { inviteId } : {}),
+    ...(venueId ? { venueId } : {}),
+    ...(uid ? { uid } : {}),
+    ...(props ? { props } : {}),
+  };
+}
+
+// ——— Invitations (Dibs team) ——————————————————————————————————————
+
+/** What an invitation keeps of the listing it offers, as the team sent it. */
+function sanitiseSeed(seed) {
+  const fields = sanitiseListingFields(seed ?? {}, { partial: false });
+  return {
+    ...fields,
+    amenities: fields.amenities ?? [],
+    eventUses: fields.eventUses ?? [],
+    hasReferencePhoto: Boolean(seed?.hasReferencePhoto),
+  };
+}
+
+function ttlDays(raw) {
+  if (raw == null) return INVITE_TTL_DAYS;
+  const days = Number(raw);
+  if (!Number.isInteger(days) || days < 1 || days > MAX_INVITE_TTL_DAYS) {
+    throw new OnboardingError('invalid-input', `Expiry must be 1–${MAX_INVITE_TTL_DAYS} days.`);
+  }
+  return days;
+}
+
+/**
+ * A new invitation for an unclaimed space. Refused while the space already
+ * has a live invitation — regenerate that one instead, so there is only ever
+ * one link that works.
+ */
+export async function createInvitation(
+  store,
+  { adminUid, venueId, email, seed, expiresInDays, now },
+) {
+  if (!isVenueId(venueId)) throw new OnboardingError('invalid-input', 'Choose a space.');
+  const address = normaliseInviteEmail(email);
+  if (!address) throw new OnboardingError('invalid-input', 'Enter the owner’s email address.');
+  const days = ttlDays(expiresInDays);
+  const cleanSeed = sanitiseSeed(seed);
+
+  const token = newToken();
+  const inviteId = inviteIdFor(token);
+
+  await store.runTransaction(async (tx) => {
+    const listing = await tx.get(listingPath(venueId));
+    const live = await tx.query('invitations', [
+      ['venueId', '==', venueId],
+      ['status', '==', 'pending'],
+    ]);
+    if (listing) {
+      throw new OnboardingError('claimed', 'This space has already been claimed.');
+    }
+    if (live.some(({ data }) => inviteState(data, now) === 'pending')) {
+      throw new OnboardingError(
+        'already-invited',
+        'This space already has a live invitation. Regenerate or revoke it instead.',
+      );
+    }
+    tx.set(invitePath(inviteId), {
+      venueId,
+      email: address,
+      token,
+      status: 'pending',
+      seed: cleanSeed,
+      createdAt: now,
+      createdBy: adminUid,
+      expiresAt: new Date(now.getTime() + days * 86_400_000),
+    });
+    tx.set(
+      `analytics_events/invitation_created-${inviteId}`,
+      analyticsEvent('invitation_created', now, {
+        inviteId,
+        venueId,
+        uid: adminUid,
+      }),
+    );
+  });
+
+  return { inviteId, token };
+}
+
+export async function revokeInvitation(store, { adminUid, inviteId, now }) {
+  await store.runTransaction(async (tx) => {
+    const invite = await tx.get(invitePath(inviteId));
+    if (!invite) throw new OnboardingError('invalid', 'No such invitation.');
+    if (invite.status === 'redeemed') {
+      throw new OnboardingError('claimed', 'This invitation has been used; the space is claimed.');
+    }
+    if (invite.status === 'revoked') return;
+    tx.update(invitePath(inviteId), { status: 'revoked', revokedAt: now, revokedBy: adminUid });
+  });
+}
+
+/**
+ * Withdraws an invitation and issues a fresh link for the same space and
+ * address — for a lost email, an expired link, or a leaked one.
+ */
+export async function regenerateInvitation(
+  store,
+  { adminUid, inviteId, email, expiresInDays, now },
+) {
+  const token = newToken();
+  const nextId = inviteIdFor(token);
+  const days = ttlDays(expiresInDays);
+
+  await store.runTransaction(async (tx) => {
+    const invite = await tx.get(invitePath(inviteId));
+    if (!invite) throw new OnboardingError('invalid', 'No such invitation.');
+    const listing = await tx.get(listingPath(invite.venueId));
+    if (invite.status === 'redeemed' || listing) {
+      throw new OnboardingError('claimed', 'This space has already been claimed.');
+    }
+    const address = email == null ? invite.email : normaliseInviteEmail(email);
+    if (!address) throw new OnboardingError('invalid-input', 'Enter the owner’s email address.');
+
+    if (invite.status !== 'revoked') {
+      tx.update(invitePath(inviteId), {
+        status: 'revoked',
+        revokedAt: now,
+        revokedBy: adminUid,
+        supersededBy: nextId,
+      });
+    } else {
+      tx.update(invitePath(inviteId), { supersededBy: nextId });
+    }
+    tx.set(invitePath(nextId), {
+      venueId: invite.venueId,
+      email: address,
+      token,
+      status: 'pending',
+      seed: invite.seed,
+      createdAt: now,
+      createdBy: adminUid,
+      expiresAt: new Date(now.getTime() + days * 86_400_000),
+      replaces: inviteId,
+    });
+    tx.set(
+      `analytics_events/invitation_created-${nextId}`,
+      analyticsEvent('invitation_created', now, {
+        inviteId: nextId,
+        venueId: invite.venueId,
+        uid: adminUid,
+        props: { regenerated: true },
+      }),
+    );
+  });
+
+  return { inviteId: nextId, token };
+}
+
+// ——— The invited owner ————————————————————————————————————————
+
+async function loadInvite(store, token) {
+  if (!isWellFormedToken(token)) return { inviteId: null, invite: null };
+  const inviteId = inviteIdFor(token);
+  return { inviteId, invite: await store.get(invitePath(inviteId)) };
+}
+
+/**
+ * What the invitation page may show: which space, and whether the link still
+ * works. Never the address in full, and never anything for a bad token.
+ */
+export async function describeInvitation(store, { token, uid, now }) {
+  const { inviteId, invite } = await loadInvite(store, token);
+  const state = inviteState(invite, now);
+  if (!invite) return { state: 'invalid' };
+  return {
+    state,
+    inviteId,
+    venueId: invite.venueId,
+    venueName: invite.seed?.name ?? '',
+    emailHint: maskEmail(invite.email),
+    redeemedByYou: state === 'redeemed' && Boolean(uid) && invite.redeemedBy === uid,
+  };
+}
+
+function assertClaimable(invite, now) {
+  const state = inviteState(invite, now);
+  if (state === 'invalid') throw new OnboardingError('invalid', MESSAGES.invalid);
+  if (state === 'revoked') throw new OnboardingError('revoked', MESSAGES.revoked);
+  if (state === 'redeemed') throw new OnboardingError('claimed', MESSAGES.claimed);
+  if (state === 'expired') throw new OnboardingError('expired', MESSAGES.expired);
+}
+
+/**
+ * Before a verification link is sent: is this the address the invitation is
+ * for? Checked here so nobody is emailed a link that could never claim.
+ */
+export async function checkClaimEmail(store, { token, email, now }) {
+  const address = normaliseInviteEmail(email);
+  if (!address) throw new OnboardingError('invalid-input', 'Enter a valid email address.');
+  const { inviteId, invite } = await loadInvite(store, token);
+  assertClaimable(invite, now);
+  if (invite.email !== address) throw wrongEmail(invite);
+  const listing = await store.get(listingPath(invite.venueId));
+  if (listing) throw new OnboardingError('claimed', MESSAGES.claimed);
+  return { inviteId, venueId: invite.venueId, venueName: invite.seed?.name ?? '', email: address };
+}
+
+/**
+ * Claims the space for the signed-in account, all in one transaction: the
+ * listing is created with them as its owner, the invitation is marked used,
+ * and the welcome is queued. Two people racing cannot both win — the second
+ * transaction sees the first one's listing and is refused.
+ *
+ * Safe to retry. Calling again as the person who already claimed returns
+ * the same answer and writes nothing new, so a refresh, a double-tap or a
+ * dropped connection is harmless.
+ *
+ * `email` and `emailVerified` come from the verified ID token, never from the
+ * request: the account must have proved it holds the invited address.
+ */
+export async function claimSpace(store, { token, uid, email, emailVerified, now }) {
+  if (!uid) throw new OnboardingError('unauthenticated', 'Sign in to claim this space.');
+  if (!isWellFormedToken(token)) throw new OnboardingError('invalid', MESSAGES.invalid);
+  const inviteId = inviteIdFor(token);
+  const address = normaliseInviteEmail(email);
+
+  return store.runTransaction(async (tx) => {
+    // Every read first: Firestore transactions require it.
+    const invite = await tx.get(invitePath(inviteId));
+    const listing = invite ? await tx.get(listingPath(invite.venueId)) : null;
+    const notification = await tx.get(`users/${uid}/notifications/welcome`);
+    const mail = await tx.get(`mail/welcome-${uid}`);
+
+    // A retry by whoever already claimed it.
+    if (invite?.status === 'redeemed' && invite.redeemedBy === uid) {
+      return { venueId: invite.venueId, inviteId, alreadyClaimed: true };
+    }
+
+    assertClaimable(invite, now);
+    if (!emailVerified || !address) throw new OnboardingError('unverified', MESSAGES.unverified);
+    if (invite.email !== address) throw wrongEmail(invite);
+    if (listing && listing.ownerId !== uid) throw new OnboardingError('claimed', MESSAGES.claimed);
+
+    const venueId = invite.venueId;
+    if (!listing) {
+      const { hasReferencePhoto, ...fields } = invite.seed ?? {};
+      tx.set(listingPath(venueId), {
+        ...fields,
+        venueId,
+        ownerId: uid,
+        inviteId,
+        claimedAt: now,
+        updatedAt: now,
+        referenceAvailable: Boolean(hasReferencePhoto),
+        photos: hasReferencePhoto ? [{ kind: 'reference' }] : [],
+      });
+    }
+
+    tx.update(invitePath(inviteId), { status: 'redeemed', redeemedAt: now, redeemedBy: uid });
+
+    // Once per account, however many spaces it goes on to claim.
+    if (!notification) {
+      tx.set(`users/${uid}/notifications/welcome`, {
+        kind: 'welcome',
+        venueId,
+        createdAt: now,
+        dismissedAt: null,
+      });
+    }
+    if (!mail) {
+      tx.set(`mail/welcome-${uid}`, {
+        kind: 'welcome',
+        uid,
+        to: address,
+        venueId,
+        status: 'pending',
+        attempts: 0,
+        createdAt: now,
+      });
+    }
+
+    tx.set(
+      `analytics_events/email_verified-${inviteId}`,
+      analyticsEvent('email_verified', now, {
+        inviteId,
+        venueId,
+        uid,
+      }),
+    );
+    tx.set(
+      `analytics_events/space_claimed-${inviteId}`,
+      analyticsEvent('space_claimed', now, {
+        inviteId,
+        venueId,
+        uid,
+      }),
+    );
+
+    return { venueId, inviteId, alreadyClaimed: false };
+  });
+}
+
+/** How long one attempt holds the welcome email before another may try. */
+const MAIL_LEASE_MS = 2 * 60 * 1000;
+const MAX_MAIL_ATTEMPTS = 5;
+
+/**
+ * Takes the right to send the welcome email, or returns null if it has been
+ * sent, is being sent right now, or has failed too often. The lease is what
+ * stops two overlapping retries from sending it twice.
+ */
+export async function takeWelcomeEmail(store, { uid, now }) {
+  return store.runTransaction(async (tx) => {
+    const mail = await tx.get(`mail/welcome-${uid}`);
+    if (!mail || mail.status === 'sent') return null;
+    if ((mail.attempts ?? 0) >= MAX_MAIL_ATTEMPTS) return null;
+    const leaseUntil = millis(mail.leaseUntil);
+    if (mail.status === 'sending' && leaseUntil !== null && leaseUntil > now.getTime()) return null;
+    tx.update(`mail/welcome-${uid}`, {
+      status: 'sending',
+      attempts: (mail.attempts ?? 0) + 1,
+      leaseUntil: new Date(now.getTime() + MAIL_LEASE_MS),
+    });
+    return { to: mail.to, venueId: mail.venueId };
+  });
+}
+
+export async function finishWelcomeEmail(store, { uid, sent, now }) {
+  await store.update(
+    `mail/welcome-${uid}`,
+    sent
+      ? { status: 'sent', sentAt: now, leaseUntil: null }
+      : { status: 'failed', failedAt: now, leaseUntil: null },
+  );
+}
+
+// ——— The owner's listing ——————————————————————————————————————
+
+/**
+ * Saves an owner's changes. Only the owner gets this far: the listing is read
+ * in the transaction and its ownerId compared with the caller's verified uid.
+ * Ownership itself, and the record of how it was claimed, cannot be changed
+ * from here.
+ *
+ * Returns the upload paths that dropped out of the gallery, so the caller can
+ * delete the files.
+ */
+export async function updateListing(store, { uid, venueId, changes, bucket, now }) {
+  if (!uid) throw new OnboardingError('unauthenticated', 'Sign in to edit your listing.');
+  if (!isVenueId(venueId)) throw new OnboardingError('noListing', MESSAGES.noListing);
+  const { photos: rawPhotos, ...rawFields } = changes ?? {};
+  const fields = sanitiseListingFields(rawFields, { partial: true });
+
+  return store.runTransaction(async (tx) => {
+    const listing = await tx.get(listingPath(venueId));
+    if (!listing) throw new OnboardingError('noListing', MESSAGES.noListing);
+    if (listing.ownerId !== uid) throw new OnboardingError('notOwner', MESSAGES.notOwner);
+
+    const update = { ...fields };
+    let removed = [];
+    if (rawPhotos !== undefined) {
+      update.photos = sanitisePhotos(rawPhotos, {
+        uid,
+        venueId,
+        bucket,
+        referenceAvailable: Boolean(listing.referenceAvailable),
+      });
+      removed = removedUploads(listing.photos, update.photos);
+    }
+    const changed = Object.keys(update).filter(
+      (key) => JSON.stringify(update[key]) !== JSON.stringify(listing[key]),
+    );
+    if (changed.length === 0) return { changed, removed: [] };
+
+    tx.update(listingPath(venueId), { ...update, updatedAt: now });
+    tx.set(
+      `analytics_events/listing_updated-${venueId}-${now.getTime()}`,
+      analyticsEvent('listing_updated', now, {
+        venueId,
+        uid,
+        // Which fields, never what they now say.
+        props: { fields: changed },
+      }),
+    );
+    return { changed, removed };
+  });
+}

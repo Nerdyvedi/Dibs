@@ -75,6 +75,10 @@ export async function takePhoto(): Promise<PickedPhoto | null> {
 }
 
 /** Resizes and re-encodes before upload. */
+export async function compressPhoto(uri: string): Promise<string> {
+  return compress(uri);
+}
+
 async function compress(uri: string): Promise<string> {
   const context = ImageManipulator.manipulate(uri).resize({ width: MAX_WIDTH });
   const rendered = await context.renderAsync();
