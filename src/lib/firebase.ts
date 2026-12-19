@@ -1,7 +1,8 @@
 import { getApp, getApps, initializeApp, type FirebaseOptions } from 'firebase/app';
 import { connectAuthEmulator, initializeAuth, type Auth } from 'firebase/auth';
-import { getFirestore, type Firestore } from 'firebase/firestore';
-import { getFunctions, type Functions } from 'firebase/functions';
+import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore';
+import { connectFunctionsEmulator, getFunctions, type Functions } from 'firebase/functions';
+import { connectStorageEmulator, getStorage, type FirebaseStorage } from 'firebase/storage';
 
 import { persistence, popupResolver } from './auth-persistence';
 
@@ -13,10 +14,23 @@ import { persistence, popupResolver } from './auth-persistence';
  *
  * Copy .env.example to .env.local and fill it in from the Firebase console.
  */
+/**
+ * Development only: the whole backend on this machine — Auth, Firestore,
+ * Functions and Storage emulators, as `npm run emulators` starts them. Set
+ * by `npm run web:emulated`; ignored in production builds.
+ *
+ * The emulators run as the `demo-dibs` project, which can never reach a real
+ * one. Expo lets .env.local override variables set on the command line, so
+ * the project id is pinned here rather than in the npm script.
+ */
+const allEmulators = __DEV__ && process.env.EXPO_PUBLIC_FIREBASE_EMULATORS === '1';
+const EMULATOR_HOST = '127.0.0.1';
+const EMULATOR_PROJECT_ID = 'demo-dibs';
+
 const firebaseConfig: FirebaseOptions = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+  projectId: allEmulators ? EMULATOR_PROJECT_ID : process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
   storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
@@ -71,7 +85,10 @@ let firestoreInstance: Firestore | undefined;
  * Set EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR=http://127.0.0.1:9099 in .env.local.
  * Ignored in production builds.
  */
-const authEmulator = __DEV__ ? process.env.EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR : undefined;
+const authEmulator = __DEV__
+  ? (process.env.EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR ??
+    (process.env.EXPO_PUBLIC_FIREBASE_EMULATORS === '1' ? 'http://127.0.0.1:9099' : undefined))
+  : undefined;
 
 /** True when Auth talks to the local emulator rather than the live project. */
 export const usesAuthEmulator = Boolean(authEmulator);
@@ -90,13 +107,30 @@ let functionsInstance: Functions | undefined;
 /** Callable functions live beside the API proxy, in us-central1. */
 export function getFunctionsInstance(): Functions {
   assertConfigured();
-  functionsInstance ??= getFunctions(app, 'us-central1');
+  if (!functionsInstance) {
+    functionsInstance = getFunctions(app, 'us-central1');
+    if (allEmulators) connectFunctionsEmulator(functionsInstance, EMULATOR_HOST, 5001);
+  }
   return functionsInstance;
+}
+
+let storageInstance: FirebaseStorage | undefined;
+
+export function getStorageInstance(): FirebaseStorage {
+  assertConfigured();
+  if (!storageInstance) {
+    storageInstance = getStorage(app);
+    if (allEmulators) connectStorageEmulator(storageInstance, EMULATOR_HOST, 9199);
+  }
+  return storageInstance;
 }
 
 export function getDb(): Firestore {
   assertConfigured();
-  firestoreInstance ??= databaseId ? getFirestore(app, databaseId) : getFirestore(app);
+  if (!firestoreInstance) {
+    firestoreInstance = databaseId ? getFirestore(app, databaseId) : getFirestore(app);
+    if (allEmulators) connectFirestoreEmulator(firestoreInstance, EMULATOR_HOST, 8080);
+  }
   return firestoreInstance;
 }
 

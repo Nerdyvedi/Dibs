@@ -58,7 +58,9 @@
     "deploy": "npm run predeploy && npx firebase-tools deploy --only hosting",
     "deploy:rules": "npx firebase-tools deploy --only firestore:rules,storage",
     "deploy:all": "npm run predeploy && npx firebase-tools deploy",
-    "test": "node --test --experimental-strip-types \"src/**/*.test.ts\" \"functions/*.test.js\""
+    "test": "node --test --experimental-strip-types \"src/**/*.test.ts\" \"functions/*.test.js\"",
+    "emulators": "npx firebase-tools emulators:start --config firebase.emulators.json --project demo-dibs",
+    "web:emulated": "EXPO_PUBLIC_FIREBASE_EMULATORS=1 expo start --web --clear"
   },
   "private": true
 }

@@ -116,10 +116,22 @@ function Invitations() {
     [invitations, now],
   );
   const invitable = VENUES.filter((venue) => !claimedIds.has(venue.id) && !liveIds.has(venue.id));
+  // Links that still open an invitation. The new-invitation panel hides its
+  // link as soon as that invitation is revoked or replaced, so nobody copies
+  // a dead one.
+  const liveTokens = useMemo(
+    () =>
+      new Set(
+        invitations
+          .filter((i) => statusOf(i, now) === 'pending' && i.token)
+          .map((i) => i.token as string),
+      ),
+    [invitations, now],
+  );
 
   return (
     <View style={styles.stack}>
-      <NewInvitation venues={invitable} />
+      <NewInvitation venues={invitable} liveTokens={liveTokens} />
 
       <Text variant="heading" style={styles.heading}>
         All invitations
@@ -149,19 +161,26 @@ function Invitations() {
   );
 }
 
-function NewInvitation({ venues }: { venues: Venue[] }) {
+function NewInvitation({ venues, liveTokens }: { venues: Venue[]; liveTokens: Set<string> }) {
   const [venueId, setVenueId] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [days, setDays] = useState('30');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [link, setLink] = useState<string | null>(null);
+  const [created, setCreated] = useState<string | null>(null);
+  // Until the list catches up with the new invitation, trust the server's
+  // answer; after that, show the link only while it still works.
+  const [seen, setSeen] = useState(false);
+  if (created && !seen && liveTokens.has(created)) setSeen(true);
+  const link =
+    created && (!seen || liveTokens.has(created)) ? invitationLink(origin(), created) : null;
 
   const venue = venues.find((v) => v.id === venueId) ?? null;
 
   async function generate() {
     setMessage(null);
-    setLink(null);
+    setCreated(null);
+    setSeen(false);
     if (!venue) return setMessage('Choose a space.');
     if (!isPlausibleEmail(email)) return setMessage('Enter the owner’s email address.');
     const expiresInDays = Number(days);
@@ -176,7 +195,7 @@ function NewInvitation({ venues }: { venues: Venue[] }) {
         seed: seedFor(venue),
         expiresInDays,
       });
-      setLink(invitationLink(origin(), token));
+      setCreated(token);
       setVenueId(null);
       setEmail('');
     } catch (createError) {
@@ -251,7 +270,6 @@ function NewInvitation({ venues }: { venues: Venue[] }) {
 function InvitationRow({ invitation, status }: { invitation: Invitation; status: Status }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [fresh, setFresh] = useState<string | null>(null);
   const live = status === 'pending';
   const date = (d: Date | null) =>
     d ? d.toLocaleDateString('en-GB', { dateStyle: 'medium' }) : '—';
@@ -287,18 +305,17 @@ function InvitationRow({ invitation, status }: { invitation: Invitation; status:
       {live && invitation.token ? (
         <LinkBox link={invitationLink(origin(), invitation.token)} />
       ) : null}
-      {fresh ? <LinkBox link={fresh} note="New link. The old one no longer works." /> : null}
+      {invitation.supersededBy ? (
+        <Text variant="body" color={Colors.inkMuted}>
+          This link no longer works. Its replacement is listed above.
+        </Text>
+      ) : null}
       {status !== 'redeemed' && !invitation.supersededBy ? (
         <View style={styles.actions}>
           <Action
             label="Regenerate link"
             disabled={busy}
-            onPress={() =>
-              run(async () => {
-                const { token } = await regenerateInvitation(invitation.id);
-                setFresh(invitationLink(origin(), token));
-              })
-            }
+            onPress={() => run(() => regenerateInvitation(invitation.id).then(() => undefined))}
           />
           {live ? (
             <Action

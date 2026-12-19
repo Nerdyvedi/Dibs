@@ -8,9 +8,9 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 
-import { app, getDb } from '@/lib/firebase';
+import { getDb, getStorageInstance } from '@/lib/firebase';
 import { toListing, type Listing } from '@/lib/listing-model';
 import { compressPhoto } from '@/lib/photos';
 import type { VenueImage } from '@/lib/venues';
@@ -119,7 +119,7 @@ export async function uploadListingPhoto(
 
   const name = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   const path = `listings/${uid}/${venueId}/${name}.jpg`;
-  const storageRef = ref(getStorage(app), path);
+  const storageRef = ref(getStorageInstance(), path);
   try {
     await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
     return { kind: 'upload', path, url: await getDownloadURL(storageRef) };

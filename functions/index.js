@@ -418,6 +418,26 @@ function adminStore(db) {
 
 const store = () => adminStore(getFirestore(DATABASE_ID));
 
+/**
+ * Under `npm run emulators` nothing is emailed: the onboarding emails are
+ * written to the emulator log instead, link included, so the whole flow can
+ * be walked through locally. Never true when deployed.
+ */
+const EMULATED = process.env.FUNCTIONS_EMULATOR === 'true';
+
+/** Where Storage download URLs point: the bucket, or the local emulator. */
+const STORAGE_ORIGIN = process.env.FIREBASE_STORAGE_EMULATOR_HOST
+  ? `http://${process.env.FIREBASE_STORAGE_EMULATOR_HOST}`
+  : 'https://firebasestorage.googleapis.com';
+
+async function sendOnboardingEmail(message) {
+  if (EMULATED) {
+    logger.info(`[emulator] ${message.label} to ${message.to}`, { text: message.text });
+    return true;
+  }
+  return sendWithResend(message);
+}
+
 /** HttpsError codes for onboarding.js's reasons. */
 const REASON_CODES = {
   invalid: 'not-found',
@@ -625,7 +645,9 @@ export const sendClaimVerification = onCall(
         email: claim.email,
         venueName: claim.venueName,
       });
-      if (!(await sendWithResend({ to: claim.email, ...message, label: 'claim verification email' }))) {
+      if (
+        !(await sendOnboardingEmail({ to: claim.email, ...message, label: 'claim verification email' }))
+      ) {
         throw new HttpsError(
           'unavailable',
           'We couldn’t send the email just now. Check the address and try again in a moment.',
@@ -666,7 +688,7 @@ export const claimSpace = onCall(
       let welcomeEmail = 'skipped';
       const mail = await takeWelcomeEmail(db, { uid, now: new Date() });
       if (mail) {
-        const sent = await sendWithResend({
+        const sent = await sendOnboardingEmail({
           to: mail.to,
           ...renderWelcomeEmail({ origin: requestOrigin(request) }),
           label: 'welcome email',
@@ -692,6 +714,7 @@ export const updateListing = onCall(CALLABLE, (request) =>
       venueId: request.data?.venueId,
       changes: request.data?.changes,
       bucket: BUCKET,
+      storageOrigin: STORAGE_ORIGIN,
       now: new Date(),
     });
     await Promise.all(

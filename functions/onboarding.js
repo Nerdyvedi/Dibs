@@ -259,7 +259,10 @@ export function sanitiseListingFields(input, { partial = false } = {}) {
  * must be the bucket's own download URL for that file — so a listing can only
  * ever show photos its owner uploaded for it.
  */
-export function sanitisePhotos(raw, { uid, venueId, bucket, referenceAvailable }) {
+export function sanitisePhotos(
+  raw,
+  { uid, venueId, bucket, referenceAvailable, storageOrigin = 'https://firebasestorage.googleapis.com' },
+) {
   if (!Array.isArray(raw)) throw new OnboardingError('invalid-input', 'Photos must be a list.');
   if (raw.length > MAX_PHOTOS) {
     throw new OnboardingError('invalid-input', `A listing can have up to ${MAX_PHOTOS} photos.`);
@@ -290,7 +293,7 @@ export function sanitisePhotos(raw, { uid, venueId, bucket, referenceAvailable }
         'One of the photos wasn’t uploaded for this listing.',
       );
     }
-    const expected = `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${encodeURIComponent(entry.path)}?`;
+    const expected = `${storageOrigin}/v0/b/${bucket}/o/${encodeURIComponent(entry.path)}?`;
     if (!entry.url.startsWith(expected) || entry.url.length > 1000) {
       throw new OnboardingError(
         'invalid-input',
@@ -679,7 +682,7 @@ export async function finishWelcomeEmail(store, { uid, sent, now }) {
  * Returns the upload paths that dropped out of the gallery, so the caller can
  * delete the files.
  */
-export async function updateListing(store, { uid, venueId, changes, bucket, now }) {
+export async function updateListing(store, { uid, venueId, changes, bucket, storageOrigin, now }) {
   if (!uid) throw new OnboardingError('unauthenticated', 'Sign in to edit your listing.');
   if (!isVenueId(venueId)) throw new OnboardingError('noListing', MESSAGES.noListing);
   const { photos: rawPhotos, ...rawFields } = changes ?? {};
@@ -697,6 +700,7 @@ export async function updateListing(store, { uid, venueId, changes, bucket, now 
         uid,
         venueId,
         bucket,
+        storageOrigin,
         referenceAvailable: Boolean(listing.referenceAvailable),
       });
       removed = removedUploads(listing.photos, update.photos);

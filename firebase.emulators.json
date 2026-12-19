@@ -1,0 +1,28 @@
+{
+  "// purpose": "The whole backend on this machine, for `npm run emulators`: Auth, Firestore (the named 'default' database, with the real rules), Functions and Storage. Separate from firebase.json because the storage deploy target there names the live bucket by project, and the emulators run under a demo project id so nothing can reach production.",
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": ["node_modules", ".git", "*.local"]
+    }
+  ],
+  "firestore": [
+    {
+      "database": "default",
+      "rules": "firestore.rules",
+      "indexes": "firestore.indexes.json"
+    }
+  ],
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "emulators": {
+    "singleProjectMode": true,
+    "auth": { "port": 9099 },
+    "firestore": { "port": 8080 },
+    "functions": { "port": 5001 },
+    "storage": { "port": 9199 },
+    "ui": { "enabled": true, "port": 4000 }
+  }
+}

@@ -367,3 +367,26 @@ deploy step.
 Viewer rather than admin on the second one: the deploy only needs to *look up*
 the bucket. Writing the storage ruleset is a `firebaserules.*` operation, which
 the first role already covers.
+
+## Running the whole backend locally
+
+To try onboarding (or anything else) end to end without touching the live
+project, run every service on your machine with the Firebase emulators. They
+need Java 21 or later on `PATH` (or `JAVA_HOME` set).
+
+```bash
+npm run emulators      # Auth, Firestore, Functions and Storage, as project demo-dibs
+npm run web:emulated   # the web app, pointed at those emulators
+```
+
+- The emulators run as `demo-dibs`, a demo project that can never reach a
+  real one. The app pins that project id itself in emulator mode, because
+  `.env.local` would otherwise override it.
+- Nothing is emailed. Sign-in links appear in the Auth emulator's output, and
+  the onboarding emails (claim verification, welcome) are written to the
+  Functions log, links included.
+- Data lives only as long as the emulators run. The emulator UI at
+  http://127.0.0.1:4000 shows it.
+- To use the team tools, give a signed-in test account the `admin` claim in
+  the emulator UI (Authentication → edit user → custom claims
+  `{"admin": true}`), then press **Check again** on the team page.
