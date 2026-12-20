@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { InviteComposer, type ComposeTarget } from '@/components/admin/invite-composer';
 import {
   adminStyles,
   Button,
@@ -29,7 +30,7 @@ import {
   admin,
   formatDate,
   INVITATION_LABELS,
-  seedFor,
+  SEND_LABELS,
   type InvitationRow,
   type InvitationStatus,
 } from '@/lib/admin';
@@ -64,6 +65,15 @@ export default function Invitations() {
   const [status, setStatus] = useState<string>(
     STATUS_OPTIONS.some((o) => o.value === params.status) ? String(params.status) : 'all',
   );
+  const [composing, setComposing] = useState<ComposeTarget | null>(null);
+
+  const compose = (row: InvitationRow) => {
+    setComposing({
+      kind: 'resend',
+      invite: row,
+      venue: venues.venues.find((v) => v.id === row.venueId) ?? null,
+    });
+  };
 
   const reload = () => {
     loaded.reload();
@@ -111,14 +121,50 @@ export default function Invitations() {
             ? `Revoked ${formatDate(row.revokedAt)}`
             : formatDate(row.expiresAt),
     },
-    { key: 'actions', title: '', flex: 2.4, render: (row) => <RowActions row={row} reload={reload} /> },
+    {
+      key: 'emailed',
+      title: 'Last email',
+      flex: 1.3,
+      render: (row) =>
+        row.lastSend ? (
+          <View>
+            <Text variant="body">{formatDate(row.lastSend.at, true)}</Text>
+            <Text variant="caption" color={row.lastSend.status === 'failed' ? Colors.eyebrow : undefined}>
+              {SEND_LABELS[row.lastSend.status]}
+              {row.sendCount > 1 ? ` · ${row.sendCount} emails` : ''}
+            </Text>
+          </View>
+        ) : (
+          '—'
+        ),
+    },
+    {
+      key: 'actions',
+      title: '',
+      flex: 2.4,
+      render: (row) => <RowActions row={row} reload={reload} onEmail={() => compose(row)} />,
+    },
   ];
 
   return (
     <Page title="Invitations" subtitle="Venue-specific links for owners to claim their listing.">
-      <Section title="New invitation">
+      <Section title={composing?.kind === 'resend' ? 'Invitation email' : 'New invitation'}>
         <LoadState loaded={venues}>
-          {() => <NewInvitation venues={venues.venues} reload={reload} />}
+          {() =>
+            composing ? (
+              <InviteComposer
+                key={composing.kind === 'new' ? composing.venue.id : composing.invite.id}
+                target={composing}
+                onClose={() => setComposing(null)}
+                onSent={reload}
+              />
+            ) : (
+              <NewInvitation
+                venues={venues.venues}
+                onCompose={(venue) => setComposing({ kind: 'new', venue })}
+              />
+            )
+          }
         </LoadState>
       </Section>
       <Section title="All invitations">
@@ -136,56 +182,22 @@ export default function Invitations() {
   );
 }
 
-function NewInvitation({ venues, reload }: { venues: AdminVenue[]; reload: () => void }) {
+function NewInvitation({
+  venues,
+  onCompose,
+}: {
+  venues: AdminVenue[];
+  onCompose: (venue: AdminVenue) => void;
+}) {
   const [search, setSearch] = useState('');
   const [venueId, setVenueId] = useState<string | null>(null);
-  const [email, setEmail] = useState('');
-  const [days, setDays] = useState('30');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ link: string; venue: string } | null>(null);
 
   const invitable = venues.filter((v) => !v.archived && !v.claim && !v.liveInvite);
   const shown = invitable.filter((v) => matches(search, [v.name, v.neighborhood])).slice(0, 24);
   const venue = invitable.find((v) => v.id === venueId) ?? null;
 
-  async function generate() {
-    setError(null);
-    if (!venue) return setError('Choose a venue.');
-    const expiresInDays = Number(days);
-    if (!Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 90) {
-      return setError('Expiry must be a whole number of days, 1–90.');
-    }
-    setBusy(true);
-    try {
-      const result = await admin.createInvitation({
-        venueId: venue.id,
-        email: email.trim(),
-        seed: seedFor(venue),
-        expiresInDays,
-      });
-      setCreated({ link: result.link, venue: venue.name });
-      setVenueId(null);
-      setEmail('');
-      reload();
-    } catch (createError) {
-      setError(createError instanceof Error ? createError.message : 'Couldn’t create the invitation.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <Card>
-      {created ? (
-        <View style={styles.linkBox}>
-          <Text variant="bodyStrong">Invitation for {created.venue}</Text>
-          <Text variant="body" selectable style={adminStyles.mono}>
-            {created.link}
-          </Text>
-          <CopyButton text={created.link} />
-        </View>
-      ) : null}
       <Text variant="caption">
         Unclaimed, listed venues without an active invitation ({invitable.length}).
       </Text>
@@ -203,24 +215,25 @@ function NewInvitation({ venues, reload }: { venues: AdminVenue[]; reload: () =>
           </View>
         </>
       )}
-      <View style={adminStyles.row}>
-        <FormField label="Recipient’s email" value={email} onChange={setEmail} placeholder="owner@venue.com" inputMode="email" />
-        <View style={styles.days}>
-          <FormField label="Expires after (days)" value={days} onChange={setDays} inputMode="numeric" />
-        </View>
-      </View>
-      {error ? <Notice tone="error">{error}</Notice> : null}
       <Button
-        label={busy ? 'Generating…' : venue ? `Generate link for ${venue.name}` : 'Generate invitation link'}
-        onPress={() => void generate()}
-        disabled={busy}
+        label={venue ? `Generate Invite Email for ${venue.name}` : 'Generate Invite Email'}
+        onPress={() => venue && onCompose(venue)}
+        disabled={!venue}
         style={styles.self}
       />
     </Card>
   );
 }
 
-function RowActions({ row, reload }: { row: InvitationRow; reload: () => void }) {
+function RowActions({
+  row,
+  reload,
+  onEmail,
+}: {
+  row: InvitationRow;
+  reload: () => void;
+  onEmail: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [regenerating, setRegenerating] = useState(false);
@@ -245,6 +258,15 @@ function RowActions({ row, reload }: { row: InvitationRow; reload: () => void })
     <View style={styles.actions}>
       <View style={adminStyles.row}>
         {row.link ? <CopyButton text={row.link} /> : null}
+        {canChange ? (
+          <Button
+            variant="secondary"
+            label={row.lastSend ? 'Resend email' : 'Email'}
+            disabled={busy}
+            onPress={onEmail}
+            style={adminStyles.smallButton}
+          />
+        ) : null}
         {canChange && row.status === 'pending' ? (
           <Button
             variant="secondary"
@@ -301,7 +323,6 @@ function RowActions({ row, reload }: { row: InvitationRow; reload: () => void })
 const styles = StyleSheet.create({
   filters: { gap: Spacing.md },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
-  days: { width: 200 },
   self: { alignSelf: 'flex-start' },
   actions: { gap: Spacing.xs },
   linkBox: {

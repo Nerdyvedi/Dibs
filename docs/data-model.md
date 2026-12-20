@@ -223,6 +223,8 @@ analytics, and a claim can read the invitation inside a transaction.
 | `createdAt`, `createdBy`, `expiresAt` | | |
 | `redeemedAt`, `redeemedBy` | | Set by the claim |
 | `revokedAt`, `revokedBy`, `supersededBy`, `replaces` | | Revoking and regenerating |
+| `sends` | map[] | The invitation emails sent from the admin portal, last 20: `{ to, name, subject, status, at, by, providerId? }`. `status` is `sent` (accepted by Resend), `failed`, or `logged` under the emulators. Never the body or the link |
+| `lastSend` | map | The latest of `sends` |
 
 Team-only to read; written only by the functions.
 
@@ -256,6 +258,13 @@ claims). Written by `claimSpace`; the person can read theirs and set
 
 The welcome email, at most once per account: `pending → sending → sent` (or
 `failed`, retried on the next claim call, up to five attempts). Team-only.
+
+### `mail/invite-{hash}`
+
+One attempt to send an invitation email, keyed by a hash of the random send
+key the admin composer makes per attempt, so repeated clicks or a retried
+request send once: `sending → sent | logged | failed`, with a two-minute
+lease. A finished attempt keeps its result, which a repeat returns. Team-only.
 
 ### `analytics_events/{id}`
 

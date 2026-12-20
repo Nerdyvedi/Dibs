@@ -16,7 +16,9 @@ import {
   createInvitation as createInvitationCore,
   describeInvitation,
   finishWelcomeEmail,
+  inviteState,
   millis,
+  normaliseInviteEmail,
   OnboardingError,
   regenerateInvitation as regenerateInvitationCore,
   revokeInvitation as revokeInvitationCore,
@@ -31,16 +33,21 @@ import {
   authoriseAdmin,
   checkPhotoBytes,
   conciergeEnquiryRow,
+  finishInvitationSend,
+  isSendKey,
   eventRow,
   invitationRow,
   overviewCounts,
   parseAdminEmails,
+  recordInvitationSend,
   saveVenue,
   setVenueArchived,
+  takeInvitationSend,
   threadEnquiryRow,
   venuePhotoPrefix,
   venueRecordRow,
 } from './admin.js';
+import { checkInviteMessage, renderInvitationEmail } from './invite-email.js';
 import { renderClaimVerificationEmail, renderWelcomeEmail } from './onboarding-email.js';
 import {
   checkRateLimit,
@@ -325,7 +332,12 @@ async function takeRateLimit(email, ip) {
 
 const RESEND_TIMEOUT_MS = 10_000;
 
-async function sendWithResend({ to, subject, html, text, label = 'sign-in email' }) {
+/**
+ * Sends one email. Truthy on success — Resend's id for the message when it
+ * gives one — and false on any failure, which is logged without the message.
+ * An idempotency key makes Resend send a repeated request only once.
+ */
+async function sendWithResend({ to, subject, html, text, label = 'sign-in email', idempotencyKey }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RESEND_TIMEOUT_MS);
   try {
@@ -335,6 +347,7 @@ async function sendWithResend({ to, subject, html, text, label = 'sign-in email'
       headers: {
         Authorization: `Bearer ${RESEND_API_KEY.value()}`,
         'Content-Type': 'application/json',
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       },
       body: JSON.stringify({ from: SIGN_IN_FROM, to: [to], subject, html, text }),
     });
@@ -349,7 +362,8 @@ async function sendWithResend({ to, subject, html, text, label = 'sign-in email'
       });
       return false;
     }
-    return true;
+    const sent = await response.json().catch(() => ({}));
+    return typeof sent?.id === 'string' && sent.id ? sent.id : true;
   } catch (error) {
     logger.error(`${label} could not reach Resend`, { name: error?.name });
     return false;
@@ -475,6 +489,7 @@ const REASON_CODES = {
   'invalid-input': 'invalid-argument',
   unauthenticated: 'unauthenticated',
   forbidden: 'permission-denied',
+  'in-progress': 'aborted',
 };
 
 /**
@@ -845,6 +860,57 @@ async function audit(entry) {
   }
 }
 
+/**
+ * The invitation an email will carry: a new one for the venue, the same one
+ * if its link still works and the address is unchanged, or else a fresh link
+ * that replaces it. Audited as the create and regenerate actions are.
+ */
+async function inviteForSend(db, { admin, data, email }) {
+  if (!data.inviteId) {
+    const { inviteId, token } = await createInvitationCore(db, {
+      adminUid: admin.uid,
+      venueId: data.venueId,
+      email,
+      seed: data.seed,
+      expiresInDays: data.expiresInDays,
+      now: new Date(),
+    });
+    await audit({
+      action: 'invitation.create',
+      admin,
+      target: { type: 'invitation', id: inviteId },
+      summary: `Invited an owner to claim ${String(data.seed?.name ?? data.venueId)}`,
+      details: { venueId: data.venueId },
+    });
+    return { ...(await db.get(`invitations/${inviteId}`)), inviteId, token };
+  }
+
+  const previous = String(data.inviteId);
+  const invite = await db.get(`invitations/${previous}`);
+  if (!invite) throw new OnboardingError('invalid', 'No such invitation.');
+  if (invite.supersededBy) {
+    throw new OnboardingError('invalid', 'This invitation was replaced. Send the newer one instead.');
+  }
+  if (inviteState(invite, new Date()) === 'pending' && invite.email === email && invite.token) {
+    return { ...invite, inviteId: previous };
+  }
+  const { inviteId, token } = await regenerateInvitationCore(db, {
+    adminUid: admin.uid,
+    inviteId: previous,
+    email,
+    expiresInDays: data.expiresInDays,
+    now: new Date(),
+  });
+  await audit({
+    action: 'invitation.regenerate',
+    admin,
+    target: { type: 'invitation', id: inviteId },
+    summary: 'Regenerated an invitation link',
+    details: { replaces: previous },
+  });
+  return { ...invite, inviteId, token };
+}
+
 const ADMIN_ACTIONS = {
   /** Who is signed in; the portal's own check that it may open. */
   session: ({ admin }) => ({ email: admin.email }),
@@ -1104,6 +1170,79 @@ const ADMIN_ACTIONS = {
     return { inviteId, link: invitationLink(publicOrigin(request), token) };
   },
 
+  /**
+   * Emails a venue owner their invitation, written in the portal's composer.
+   * With a venueId it creates the invitation, for the address it is sent to;
+   * with an inviteId it sends that invitation again, issuing a fresh link
+   * first if the link no longer works or the address has changed — so an
+   * invitation always belongs to the address it was last sent to.
+   *
+   * The composer's send key makes a repeated click one email. The send is
+   * recorded on the invitation either way, and reported rather than thrown,
+   * so the portal can say what happened and offer a retry.
+   */
+  async sendInvitationEmail({ admin, data, request }) {
+    const { value: message, errors } = checkInviteMessage(data);
+    const email = normaliseInviteEmail(data.email);
+    if (!email) errors.email = 'Enter the recipient’s email address.';
+    if (Object.keys(errors).length > 0) {
+      throw new OnboardingError('invalid-input', Object.values(errors)[0], { fieldErrors: errors });
+    }
+    if (!isSendKey(data.sendKey)) throw new HttpsError('invalid-argument', 'Reopen the composer and try again.');
+
+    const db = store();
+    const lease = `mail/invite-${createHash('sha256').update(data.sendKey).digest('hex').slice(0, 40)}`;
+    const earlier = await takeInvitationSend(db, { path: lease, by: admin.uid, now: new Date() });
+    if (earlier) return { ...earlier, repeated: true };
+
+    let invitation = null;
+    try {
+      invitation = await inviteForSend(db, { admin, data, email });
+      const link = invitationLink(publicOrigin(request), invitation.token);
+      const venueName = invitation.seed?.name ?? invitation.venueId;
+      const rendered = renderInvitationEmail({ link, venueName, ...message });
+      const outcome = await sendOnboardingEmail({
+        to: email,
+        ...rendered,
+        label: 'invitation email',
+        idempotencyKey: data.sendKey,
+      });
+      const now = new Date();
+      const status = !outcome ? 'failed' : EMULATED ? 'logged' : 'sent';
+      await recordInvitationSend(db, {
+        inviteId: invitation.inviteId,
+        send: {
+          to: email,
+          name: message.recipientName,
+          subject: message.subject,
+          status,
+          at: now,
+          by: admin.email,
+          ...(typeof outcome === 'string' ? { providerId: outcome } : {}),
+        },
+      });
+      await audit({
+        action: 'invitation.email',
+        admin,
+        target: { type: 'invitation', id: invitation.inviteId },
+        summary: `${status === 'failed' ? 'Couldn’t email' : 'Emailed'} the invitation for ${venueName}`,
+        details: { venueId: invitation.venueId, to: email, status },
+      });
+      const result = {
+        inviteId: invitation.inviteId,
+        link,
+        to: email,
+        status,
+        sentAt: now.getTime(),
+      };
+      await finishInvitationSend(db, { path: lease, status, result: status === 'failed' ? null : result, now });
+      return result;
+    } catch (error) {
+      await finishInvitationSend(db, { path: lease, status: 'failed', now: new Date() }).catch(() => {});
+      throw error;
+    }
+  },
+
   async auditLogs() {
     const snapshot = await getFirestore(DATABASE_ID)
       .collection('audit_logs')
@@ -1114,7 +1253,7 @@ const ADMIN_ACTIONS = {
   },
 };
 
-export const adminApi = onCall({ ...CALLABLE, secrets: [ADMIN_EMAILS] }, (request) =>
+export const adminApi = onCall({ ...CALLABLE, secrets: [ADMIN_EMAILS, RESEND_API_KEY] }, (request) =>
   onboarding('adminApi', async () => {
     // First, before the action is even looked at.
     const allowlist = adminAllowlist();

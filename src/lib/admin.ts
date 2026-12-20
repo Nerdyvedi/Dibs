@@ -80,6 +80,35 @@ export type InvitationRow = {
   supersededBy: string | null;
   replaces: string | null;
   link: string | null;
+  /** The most recent invitation email, if one was sent from the portal. */
+  lastSend: InvitationSend | null;
+  sendCount: number;
+};
+
+/** sent: accepted by the mail provider; logged: written to the emulator log. */
+export type SendStatus = 'sent' | 'failed' | 'logged';
+
+export type InvitationSend = {
+  to: string;
+  name: string;
+  subject: string;
+  status: SendStatus;
+  at: number | null;
+};
+
+export type SendInvitationResult = {
+  inviteId: string;
+  link: string;
+  to: string;
+  status: SendStatus;
+  sentAt: number;
+  repeated?: boolean;
+};
+
+export const SEND_LABELS: Record<SendStatus, string> = {
+  sent: 'Sent',
+  failed: 'Not sent',
+  logged: 'Logged (emulator)',
 };
 
 export type EnquiryRow = {
@@ -205,6 +234,21 @@ export const admin = {
       ...(email ? { email } : {}),
       ...(expiresInDays ? { expiresInDays } : {}),
     }),
+  /**
+   * Emails an invitation. With venueId it creates one for that address; with
+   * inviteId it sends that one again (a fresh link if the address changed or
+   * the link stopped working). sendKey makes a repeated request one email.
+   */
+  sendInvitationEmail: (
+    input: {
+      email: string;
+      recipientName: string;
+      subject: string;
+      body: string;
+      sendKey: string;
+      expiresInDays?: number;
+    } & ({ venueId: string; seed: InvitationSeed } | { inviteId: string }),
+  ) => adminCall<SendInvitationResult>('sendInvitationEmail', input),
   auditLogs: () => adminCall<{ entries: AuditEntry[] }>('auditLogs'),
 };
 

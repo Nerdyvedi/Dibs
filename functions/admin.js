@@ -279,7 +279,89 @@ export function invitationRow(id, invite, now, linkFor) {
     supersededBy: typeof invite.supersededBy === 'string' ? invite.supersededBy : null,
     replaces: typeof invite.replaces === 'string' ? invite.replaces : null,
     link: status === 'pending' && invite.token ? linkFor(invite.token) : null,
+    lastSend: sendRow(invite.lastSend),
+    sendCount: Array.isArray(invite.sends) ? invite.sends.length : 0,
   };
+}
+
+function sendRow(send) {
+  if (!send || typeof send !== 'object') return null;
+  return {
+    to: text(send.to),
+    name: text(send.name),
+    subject: text(send.subject),
+    status: SEND_STATUSES.includes(send.status) ? send.status : 'failed',
+    at: millis(send.at),
+  };
+}
+
+// ——— Invitation emails ——————————————————————————————————————————
+
+/**
+ * What became of one email: accepted by the mail provider, refused, or —
+ * under the emulators — written to the log instead of sent.
+ */
+export const SEND_STATUSES = ['sent', 'failed', 'logged'];
+
+/** How long one attempt holds its send key before a retry may take it. */
+export const INVITE_SEND_LEASE_MS = 2 * 60 * 1000;
+
+/** A send key is made by the composer, once per attempt: random and opaque. */
+export function isSendKey(raw) {
+  return typeof raw === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(raw);
+}
+
+/**
+ * Takes the right to send for this attempt, so repeated clicks, a retried
+ * request or two open tabs send one email, not several. Returns null to go
+ * ahead; the earlier result when this attempt has already been sent; and
+ * refuses while another request holds it.
+ */
+export async function takeInvitationSend(store, { path, by, now }) {
+  return store.runTransaction(async (tx) => {
+    const held = await tx.get(path);
+    if (held?.status === 'sent' || held?.status === 'logged') return held.result ?? {};
+    const leaseUntil = millis(held?.leaseUntil);
+    if (held?.status === 'sending' && leaseUntil !== null && leaseUntil > now.getTime()) {
+      throw new OnboardingError('in-progress', 'This invitation is already being sent.');
+    }
+    tx.set(path, {
+      kind: 'invitation',
+      status: 'sending',
+      by,
+      attempts: (held?.attempts ?? 0) + 1,
+      createdAt: held?.createdAt ?? now,
+      leaseUntil: new Date(now.getTime() + INVITE_SEND_LEASE_MS),
+    });
+    return null;
+  });
+}
+
+/** Releases the send key, keeping the result for any repeat of the same attempt. */
+export async function finishInvitationSend(store, { path, status, result, now }) {
+  await store.update(path, {
+    status,
+    finishedAt: now,
+    leaseUntil: null,
+    ...(result ? { result } : {}),
+  });
+}
+
+/** Most sends an invitation keeps a record of; the oldest drop off. */
+export const MAX_SEND_RECORDS = 20;
+
+/**
+ * Records one email on the invitation it carried: to whom, when, and what
+ * became of it. Never the body or the link.
+ */
+export async function recordInvitationSend(store, { inviteId, send }) {
+  const path = `invitations/${inviteId}`;
+  await store.runTransaction(async (tx) => {
+    const invite = await tx.get(path);
+    if (!invite) return;
+    const sends = Array.isArray(invite.sends) ? invite.sends : [];
+    tx.update(path, { sends: [...sends, send].slice(-MAX_SEND_RECORDS), lastSend: send });
+  });
 }
 
 // ——— Accounts and the dashboard ————————————————————————————————
@@ -447,6 +529,7 @@ export const AUDIT_ACTIONS = [
   'invitation.create',
   'invitation.revoke',
   'invitation.regenerate',
+  'invitation.email',
   'account.suspend',
   'account.reactivate',
 ];

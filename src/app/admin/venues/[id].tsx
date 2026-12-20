@@ -7,7 +7,6 @@ import {
   adminStyles,
   Button,
   Card,
-  CopyButton,
   FormField,
   LinkText,
   LoadState,
@@ -16,6 +15,7 @@ import {
   Section,
   Status,
 } from '@/components/admin/ui';
+import { InviteComposer } from '@/components/admin/invite-composer';
 import { EnquiryTable, EventTable } from '@/components/admin/tables';
 import { useAdminVenues, type AdminVenue } from '@/components/admin/use-admin-venues';
 import { Text } from '@/components/ui/text';
@@ -27,7 +27,7 @@ import {
   fieldsFromVenue,
   formatDate,
   publicVenueUrl,
-  seedFor,
+  SEND_LABELS,
   uploadVenuePhoto,
   type VenuesResponse,
 } from '@/lib/admin';
@@ -183,11 +183,7 @@ function VenueDetail({
 // ——— Ownership and invitations ————————————————————————————————
 
 function Ownership({ venue, reload }: { venue: AdminVenue; reload: () => void }) {
-  const [email, setEmail] = useState('');
-  const [days, setDays] = useState('30');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [link, setLink] = useState<string | null>(null);
+  const [composing, setComposing] = useState(false);
 
   if (venue.claim) {
     return (
@@ -204,84 +200,64 @@ function Ownership({ venue, reload }: { venue: AdminVenue; reload: () => void })
     );
   }
 
-  async function generate() {
-    setError(null);
-    const expiresInDays = Number(days);
-    if (!Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 90) {
-      return setError('Expiry must be a whole number of days, 1–90.');
-    }
-    setBusy(true);
-    try {
-      const result = await admin.createInvitation({
-        venueId: venue.id,
-        email: email.trim(),
-        seed: seedFor(venue),
-        expiresInDays,
-      });
-      setLink(result.link);
-      setEmail('');
-      reload();
-    } catch (createError) {
-      setError(createError instanceof Error ? createError.message : 'Couldn’t create the invitation.');
-    } finally {
-      setBusy(false);
-    }
+  if (composing) {
+    return (
+      <InviteComposer
+        target={
+          venue.liveInvite
+            ? { kind: 'resend', invite: venue.liveInvite, venue }
+            : { kind: 'new', venue }
+        }
+        onClose={() => setComposing(false)}
+        onSent={reload}
+      />
+    );
   }
 
+  const last = venue.liveInvite?.lastSend ?? null;
   return (
     <Card>
       <View style={adminStyles.row}>
         <Status label="Unclaimed" />
         {venue.liveInvite ? <Status label="Invitation active" tone="live" /> : null}
       </View>
-      {link ? (
-        <View style={styles.linkBox}>
-          <Text variant="caption">
-            Send this link to the owner. It works only for the address it was made for, and stops
-            working once they claim the venue.
+      {venue.liveInvite ? (
+        <>
+          <Text variant="body">
+            Invited {venue.liveInvite.email} on {formatDate(venue.liveInvite.createdAt)}; expires{' '}
+            {formatDate(venue.liveInvite.expiresAt)}.
+            {last
+              ? ` Last emailed ${formatDate(last.at, true)} to ${last.to} (${SEND_LABELS[last.status].toLowerCase()}).`
+              : ' Not emailed from the portal yet.'}{' '}
+            <LinkText href={`/admin/invitations?q=${encodeURIComponent(venue.name)}`}>
+              Copy, revoke or regenerate it
+            </LinkText>
           </Text>
-          <Text variant="body" selectable style={adminStyles.mono}>
-            {link}
-          </Text>
-          <CopyButton text={link} />
-        </View>
-      ) : null}
-      {venue.liveInvite && !link ? (
-        <Text variant="body">
-          Invited {venue.liveInvite.email} on {formatDate(venue.liveInvite.createdAt)}; expires{' '}
-          {formatDate(venue.liveInvite.expiresAt)}.{' '}
-          <LinkText href={`/admin/invitations?q=${encodeURIComponent(venue.name)}`}>
-            Copy, revoke or regenerate it
-          </LinkText>
-        </Text>
-      ) : null}
-      {!venue.liveInvite ? (
+          <Button
+            variant="secondary"
+            label="Resend invite email"
+            onPress={() => setComposing(true)}
+            style={styles.self}
+          />
+        </>
+      ) : (
         <>
           <Text variant="bodyStrong">Invite the owner to claim it</Text>
-          <View style={adminStyles.row}>
-            <FormField
-              label="Owner’s email"
-              value={email}
-              onChange={setEmail}
-              placeholder="owner@venue.com"
-              inputMode="email"
-            />
-            <View style={styles.days}>
-              <FormField label="Expires after (days)" value={days} onChange={setDays} inputMode="numeric" />
-            </View>
-          </View>
-          {error ? <Notice tone="error">{error}</Notice> : null}
+          <Text variant="caption">
+            Write and preview a branded email with this venue’s own invitation link. The link is
+            created for the address you send it to.
+          </Text>
           <Button
-            label={busy ? 'Generating…' : 'Generate invitation link'}
-            onPress={() => void generate()}
-            disabled={busy || venue.archived === true}
+            label="Generate Invite Email"
+            onPress={() => setComposing(true)}
+            disabled={venue.archived === true}
             style={styles.self}
           />
           {venue.archived ? (
             <Text variant="caption">Restore the venue before inviting its owner.</Text>
           ) : null}
         </>
-      ) : null}
+      )}
     </Card>
   );
 }
@@ -527,13 +503,6 @@ function Small({ label, onPress }: { label: string; onPress: () => void }) {
 
 const styles = StyleSheet.create({
   self: { alignSelf: 'flex-start' },
-  days: { width: 200 },
-  linkBox: {
-    gap: Spacing.xs,
-    padding: Spacing.md,
-    borderRadius: Radii.sm,
-    backgroundColor: Colors.background,
-  },
   formGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
   half: { flexGrow: 1, flexBasis: 320 },
   full: { flexBasis: '100%' },
