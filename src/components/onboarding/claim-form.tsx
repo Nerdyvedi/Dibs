@@ -146,8 +146,8 @@ export function ClaimForm({
               />
               <ErrorText error={error} />
               <Text style={styles.small}>
-                Joining is free during the pilot. No password needed: if you already have a Dibs
-                account with this address, the link signs you in to it.
+                No password needed: if you already have a Dibs account with this address, the
+                link signs you in to it.
               </Text>
             </>
           )}

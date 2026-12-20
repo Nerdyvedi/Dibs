@@ -119,7 +119,7 @@ export function renderClaimVerificationEmail({ link, email, venueName }) {
           email,
         )}</strong> and claim <strong style="font-weight:600;">${escapeHtml(venueName)}</strong> on Dibs.`,
       },
-      'Joining is free during the pilot, and you decide which events you accept.',
+      'You decide which events you accept, and nothing is booked without your say-so.',
     ],
     button: { href: link, label: 'Confirm and claim' },
     fineprint:
@@ -134,7 +134,7 @@ export function renderClaimVerificationEmail({ link, email, venueName }) {
     '',
     link,
     '',
-    'Joining is free during the pilot, and you decide which events you accept.',
+    'You decide which events you accept, and nothing is booked without your say-so.',
     '',
     'This link works once and expires soon. If you weren’t expecting it, you can',
     'ignore this email. Never forward it: whoever opens it can claim your space.',
