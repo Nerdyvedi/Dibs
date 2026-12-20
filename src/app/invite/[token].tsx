@@ -5,7 +5,6 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DButton } from '@/components/discovery/buttons';
-import { VenuePhoto } from '@/components/discovery/venue-photo';
 import { Wordmark } from '@/components/discovery/wordmark';
 import { VideoEmbed } from '@/components/onboarding/video-embed';
 import { D, DFonts, useDiscoveryLayout } from '@/constants/discovery';
@@ -18,7 +17,6 @@ import {
   type InviteSummary,
 } from '@/lib/invite-model';
 import { claimSpace, getInvitation, OnboardingFailure, trackInvitation } from '@/lib/onboarding';
-import { venueMeta } from '@/lib/venues';
 import { useAuth } from '@/state/auth';
 
 /**
@@ -31,8 +29,8 @@ const VIDEO = 'https://www.youtube-nocookie.com/embed/vWasJP5AlEQ?rel=0';
 /**
  * /invite/:token — the personal invitation a venue owner receives.
  *
- * It introduces Dibs, shows the listing we have already made for their space,
- * and leads to it to claim. The same address, with ?step=complete, is where
+ * It introduces Dibs and leads straight to the listing we have already made
+ * for their space, where they claim it. The same address, with ?step=complete, is where
  * the emailed verification link returns: there the claim itself is made.
  *
  * The token is the only secret in the flow. It is never logged or sent to
@@ -146,8 +144,6 @@ function LiveInvitation({
 }) {
   const router = useRouter();
   const { isPhone } = useDiscoveryLayout();
-  // The venue as organisers see it, so a space the team added or corrected in
-  // the admin portal shows its own photograph here, not only bundled ones.
   const venue = useVenues().find((candidate) => candidate.id === venueId);
 
   function claim() {
@@ -173,24 +169,16 @@ function LiveInvitation({
         <VideoEmbed src={VIDEO} title="Dibs for venue owners" />
       </View>
 
-      <View style={styles.listingCard}>
-        {venue ? <VenuePhoto venue={venue} aspectRatio={isPhone ? 1.6 : 2.1} /> : null}
-        <View style={styles.listingText}>
-          <Text style={styles.listingName}>{summary.venueName || venue?.name}</Text>
-          {venue ? <Text style={styles.listingMeta}>{venueMeta(venue)}</Text> : null}
-          <Text style={styles.listingBody}>
-            We’ve already created a listing for your space. Take a look, make it yours and start
-            connecting with event organisers.
-          </Text>
-        </View>
-      </View>
+      <Text role="heading" aria-level={2} style={styles.joinTitle}>
+        Join the Dibs family
+      </Text>
+      <Text style={styles.joinBody}>
+        Become part of a growing community of Philadelphia spaces bringing people together. Fill
+        your quiet nights, meet new crowds and be the place everyone talks about. You choose which
+        events you accept, and nothing is booked without your say-so.
+      </Text>
 
       <DButton label="Claim your space" onPress={claim} style={[styles.cta, styles.primaryCta]} />
-
-      <Text style={styles.pilot}>
-        Joining is free during the pilot. You stay in control: you choose which events you accept,
-        and nothing is booked without your say-so.
-      </Text>
     </View>
   );
 }
@@ -411,33 +399,16 @@ const styles = StyleSheet.create({
   video: {
     marginTop: 26,
   },
-  listingCard: {
-    marginTop: 26,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: D.line,
-    overflow: 'hidden',
-    backgroundColor: '#fff',
-  },
-  listingText: {
-    padding: 18,
-  },
-  listingName: {
+  joinTitle: {
+    marginTop: 32,
     fontFamily: DFonts.bold,
-    fontSize: 20,
-    lineHeight: 26,
-    letterSpacing: -0.4,
+    fontSize: 24,
+    lineHeight: 30,
+    letterSpacing: -0.6,
     color: D.ink,
   },
-  listingMeta: {
-    marginTop: 4,
-    fontFamily: DFonts.regular,
-    fontSize: 14,
-    lineHeight: 20,
-    color: D.muted,
-  },
-  listingBody: {
-    marginTop: 12,
+  joinBody: {
+    marginTop: 8,
     fontFamily: DFonts.regular,
     fontSize: 16,
     lineHeight: 24,
@@ -450,13 +421,6 @@ const styles = StyleSheet.create({
   primaryCta: {
     marginTop: 24,
     minWidth: 220,
-  },
-  pilot: {
-    marginTop: 16,
-    fontFamily: DFonts.regular,
-    fontSize: 14,
-    lineHeight: 21,
-    color: D.muted,
   },
   help: {
     marginTop: 18,
