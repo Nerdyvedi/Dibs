@@ -13,7 +13,8 @@
  * invitation is still consumed only by claimSpace, after a successful claim.
  */
 
-import { randomBytes } from 'node:crypto';
+import { Buffer } from 'node:buffer';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import {
   inviteState,
@@ -290,8 +291,15 @@ function sendRow(send) {
     to: text(send.to),
     name: text(send.name),
     subject: text(send.subject),
-    status: SEND_STATUSES.includes(send.status) ? send.status : 'failed',
+    // What became of it once it left: a delivery report from Resend, when
+    // one has come, says more than "accepted".
+    status: DELIVERY_STATUSES.includes(send.delivery)
+      ? send.delivery
+      : SEND_STATUSES.includes(send.status)
+        ? send.status
+        : 'failed',
     at: millis(send.at),
+    deliveryAt: millis(send.deliveryAt),
   };
 }
 
@@ -302,6 +310,13 @@ function sendRow(send) {
  * under the emulators — written to the log instead of sent.
  */
 export const SEND_STATUSES = ['sent', 'failed', 'logged'];
+
+/**
+ * What the mail provider later reported about an email it accepted, from its
+ * webhooks: delivered to the recipient's server, bounced, marked as spam by
+ * the recipient, or held up and still being retried.
+ */
+export const DELIVERY_STATUSES = ['delivered', 'bounced', 'complained', 'delayed'];
 
 /** How long one attempt holds its send key before a retry may take it. */
 export const INVITE_SEND_LEASE_MS = 2 * 60 * 1000;
@@ -359,8 +374,147 @@ export async function recordInvitationSend(store, { inviteId, send }) {
   await store.runTransaction(async (tx) => {
     const invite = await tx.get(path);
     if (!invite) return;
-    const sends = Array.isArray(invite.sends) ? invite.sends : [];
-    tx.update(path, { sends: [...sends, send].slice(-MAX_SEND_RECORDS), lastSend: send });
+    const sends = [...(Array.isArray(invite.sends) ? invite.sends : []), send].slice(-MAX_SEND_RECORDS);
+    tx.update(path, { sends, lastSend: send, providerIds: providerIdsOf(sends) });
+  });
+}
+
+/**
+ * The provider ids of the sends kept, so a delivery report can find its
+ * invitation with one array-contains query.
+ */
+function providerIdsOf(sends) {
+  return sends.map((send) => send?.providerId).filter((id) => typeof id === 'string' && id);
+}
+
+// ——— Delivery reports (Resend webhooks) ——————————————————————————
+
+/** Resend's event types, and the delivery status each one records. */
+const RESEND_EVENTS = {
+  'email.delivered': 'delivered',
+  'email.bounced': 'bounced',
+  'email.complained': 'complained',
+  'email.delivery_delayed': 'delayed',
+};
+
+/**
+ * How final each report is. Webhooks can arrive out of order and more than
+ * once, so a report only replaces one that is no more final: a late "delayed"
+ * never hides a delivery, and a complaint, which follows a delivery, wins.
+ */
+const DELIVERY_RANK = { delayed: 1, delivered: 2, bounced: 2, complained: 3 };
+
+/** How far a webhook's timestamp may be from now before it is refused as a replay. */
+export const WEBHOOK_TOLERANCE_MS = 5 * 60 * 1000;
+
+/**
+ * Checks a webhook against its Svix signature, as Resend signs them: an
+ * HMAC-SHA256, keyed by the endpoint's signing secret (`whsec_` and base64),
+ * over `id.timestamp.body`. The signature header may carry several
+ * space-separated `v1,<base64>` signatures while the secret is rotated; any
+ * one of them will do. The body must be the raw bytes as they arrived.
+ */
+export function verifyWebhook({ secret, headers, body, now }) {
+  const id = headerValue(headers, 'svix-id');
+  const timestamp = headerValue(headers, 'svix-timestamp');
+  const signatures = headerValue(headers, 'svix-signature');
+  if (!id || !timestamp || !signatures || typeof secret !== 'string' || !secret) return false;
+  if (!/^\d+$/.test(timestamp)) return false;
+  if (Math.abs(now.getTime() - Number(timestamp) * 1000) > WEBHOOK_TOLERANCE_MS) return false;
+
+  const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
+  if (key.length === 0) return false;
+  const payload = Buffer.isBuffer(body) ? body : Buffer.from(String(body ?? ''), 'utf8');
+  const expected = createHmac('sha256', key)
+    .update(`${id}.${timestamp}.`)
+    .update(payload)
+    .digest();
+
+  return signatures.split(' ').some((entry) => {
+    const [version, signature] = entry.split(',');
+    if (version !== 'v1' || !signature) return false;
+    const given = Buffer.from(signature, 'base64');
+    return given.length === expected.length && timingSafeEqual(given, expected);
+  });
+}
+
+function headerValue(headers, name) {
+  const value = headers?.[name];
+  return typeof value === 'string' ? value : Array.isArray(value) ? value[0] : '';
+}
+
+/**
+ * The delivery report in a Resend webhook, or null for any other event (or
+ * one this can't read). Its time is when Resend says it happened.
+ */
+export function readDeliveryEvent(payload) {
+  const delivery = RESEND_EVENTS[payload?.type];
+  const providerId = payload?.data?.email_id;
+  if (!delivery || typeof providerId !== 'string' || !providerId) return null;
+  const at = new Date(payload.created_at);
+  if (Number.isNaN(at.getTime())) return null;
+  const bounceType = payload.data.bounce?.type;
+  return {
+    providerId,
+    delivery,
+    at,
+    ...(delivery === 'bounced' && typeof bounceType === 'string' ? { bounceType: bounceType.slice(0, 40) } : {}),
+  };
+}
+
+/** Whether a report should replace what a send already records. */
+export function supersedesDelivery(send, event) {
+  if (!DELIVERY_STATUSES.includes(send?.delivery)) return true;
+  const was = DELIVERY_RANK[send.delivery];
+  const now = DELIVERY_RANK[event.delivery];
+  if (now !== was) return now > was;
+  const recorded = millis(send.deliveryAt);
+  return recorded === null || event.at.getTime() > recorded;
+}
+
+/** One send with a report applied: its status and time, and a bounce's kind. */
+function withDelivery(send, event) {
+  const rest = { ...send };
+  delete rest.bounceType;
+  return {
+    ...rest,
+    delivery: event.delivery,
+    deliveryAt: event.at,
+    ...(event.bounceType ? { bounceType: event.bounceType } : {}),
+  };
+}
+
+/**
+ * What a report changes on an invitation: the send it is about, and lastSend
+ * when that is the same email. Null when the invitation holds no such send,
+ * or already holds a report at least as final.
+ */
+export function deliveryUpdate(invite, event) {
+  const sends = Array.isArray(invite?.sends) ? invite.sends : [];
+  const index = sends.findIndex((send) => send?.providerId === event.providerId);
+  if (index === -1 || !supersedesDelivery(sends[index], event)) return null;
+  const updated = withDelivery(sends[index], event);
+  const next = sends.map((send, i) => (i === index ? updated : send));
+  const update = { sends: next };
+  if (invite.lastSend?.providerId === event.providerId) update.lastSend = withDelivery(invite.lastSend, event);
+  return update;
+}
+
+/**
+ * Records a delivery report on the invitation whose email it is about.
+ * Returns what happened, for the log: recorded, stale (an earlier or more
+ * final report is already there), or unmatched — sign-in emails go through
+ * the same Resend account and have no invitation.
+ */
+export async function recordDeliveryEvent(store, event) {
+  return store.runTransaction(async (tx) => {
+    const matches = await tx.query('invitations', [['providerIds', 'array-contains', event.providerId]]);
+    if (matches.length === 0) return 'unmatched';
+    const updates = matches
+      .map(({ id, data }) => [`invitations/${id}`, deliveryUpdate(data, event)])
+      .filter(([, update]) => update);
+    for (const [path, update] of updates) tx.update(path, update);
+    return updates.length > 0 ? 'recorded' : 'stale';
   });
 }
 

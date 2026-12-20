@@ -4,6 +4,8 @@
  * onboarding.test.js; here is only what the portal adds.
  */
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import { createHmac } from 'node:crypto';
 import { describe, it } from 'node:test';
 
 import {
@@ -14,6 +16,11 @@ import {
   authoriseAdmin,
   checkPhotoBytes,
   conciergeEnquiryRow,
+  deliveryUpdate,
+  readDeliveryEvent,
+  recordDeliveryEvent,
+  verifyWebhook,
+  WEBHOOK_TOLERANCE_MS,
   eventRow,
   finishInvitationSend,
   isSendKey,
@@ -50,6 +57,19 @@ function memoryStore() {
           get: async (path) => {
             if (writes.length) throw new Error('Firestore transactions read before they write');
             return structuredClone(docs.get(path)) ?? null;
+          },
+          query: async (collection, filters) => {
+            if (writes.length) throw new Error('Firestore transactions read before they write');
+            return [...docs]
+              .filter(([path]) => path.startsWith(`${collection}/`) && !path.slice(collection.length + 1).includes('/'))
+              .filter(([, data]) =>
+                filters.every(([field, op, value]) => {
+                  if (op === 'array-contains') return Array.isArray(data[field]) && data[field].includes(value);
+                  if (op === '==') return data[field] === value;
+                  throw new Error(`memoryStore cannot query ${op}`);
+                }),
+              )
+              .map(([path, data]) => ({ id: path.slice(collection.length + 1), data: structuredClone(data) }));
           },
           set: (path, data) => writes.push(() => docs.set(path, structuredClone(data))),
           update: (path, data) =>
@@ -448,6 +468,7 @@ describe('invitation emails', () => {
       subject: `s${MAX_SEND_RECORDS + 1}`,
       status: 'failed',
       at: T0.getTime(),
+      deliveryAt: null,
     });
   });
 
@@ -455,5 +476,193 @@ describe('invitation emails', () => {
     const store = memoryStore();
     await recordInvitationSend(store, { inviteId: 'nope', send: { to: 'x', status: 'sent', at: T0 } });
     assert.equal(store.docs.has('invitations/nope'), false);
+  });
+});
+
+describe('delivery reports from Resend', () => {
+  // A signing secret as Resend shows it: whsec_ and base64.
+  const SECRET = `whsec_${Buffer.from('a test signing secret, 32 bytes!').toString('base64')}`;
+  const NOW = new Date('2026-12-19T12:00:00Z');
+
+  function signed(body, { secret = SECRET, at = NOW, id = 'msg_1' } = {}) {
+    const timestamp = String(Math.floor(at.getTime() / 1000));
+    const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
+    const signature = createHmac('sha256', key).update(`${id}.${timestamp}.${body}`).digest('base64');
+    return {
+      'svix-id': id,
+      'svix-timestamp': timestamp,
+      'svix-signature': `v1,${signature}`,
+    };
+  }
+
+  const event = (type, extra = {}) => ({
+    type,
+    created_at: '2026-12-19T12:05:00.000Z',
+    data: { email_id: 're_abc', to: ['owner@venue.example'], ...extra },
+  });
+
+  describe('signatures', () => {
+    const body = JSON.stringify(event('email.delivered'));
+
+    it('accepts a webhook Resend signed, as raw bytes or text', () => {
+      const headers = signed(body);
+      assert.equal(verifyWebhook({ secret: SECRET, headers, body: Buffer.from(body), now: NOW }), true);
+      assert.equal(verifyWebhook({ secret: SECRET, headers, body, now: NOW }), true);
+    });
+
+    it('accepts any one of several signatures, as while a secret is rotated', () => {
+      const headers = signed(body);
+      headers['svix-signature'] = `v1,bm90IGl0 ${headers['svix-signature']}`;
+      assert.equal(verifyWebhook({ secret: SECRET, headers, body, now: NOW }), true);
+    });
+
+    it('refuses a changed body, another secret, or missing headers', () => {
+      const headers = signed(body);
+      assert.equal(verifyWebhook({ secret: SECRET, headers, body: `${body} `, now: NOW }), false);
+      const other = `whsec_${Buffer.from('some other secret entirely......').toString('base64')}`;
+      assert.equal(verifyWebhook({ secret: other, headers, body, now: NOW }), false);
+      assert.equal(verifyWebhook({ secret: '', headers, body, now: NOW }), false);
+      for (const name of ['svix-id', 'svix-timestamp', 'svix-signature']) {
+        const without = { ...headers };
+        delete without[name];
+        assert.equal(verifyWebhook({ secret: SECRET, headers: without, body, now: NOW }), false, name);
+      }
+      assert.equal(
+        verifyWebhook({ secret: SECRET, headers: { ...headers, 'svix-signature': 'v2,abc' }, body, now: NOW }),
+        false,
+      );
+    });
+
+    it('refuses a replay from outside the tolerance', () => {
+      const old = new Date(NOW.getTime() - WEBHOOK_TOLERANCE_MS - 1000);
+      assert.equal(verifyWebhook({ secret: SECRET, headers: signed(body, { at: old }), body, now: NOW }), false);
+    });
+  });
+
+  describe('reading events', () => {
+    it('reads the four delivery events, with a bounce’s kind', () => {
+      assert.deepEqual(readDeliveryEvent(event('email.delivered')), {
+        providerId: 're_abc',
+        delivery: 'delivered',
+        at: new Date('2026-12-19T12:05:00.000Z'),
+      });
+      assert.equal(readDeliveryEvent(event('email.complained')).delivery, 'complained');
+      assert.equal(readDeliveryEvent(event('email.delivery_delayed')).delivery, 'delayed');
+      const bounce = readDeliveryEvent(event('email.bounced', { bounce: { type: 'Permanent', message: 'x' } }));
+      assert.equal(bounce.delivery, 'bounced');
+      assert.equal(bounce.bounceType, 'Permanent');
+    });
+
+    it('ignores other events and ones it can’t read', () => {
+      assert.equal(readDeliveryEvent(event('email.sent')), null);
+      assert.equal(readDeliveryEvent(event('email.opened')), null);
+      assert.equal(readDeliveryEvent({ type: 'email.delivered', created_at: 'x', data: { email_id: 're_abc' } }), null);
+      assert.equal(readDeliveryEvent({ type: 'email.delivered', created_at: NOW.toISOString(), data: {} }), null);
+      assert.equal(readDeliveryEvent(null), null);
+    });
+  });
+
+  describe('recording them', () => {
+    const at = (minutes) => new Date(T0.getTime() + minutes * 60_000);
+    const report = (delivery, minutes, providerId = 're_2') => ({ providerId, delivery, at: at(minutes) });
+
+    function invitedTwice() {
+      const store = memoryStore();
+      store.docs.set('invitations/i1', {
+        venueId: 'the-loft',
+        email: 'owner@venue.example',
+        token: 't',
+        status: 'pending',
+        createdAt: T0,
+        expiresAt: new Date(T0.getTime() + 30 * DAY),
+      });
+      return store;
+    }
+
+    async function sendBoth(store) {
+      for (const providerId of ['re_1', 're_2']) {
+        await recordInvitationSend(store, {
+          inviteId: 'i1',
+          send: { to: 'owner@venue.example', subject: providerId, status: 'sent', at: T0, providerId },
+        });
+      }
+      await recordInvitationSend(store, {
+        inviteId: 'i1',
+        send: { to: 'owner@venue.example', subject: 'failed', status: 'failed', at: T0 },
+      });
+    }
+
+    it('keeps the provider ids of the sends it keeps, for lookup', async () => {
+      const store = invitedTwice();
+      await sendBoth(store);
+      assert.deepEqual(store.docs.get('invitations/i1').providerIds, ['re_1', 're_2']);
+    });
+
+    it('records the status and time on the send, and on lastSend when it is the same email', async () => {
+      const store = invitedTwice();
+      for (const providerId of ['re_1', 're_2']) {
+        await recordInvitationSend(store, {
+          inviteId: 'i1',
+          send: { to: 'owner@venue.example', subject: providerId, status: 'sent', at: T0, providerId },
+        });
+      }
+      assert.equal(await recordDeliveryEvent(store, report('delivered', 1)), 'recorded');
+      const invite = store.docs.get('invitations/i1');
+      assert.equal(invite.sends[0].delivery, undefined);
+      assert.equal(invite.sends[1].delivery, 'delivered');
+      assert.deepEqual(invite.sends[1].deliveryAt, at(1));
+      assert.equal(invite.sends[1].status, 'sent', 'what Resend said at send time stays');
+      assert.equal(invite.lastSend.delivery, 'delivered');
+
+      const row = invitationRow('i1', invite, T0, () => 'link');
+      assert.equal(row.lastSend.status, 'delivered');
+      assert.equal(row.lastSend.deliveryAt, at(1).getTime());
+    });
+
+    it('leaves lastSend alone when the report is about an older email', async () => {
+      const store = invitedTwice();
+      await sendBoth(store);
+      assert.equal(await recordDeliveryEvent(store, report('bounced', 1, 're_1')), 'recorded');
+      const invite = store.docs.get('invitations/i1');
+      assert.equal(invite.sends[0].delivery, 'bounced');
+      assert.equal(invite.lastSend.subject, 'failed');
+      assert.equal(invite.lastSend.delivery, undefined);
+    });
+
+    it('never lets a late or repeated report hide a more final one', () => {
+      const send = { providerId: 're_2', status: 'sent', at: T0 };
+      let invite = { sends: [send], lastSend: send };
+      const apply = (r) => {
+        const update = deliveryUpdate(invite, r);
+        if (update) invite = { ...invite, ...update };
+        return update;
+      };
+      assert.ok(apply(report('delayed', 1)));
+      assert.ok(apply(report('delayed', 3)), 'a later delay moves the time on');
+      assert.equal(apply(report('delayed', 2)), null, 'an older delay arriving late changes nothing');
+      assert.ok(apply(report('delivered', 4)));
+      assert.equal(apply(report('delayed', 5)), null, 'a delay never undoes a delivery');
+      assert.equal(apply(report('delivered', 4)), null, 'a repeat is a no-op');
+      assert.ok(apply(report('complained', 6)), 'a complaint follows a delivery');
+      assert.equal(apply(report('delivered', 7)), null);
+      assert.equal(invite.lastSend.delivery, 'complained');
+      assert.deepEqual(invite.lastSend.deliveryAt, at(6));
+    });
+
+    it('keeps a bounce’s kind, and drops it if a later report replaces the bounce', () => {
+      const send = { providerId: 're_2', status: 'sent', at: T0 };
+      const bounced = deliveryUpdate({ sends: [send], lastSend: send }, { ...report('bounced', 1), bounceType: 'Transient' });
+      assert.equal(bounced.lastSend.bounceType, 'Transient');
+      const after = deliveryUpdate(bounced, report('complained', 2));
+      assert.equal(after.lastSend.bounceType, undefined);
+    });
+
+    it('says when a report matches no invitation, or changes nothing', async () => {
+      const store = invitedTwice();
+      await sendBoth(store);
+      assert.equal(await recordDeliveryEvent(store, report('delivered', 1, 're_signin')), 'unmatched');
+      assert.equal(await recordDeliveryEvent(store, report('delivered', 1)), 'recorded');
+      assert.equal(await recordDeliveryEvent(store, report('delayed', 2)), 'stale');
+    });
   });
 });

@@ -30,6 +30,7 @@ import {
   admin,
   formatDate,
   INVITATION_LABELS,
+  isSendProblem,
   SEND_LABELS,
   type InvitationRow,
   type InvitationStatus,
@@ -129,7 +130,7 @@ export default function Invitations() {
         row.lastSend ? (
           <View>
             <Text variant="body">{formatDate(row.lastSend.at, true)}</Text>
-            <Text variant="caption" color={row.lastSend.status === 'failed' ? Colors.eyebrow : undefined}>
+            <Text variant="caption" color={isSendProblem(row.lastSend.status) ? Colors.eyebrow : undefined}>
               {SEND_LABELS[row.lastSend.status]}
               {row.sendCount > 1 ? ` · ${row.sendCount} emails` : ''}
             </Text>

@@ -39,7 +39,10 @@ import {
   invitationRow,
   overviewCounts,
   parseAdminEmails,
+  readDeliveryEvent,
+  recordDeliveryEvent,
   recordInvitationSend,
+  verifyWebhook,
   saveVenue,
   setVenueArchived,
   takeInvitationSend,
@@ -1265,4 +1268,64 @@ export const adminApi = onCall({ ...CALLABLE, secrets: [ADMIN_EMAILS, RESEND_API
     if (!handler) throw new HttpsError('invalid-argument', 'Unknown admin action.');
     return handler({ admin, allowlist, data: request.data ?? {}, request });
   }),
+);
+
+/**
+ * Delivery reports for the invitation emails, from Resend's webhooks.
+ *
+ * "Sent" only means Resend accepted an email. Resend then reports what became
+ * of it — delivered, bounced, marked as spam, delayed — to this endpoint, and
+ * the report is recorded on the send it is about, found by Resend's email id.
+ * The portal's Invitations table shows it in place of "Sent".
+ *
+ * Anyone can reach this URL, so nothing is believed until the Svix signature
+ * checks out against RESEND_WEBHOOK_SECRET (see docs/firebase-setup.md).
+ * Reports about other emails — sign-in links go through the same account —
+ * and event types we don't record are acknowledged and dropped, so Resend
+ * doesn't retry them; only a failure to write asks for a retry.
+ */
+const RESEND_WEBHOOK_SECRET = defineSecret('RESEND_WEBHOOK_SECRET');
+
+export const resendWebhook = onRequest(
+  { region: 'us-central1', cors: false, maxInstances: 5, secrets: [RESEND_WEBHOOK_SECRET] },
+  async (request, response) => {
+    if (request.method !== 'POST') {
+      response.status(405).send('');
+      return;
+    }
+    const verified = verifyWebhook({
+      secret: RESEND_WEBHOOK_SECRET.value(),
+      headers: request.headers,
+      body: request.rawBody,
+      now: new Date(),
+    });
+    if (!verified) {
+      logger.warn('resendWebhook: refused a request without a valid signature');
+      response.status(401).send('');
+      return;
+    }
+
+    let payload;
+    try {
+      payload = JSON.parse(request.rawBody.toString('utf8'));
+    } catch {
+      response.status(400).send('');
+      return;
+    }
+    const event = readDeliveryEvent(payload);
+    if (!event) {
+      response.status(204).send('');
+      return;
+    }
+
+    try {
+      const outcome = await recordDeliveryEvent(store(), event);
+      // The provider id identifies an email, not a person; no address is logged.
+      logger.info('resendWebhook', { delivery: event.delivery, providerId: event.providerId, outcome });
+      response.status(204).send('');
+    } catch (error) {
+      logger.error('resendWebhook: could not record a delivery report', { name: error?.name, message: error?.message });
+      response.status(500).send('');
+    }
+  },
 );
