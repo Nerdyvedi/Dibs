@@ -220,7 +220,45 @@ Locally, the Functions emulator reads the allowlist from
 
 ```
 ADMIN_EMAILS=admin@dibs.test,second@dibs.test
+RESEND_WEBHOOK_SECRET=whsec_bG9jYWwtb25seS1ub3QtYS1yZWFsLXNlY3JldA==
 ```
+
+#### Delivery status for invitation emails
+
+"Sent" in the Invitations table only means Resend accepted the email. Resend
+reports what happened next through webhooks, to the `resendWebhook` function
+(`functions/index.js`), which records it on the send (see `invitations` in
+`docs/data-model.md`); the table then shows **Delivered**, **Bounced**,
+**Marked as spam** or **Delayed** in place of "Sent". The function believes
+nothing until the request's Svix signature checks out against the endpoint's
+signing secret. Reports about sign-in emails, which share the Resend account,
+are acknowledged and dropped.
+
+Before the first deploy that includes it, once:
+
+1. **The secret first.** The deploy fails while it is missing, and the
+   endpoint's signing secret only exists once the endpoint does — so set a
+   placeholder, deploy, then replace it:
+
+   ```bash
+   npx firebase-tools functions:secrets:set RESEND_WEBHOOK_SECRET
+   ```
+
+   Until the real one is set every webhook is refused with a 401 and nothing
+   is recorded; Resend retries for a while, so reports sent meanwhile may
+   still arrive.
+2. **Resend → Webhooks → Add endpoint.** The URL is the function's own:
+   `https://us-central1-common-grounds-8eaeb.cloudfunctions.net/resendWebhook`
+   (the deploy prints it). Events: `email.delivered`, `email.bounced`,
+   `email.complained` and `email.delivery_delayed`; others are ignored.
+3. Copy the endpoint's **signing secret** (`whsec_…`), set it with the
+   command above, and redeploy functions so the new version is read.
+4. Resend's **Send test** on the endpoint should get a `204` back. A `401`
+   means the secret doesn't match.
+
+Emails sent before this was deployed never get a status beyond "Sent". Under
+the emulators nothing is sent, so nothing is reported; to try the endpoint
+locally, sign a sample payload with the `.secret.local` value above.
 
 ## 4. Create the Firestore database
 

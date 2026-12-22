@@ -223,8 +223,11 @@ analytics, and a claim can read the invitation inside a transaction.
 | `createdAt`, `createdBy`, `expiresAt` | | |
 | `redeemedAt`, `redeemedBy` | | Set by the claim |
 | `revokedAt`, `revokedBy`, `supersededBy`, `replaces` | | Revoking and regenerating |
-| `sends` | map[] | The invitation emails sent from the admin portal, last 20: `{ to, name, subject, status, at, by, providerId? }`. `status` is `sent` (accepted by Resend), `failed`, or `logged` under the emulators. Never the body or the link |
-| `lastSend` | map | The latest of `sends` |
+| `sends` | map[] | The invitation emails sent from the admin portal, last 20: `{ to, name, subject, status, at, by, providerId?, delivery?, deliveryAt?, bounceType? }`. `status` is what sending did: `sent` (accepted by Resend), `failed`, or `logged` under the emulators. `providerId` is Resend's email id. Never the body or the link |
+| `sends[].delivery`, `sends[].deliveryAt` | string, timestamp | What Resend later reported about that email, from its webhooks (`resendWebhook`): `delivered`, `bounced`, `complained` (marked as spam) or `delayed`, and when it happened. Absent until a report comes. A report only replaces one that is no more final (delayed < delivered, bounced < complained), so a late or repeated webhook changes nothing. The portal shows `delivery` in place of `status` once it is set |
+| `sends[].bounceType` | string | On a bounce, Resend's kind of bounce, such as `Permanent` or `Transient` |
+| `lastSend` | map | The latest of `sends`, its delivery report included |
+| `providerIds` | string[] | The `providerId`s of `sends`, so a webhook finds its invitation with one `array-contains` query |
 
 Team-only to read; written only by the functions.
 

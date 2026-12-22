@@ -85,15 +85,38 @@ export type InvitationRow = {
   sendCount: number;
 };
 
-/** sent: accepted by the mail provider; logged: written to the emulator log. */
+/** What sending did. sent: accepted by the mail provider; logged: written to the emulator log. */
 export type SendStatus = 'sent' | 'failed' | 'logged';
+
+/**
+ * What the mail provider later reported about an email it accepted, from its
+ * delivery webhooks (functions/index.js, resendWebhook).
+ */
+export type DeliveryStatus = 'delivered' | 'bounced' | 'complained' | 'delayed';
+
+/** An email's status as the portal shows it: the delivery report once one has come. */
+export type EmailStatus = SendStatus | DeliveryStatus;
+
+/** Every status a send can show, in functions/admin.js's terms. */
+export const SEND_STATUSES: readonly EmailStatus[] = [
+  'sent',
+  'failed',
+  'logged',
+  'delivered',
+  'bounced',
+  'complained',
+  'delayed',
+];
 
 export type InvitationSend = {
   to: string;
   name: string;
   subject: string;
-  status: SendStatus;
+  status: EmailStatus;
+  /** When the email was sent. */
   at: number | null;
+  /** When the delivery report in `status` happened, if one has come. */
+  deliveryAt: number | null;
 };
 
 export type SendInvitationResult = {
@@ -105,11 +128,20 @@ export type SendInvitationResult = {
   repeated?: boolean;
 };
 
-export const SEND_LABELS: Record<SendStatus, string> = {
+export const SEND_LABELS: Record<EmailStatus, string> = {
   sent: 'Sent',
   failed: 'Not sent',
   logged: 'Logged (emulator)',
+  delivered: 'Delivered',
+  bounced: 'Bounced',
+  complained: 'Marked as spam',
+  delayed: 'Delayed',
 };
+
+/** Statuses that mean the owner didn't get the email, or didn't want it. */
+export function isSendProblem(status: EmailStatus): boolean {
+  return status === 'failed' || status === 'bounced' || status === 'complained';
+}
 
 export type EnquiryRow = {
   id: string;
