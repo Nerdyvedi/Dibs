@@ -359,6 +359,7 @@ export function FormField({
   error,
   hint,
   multiline,
+  tall,
   placeholder,
   inputMode,
 }: {
@@ -368,6 +369,8 @@ export function FormField({
   error?: string;
   hint?: string;
   multiline?: boolean;
+  /** A multiline field for a whole message rather than a note. */
+  tall?: boolean;
   placeholder?: string;
   inputMode?: 'text' | 'email' | 'tel' | 'url' | 'numeric';
 }) {
@@ -383,7 +386,12 @@ export function FormField({
         multiline={multiline}
         inputMode={inputMode}
         autoCapitalize={inputMode && inputMode !== 'text' ? 'none' : 'sentences'}
-        style={[styles.input, multiline && styles.multiline, error ? styles.inputError : null]}
+        style={[
+          styles.input,
+          multiline && styles.multiline,
+          tall && styles.tall,
+          error ? styles.inputError : null,
+        ]}
       />
       {error ? (
         <Text variant="caption" color={Colors.eyebrow}>
@@ -494,6 +502,7 @@ const styles = StyleSheet.create({
   },
   inputError: { borderColor: Colors.eyebrow },
   multiline: { minHeight: 96, textAlignVertical: 'top' },
+  tall: { minHeight: 300, lineHeight: 22 },
   search: { flexGrow: 1, minWidth: 240, maxWidth: 480 },
   filter: { gap: Spacing.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },

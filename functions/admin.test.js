@@ -15,7 +15,12 @@ import {
   checkPhotoBytes,
   conciergeEnquiryRow,
   eventRow,
+  finishInvitationSend,
+  isSendKey,
+  MAX_SEND_RECORDS,
+  recordInvitationSend,
   setVenueArchived,
+  takeInvitationSend,
   threadEnquiryRow,
   invitationRow,
   newVenueId,
@@ -35,6 +40,9 @@ function memoryStore() {
   let queue = Promise.resolve();
   return {
     docs,
+    async update(path, data) {
+      docs.set(path, { ...docs.get(path), ...structuredClone(data) });
+    },
     runTransaction(fn) {
       const run = queue.then(async () => {
         const writes = [];
@@ -374,5 +382,78 @@ describe('events, enquiries, suspension and the audit log', () => {
       targetType: 'venue', targetId: 'two-locals', summary: 'Archived Two Locals', at: T0,
     });
     assert.throws(() => auditEntry({ action: 'venue.delete', admin, target: { type: 'venue', id: 'x' }, now: T0 }));
+  });
+});
+
+describe('invitation emails', () => {
+  const path = 'mail/invite-key';
+
+  it('accepts only opaque send keys', () => {
+    assert.equal(isSendKey('a1B2c3D4e5F6g7H8_-'), true);
+    assert.equal(isSendKey('short'), false);
+    assert.equal(isSendKey('has spaces in it, sixteen+'), false);
+    assert.equal(isSendKey(undefined), false);
+  });
+
+  it('lets one attempt send, refuses an overlapping one and repeats a finished one', async () => {
+    const store = memoryStore();
+    assert.equal(await takeInvitationSend(store, { path, by: 'admin', now: T0 }), null);
+    await assert.rejects(
+      takeInvitationSend(store, { path, by: 'admin', now: new Date(T0.getTime() + 1000) }),
+      (error) => error instanceof OnboardingError && error.reason === 'in-progress',
+    );
+    const result = { inviteId: 'i1', to: 'owner@venue.example', status: 'sent', sentAt: T0.getTime() };
+    await finishInvitationSend(store, { path, status: 'sent', result, now: T0 });
+    assert.deepEqual(await takeInvitationSend(store, { path, by: 'admin', now: T0 }), result);
+  });
+
+  it('lets a failed or abandoned attempt be tried again', async () => {
+    const store = memoryStore();
+    await takeInvitationSend(store, { path, by: 'admin', now: T0 });
+    await finishInvitationSend(store, { path, status: 'failed', now: T0 });
+    assert.equal(await takeInvitationSend(store, { path, by: 'admin', now: T0 }), null);
+    // Abandoned: the lease runs out.
+    assert.equal(
+      await takeInvitationSend(store, { path, by: 'admin', now: new Date(T0.getTime() + DAY) }),
+      null,
+    );
+    assert.equal(store.docs.get(path).attempts, 3);
+  });
+
+  it('records each send on its invitation and lists the latest', async () => {
+    const store = memoryStore();
+    store.docs.set('invitations/i1', {
+      venueId: 'the-loft',
+      email: 'owner@venue.example',
+      token: 't',
+      status: 'pending',
+      seed: { name: 'The Loft' },
+      createdAt: T0,
+      expiresAt: new Date(T0.getTime() + 30 * DAY),
+    });
+    for (let i = 0; i < MAX_SEND_RECORDS + 2; i++) {
+      await recordInvitationSend(store, {
+        inviteId: 'i1',
+        send: { to: 'owner@venue.example', name: 'Sam', subject: `s${i}`, status: i % 2 ? 'failed' : 'sent', at: T0 },
+      });
+    }
+    const invite = store.docs.get('invitations/i1');
+    assert.equal(invite.sends.length, MAX_SEND_RECORDS);
+    assert.equal(invite.sends[0].subject, 's2');
+    const row = invitationRow('i1', invite, T0, () => 'link');
+    assert.equal(row.sendCount, MAX_SEND_RECORDS);
+    assert.deepEqual(row.lastSend, {
+      to: 'owner@venue.example',
+      name: 'Sam',
+      subject: `s${MAX_SEND_RECORDS + 1}`,
+      status: 'failed',
+      at: T0.getTime(),
+    });
+  });
+
+  it('never records a send on an invitation that is gone', async () => {
+    const store = memoryStore();
+    await recordInvitationSend(store, { inviteId: 'nope', send: { to: 'x', status: 'sent', at: T0 } });
+    assert.equal(store.docs.has('invitations/nope'), false);
   });
 });
