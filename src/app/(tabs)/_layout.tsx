@@ -38,6 +38,8 @@ export default function TabsLayout() {
         to find venues; the route stays so existing links keep working.
       */}
       <Tabs.Screen name="spaces" options={{ title: 'Spaces', href: null }} />
+      {/* One venue as a page, for links opened in a new tab. Public. */}
+      <Tabs.Screen name="venue/[id]" options={{ title: 'Venue', href: null }} />
       {/*
         Private destinations, reached from the Profile menu once signed in. A
         direct link while signed out falls back to Explore.

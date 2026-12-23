@@ -5,16 +5,17 @@ import { useVenues } from '@/hooks/use-listings';
 import { VenueDetail } from './venue-detail';
 
 /**
- * Opens a host's own listing on Explore in a new browser tab, as organisers
- * see it, leaving the hosting tab where it was. Explore keeps the open venue
- * in the URL (/?venue=…), so the new tab lands straight on it.
+ * Opens a host's own listing in a new browser tab, as organisers see it,
+ * leaving the hosting tab where it was. It opens on the venue's own page
+ * (/venue/…), filling the window, rather than as Explore's dialog over a
+ * grid the host didn't come for.
  *
  * Only the web has tabs: elsewhere this returns false and the caller shows
  * the listing over the page instead, with ListingPreview.
  */
 export function openListingInNewTab(venueId: string): boolean {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
-  window.open(`/?venue=${encodeURIComponent(venueId)}`, '_blank', 'noopener');
+  window.open(`/venue/${encodeURIComponent(venueId)}`, '_blank', 'noopener');
   return true;
 }
 

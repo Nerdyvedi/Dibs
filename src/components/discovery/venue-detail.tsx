@@ -69,7 +69,11 @@ export function VenueDetail({
   );
 }
 
-function DetailBody({
+/**
+ * The listing itself — photos, description, contact — without the dialog
+ * around it. The venue page (/venue/[id]) shows it full width.
+ */
+export function DetailBody({
   venue,
   isPhone,
   claim,
