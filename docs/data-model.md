@@ -223,7 +223,7 @@ analytics, and a claim can read the invitation inside a transaction.
 | `createdAt`, `createdBy`, `expiresAt` | | |
 | `redeemedAt`, `redeemedBy` | | Set by the claim |
 | `revokedAt`, `revokedBy`, `supersededBy`, `replaces` | | Revoking and regenerating |
-| `sends` | map[] | The invitation emails sent from the admin portal, last 20: `{ to, name, subject, status, at, by, providerId? }`. `status` is `sent` (accepted by Resend), `failed`, or `logged` under the emulators. Never the body or the link |
+| `sends` | map[] | The invitation emails sent from the admin portal, last 20: `{ to, name, sender, subject, status, at, by, providerId? }` (`sender` is the co-founder name the email was signed with). `status` is `sent` (accepted by Resend), `failed`, `logged` under the emulators, or `drafted` (opened as a Gmail draft in the sender's own mailbox; whether it was then sent isn't known). Never the body or the link |
 | `lastSend` | map | The latest of `sends` |
 
 Team-only to read; written only by the functions.

@@ -289,6 +289,7 @@ function sendRow(send) {
   return {
     to: text(send.to),
     name: text(send.name),
+    sender: text(send.sender),
     subject: text(send.subject),
     status: SEND_STATUSES.includes(send.status) ? send.status : 'failed',
     at: millis(send.at),
@@ -298,10 +299,11 @@ function sendRow(send) {
 // ——— Invitation emails ——————————————————————————————————————————
 
 /**
- * What became of one email: accepted by the mail provider, refused, or —
- * under the emulators — written to the log instead of sent.
+ * What became of one email: accepted by the mail provider, refused, under
+ * the emulators written to the log instead of sent, or handed to the sender's
+ * own mailbox as a Gmail draft (whether they then sent it isn't known).
  */
-export const SEND_STATUSES = ['sent', 'failed', 'logged'];
+export const SEND_STATUSES = ['sent', 'failed', 'logged', 'drafted'];
 
 /** How long one attempt holds its send key before a retry may take it. */
 export const INVITE_SEND_LEASE_MS = 2 * 60 * 1000;
@@ -320,7 +322,7 @@ export function isSendKey(raw) {
 export async function takeInvitationSend(store, { path, by, now }) {
   return store.runTransaction(async (tx) => {
     const held = await tx.get(path);
-    if (held?.status === 'sent' || held?.status === 'logged') return held.result ?? {};
+    if (['sent', 'logged', 'drafted'].includes(held?.status)) return held.result ?? {};
     const leaseUntil = millis(held?.leaseUntil);
     if (held?.status === 'sending' && leaseUntil !== null && leaseUntil > now.getTime()) {
       throw new OnboardingError('in-progress', 'This invitation is already being sent.');

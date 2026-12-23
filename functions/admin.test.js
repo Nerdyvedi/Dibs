@@ -407,6 +407,14 @@ describe('invitation emails', () => {
     assert.deepEqual(await takeInvitationSend(store, { path, by: 'admin', now: T0 }), result);
   });
 
+  it('repeats a finished Gmail draft rather than making another invitation', async () => {
+    const store = memoryStore();
+    await takeInvitationSend(store, { path, by: 'admin', now: T0 });
+    const result = { inviteId: 'i1', link: 'l', to: 'owner@venue.example', status: 'drafted', sentAt: T0.getTime() };
+    await finishInvitationSend(store, { path, status: 'drafted', result, now: T0 });
+    assert.deepEqual(await takeInvitationSend(store, { path, by: 'admin', now: T0 }), result);
+  });
+
   it('lets a failed or abandoned attempt be tried again', async () => {
     const store = memoryStore();
     await takeInvitationSend(store, { path, by: 'admin', now: T0 });
@@ -434,7 +442,7 @@ describe('invitation emails', () => {
     for (let i = 0; i < MAX_SEND_RECORDS + 2; i++) {
       await recordInvitationSend(store, {
         inviteId: 'i1',
-        send: { to: 'owner@venue.example', name: 'Sam', subject: `s${i}`, status: i % 2 ? 'failed' : 'sent', at: T0 },
+        send: { to: 'owner@venue.example', name: 'Sam', sender: 'Alex', subject: `s${i}`, status: i % 2 ? 'failed' : 'sent', at: T0 },
       });
     }
     const invite = store.docs.get('invitations/i1');
@@ -445,6 +453,7 @@ describe('invitation emails', () => {
     assert.deepEqual(row.lastSend, {
       to: 'owner@venue.example',
       name: 'Sam',
+      sender: 'Alex',
       subject: `s${MAX_SEND_RECORDS + 1}`,
       status: 'failed',
       at: T0.getTime(),

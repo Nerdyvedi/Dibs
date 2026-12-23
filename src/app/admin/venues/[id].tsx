@@ -227,7 +227,7 @@ function Ownership({ venue, reload }: { venue: AdminVenue; reload: () => void })
             Invited {venue.liveInvite.email} on {formatDate(venue.liveInvite.createdAt)}; expires{' '}
             {formatDate(venue.liveInvite.expiresAt)}.
             {last
-              ? ` Last emailed ${formatDate(last.at, true)} to ${last.to} (${SEND_LABELS[last.status].toLowerCase()}).`
+              ? ` Last emailed ${formatDate(last.at, true)} to ${last.to} (${SEND_LABELS[last.status].replace(/^\w/, (c) => c.toLowerCase())}).`
               : ' Not emailed from the portal yet.'}{' '}
             <LinkText href={`/admin/invitations?q=${encodeURIComponent(venue.name)}`}>
               Copy, revoke or regenerate it

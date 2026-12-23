@@ -47,7 +47,7 @@ import {
   venuePhotoPrefix,
   venueRecordRow,
 } from './admin.js';
-import { checkInviteMessage, renderInvitationEmail } from './invite-email.js';
+import { checkInviteMessage, inviteFromHeader, inviteSender, renderInvitationEmail } from './invite-email.js';
 import { renderClaimVerificationEmail, renderWelcomeEmail } from './onboarding-email.js';
 import {
   checkRateLimit,
@@ -337,7 +337,17 @@ const RESEND_TIMEOUT_MS = 10_000;
  * gives one — and false on any failure, which is logged without the message.
  * An idempotency key makes Resend send a repeated request only once.
  */
-async function sendWithResend({ to, subject, html, text, label = 'sign-in email', idempotencyKey }) {
+async function sendWithResend({
+  to,
+  subject,
+  html,
+  text,
+  from = SIGN_IN_FROM,
+  replyTo,
+  headers,
+  label = 'sign-in email',
+  idempotencyKey,
+}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RESEND_TIMEOUT_MS);
   try {
@@ -349,7 +359,15 @@ async function sendWithResend({ to, subject, html, text, label = 'sign-in email'
         'Content-Type': 'application/json',
         ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       },
-      body: JSON.stringify({ from: SIGN_IN_FROM, to: [to], subject, html, text }),
+      body: JSON.stringify({
+        from,
+        to: [to],
+        subject,
+        html,
+        text,
+        ...(replyTo ? { reply_to: replyTo } : {}),
+        ...(headers ? { headers } : {}),
+      }),
     });
     if (!response.ok) {
       // Resend's error names the problem (unverified domain, bad key) and
@@ -1200,20 +1218,30 @@ const ADMIN_ACTIONS = {
       invitation = await inviteForSend(db, { admin, data, email });
       const link = invitationLink(publicOrigin(request), invitation.token);
       const venueName = invitation.seed?.name ?? invitation.venueId;
-      const rendered = renderInvitationEmail({ link, venueName, ...message });
-      const outcome = await sendOnboardingEmail({
-        to: email,
-        ...rendered,
-        label: 'invitation email',
-        idempotencyKey: data.sendKey,
-      });
+      // via 'gmail': the portal opens the letter as a draft in the
+      // co-founder's own mailbox, which Gmail files in Primary where mail sent
+      // through Resend lands in Promotions. Nothing is sent from here.
+      const viaGmail = data.via === 'gmail';
+      const outcome = viaGmail
+        ? true
+        : await sendOnboardingEmail({
+            to: email,
+            ...renderInvitationEmail({ link, venueName, ...message }),
+            // From the co-founder by name, and replies — thoughts or an
+            // opt-out — reach their own mailbox rather than a no-reply one.
+            from: inviteFromHeader(message.senderName, SIGN_IN_FROM),
+            replyTo: inviteSender(message.senderName)?.email ?? admin.email,
+            label: 'invitation email',
+            idempotencyKey: data.sendKey,
+          });
       const now = new Date();
-      const status = !outcome ? 'failed' : EMULATED ? 'logged' : 'sent';
+      const status = viaGmail ? 'drafted' : !outcome ? 'failed' : EMULATED ? 'logged' : 'sent';
       await recordInvitationSend(db, {
         inviteId: invitation.inviteId,
         send: {
           to: email,
           name: message.recipientName,
+          sender: message.senderName,
           subject: message.subject,
           status,
           at: now,
@@ -1225,7 +1253,9 @@ const ADMIN_ACTIONS = {
         action: 'invitation.email',
         admin,
         target: { type: 'invitation', id: invitation.inviteId },
-        summary: `${status === 'failed' ? 'Couldn’t email' : 'Emailed'} the invitation for ${venueName}`,
+        summary: `${
+          status === 'failed' ? 'Couldn’t email' : viaGmail ? 'Drafted in Gmail' : 'Emailed'
+        } the invitation for ${venueName}`,
         details: { venueId: invitation.venueId, to: email, status },
       });
       const result = {
