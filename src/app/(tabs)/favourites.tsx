@@ -1,14 +1,13 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import Head from 'expo-router/head';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { DiscoveryPage, EmptyState, ResultsHeader } from '@/components/discovery/page';
-import { VenueDetail } from '@/components/discovery/venue-detail';
 import { VenueGrid } from '@/components/discovery/venue-grid';
 import { D } from '@/constants/discovery';
 import { useVenues } from '@/hooks/use-listings';
-import { venueCountLabel, type Venue } from '@/lib/venues';
+import { venueCountLabel, venuePath, type Venue } from '@/lib/venues';
 import { useExploreReset } from '@/state/discovery';
 import { useFavourites } from '@/state/favourites';
 
@@ -21,8 +20,6 @@ export default function FavouritesScreen() {
   const { resetExplore } = useExploreReset();
   const { favouriteIds, loading, error } = useFavourites();
   const venues = useVenues();
-  const [openId, setOpenId] = useState<string | null>(null);
-  const openVenue = venues.find((venue) => venue.id === openId) ?? null;
 
   // Saves of anything that is not a current listing are skipped rather than
   // shown as an empty card.
@@ -57,7 +54,7 @@ export default function FavouritesScreen() {
         ) : error && saved.length === 0 ? (
           <EmptyState title="Couldn’t load your favourites" body={error} />
         ) : saved.length > 0 ? (
-          <VenueGrid venues={saved} onOpen={(venue) => setOpenId(venue.id)} />
+          <VenueGrid venues={saved} onOpen={(venue) => router.push(venuePath(venue.id) as Href)} />
         ) : (
           <EmptyState
             title="No favourites yet"
@@ -67,8 +64,6 @@ export default function FavouritesScreen() {
           />
         )}
       </DiscoveryPage>
-
-      <VenueDetail venue={openVenue} onClose={() => setOpenId(null)} />
     </>
   );
 }

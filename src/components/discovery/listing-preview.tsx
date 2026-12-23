@@ -1,21 +1,21 @@
 import { Platform } from 'react-native';
 
 import { useVenues } from '@/hooks/use-listings';
+import { venuePath } from '@/lib/venues';
 
 import { VenueDetail } from './venue-detail';
 
 /**
  * Opens a host's own listing in a new browser tab, as organisers see it,
  * leaving the hosting tab where it was. It opens on the venue's own page
- * (/venue/…), filling the window, rather than as Explore's dialog over a
- * grid the host didn't come for.
+ * (/spaces/…), filling the window.
  *
  * Only the web has tabs: elsewhere this returns false and the caller shows
  * the listing over the page instead, with ListingPreview.
  */
 export function openListingInNewTab(venueId: string): boolean {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
-  window.open(`/venue/${encodeURIComponent(venueId)}`, '_blank', 'noopener');
+  window.open(venuePath(venueId), '_blank', 'noopener');
   return true;
 }
 

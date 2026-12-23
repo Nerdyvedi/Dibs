@@ -25,33 +25,20 @@ import { VenueGallery } from './venue-gallery';
  */
 export type ClaimOffer = {
   onClaim: () => void;
-  /** The claim form, once started; it replaces the listing in the dialog. */
+  /** The claim form, once started; it replaces the listing on the page. */
   form: React.ReactNode | null;
 };
 
 /**
- * Everything public about one venue, over the page it was opened from.
- *
- * For an unclaimed venue the contact section is the venue's own public
- * business details. There is no Message button, and the claim button appears
- * only for someone who arrived through a valid invitation for this venue —
- * claiming is by private invitation only, never by browsing or by switching
- * to hosting.
+ * A host's listing over the hosting page, in the native app only, where
+ * there are no browser tabs to open the venue page in (see ListingPreview).
+ * Everywhere else a venue opens on its own page, /spaces/[venueId].
  */
-export function VenueDetail({
-  venue,
-  onClose,
-  claim,
-}: {
-  venue: Venue | null;
-  onClose: () => void;
-  claim?: ClaimOffer | null;
-}) {
+export function VenueDetail({ venue, onClose }: { venue: Venue | null; onClose: () => void }) {
   const { width } = useWindowDimensions();
-  const isPhone = width < BP.phone;
-  // Wider than the other dialogs from tablet up, so the cover and its gallery
-  // can sit side by side; the claim form keeps the usual width.
-  const maxWidth = width >= BP.medium && !claim?.form ? 880 : 540;
+  // Wider than the other dialogs from tablet up, so the cover and its
+  // gallery can sit side by side.
+  const maxWidth = width >= BP.medium ? 880 : 540;
 
   return (
     <DialogShell
@@ -60,196 +47,242 @@ export function VenueDetail({
       accessibilityLabel={venue?.name ?? 'Venue'}
       maxWidth={maxWidth}
       padded={false}>
-      {venue && claim?.form ? (
-        claim.form
-      ) : venue ? (
-        <DetailBody venue={venue} isPhone={isPhone} claim={claim ?? null} />
-      ) : null}
+      {venue ? <VenueListing venue={venue} layout="dialog" claim={null} /> : null}
     </DialogShell>
   );
 }
 
 /**
- * The listing itself — photos, description, contact — without the dialog
- * around it. The venue page (/venue/[id]) shows it full width.
+ * The listing itself — photos, then what the venue is and how to reach it —
+ * without anything around it.
+ *
+ * In a dialog it is one column. On the venue page (/spaces/[venueId]) the
+ * photos sit inside the page's margins, and from tablet width up the contact
+ * details move into a card beside the description rather than below it.
  */
-export function DetailBody({
+export function VenueListing({
   venue,
-  isPhone,
+  layout,
   claim,
 }: {
   venue: Venue;
-  isPhone: boolean;
+  layout: 'dialog' | 'page';
   claim: ClaimOffer | null;
 }) {
-  const email = publicEmail(venue);
-  const enquiryUrl = distinctEnquiryUrl(venue);
-  const uses = venue.advertised_event_uses;
+  const { width } = useWindowDimensions();
+  const isPhone = width < BP.phone;
+  const onPage = layout === 'page';
+  const twoColumn = onPage && width >= BP.medium;
   const claimed = isClaimed(venue);
 
   return (
     <View>
-      <VenueGallery venue={venue} />
+      <VenueGallery venue={venue} variant={layout} />
 
-      <View style={isPhone ? styles.contentPhone : styles.content}>
-        {claim && !claimed ? (
-          <View style={styles.claimBox} role="region" aria-label="Claim this space">
-            <Text role="heading" aria-level={3} style={styles.claimTitle}>
-              Is this your space?
-            </Text>
-            <Text style={styles.claimBody}>
-              We’ve made this listing from public information. Claim it to update the details and
-              photos, and start hearing from event organisers.
-            </Text>
-            <DButton label="Claim this space" onPress={claim.onClaim} style={styles.claimButton} />
-          </View>
-        ) : null}
-
-        <View style={styles.heading}>
-          <View style={styles.headingText}>
-            <Text role="heading" aria-level={2} style={[styles.name, isPhone && styles.namePhone]}>
-              {venue.name}
-            </Text>
-            <Text style={styles.meta}>{venueMeta(venue)}</Text>
-            <View style={styles.statusRow}>
-              <ClaimStatus venue={venue} />
-            </View>
-          </View>
-          <HeartButton venue={venue} variant="inline" size={isPhone ? 38 : 40} />
+      <View
+        style={
+          onPage
+            ? twoColumn
+              ? styles.pageColumns
+              : styles.pageStack
+            : isPhone
+              ? styles.contentPhone
+              : styles.content
+        }>
+        <View style={twoColumn ? styles.mainColumn : undefined}>
+          {claim && !claimed ? <ClaimBox claim={claim} /> : null}
+          <Summary venue={venue} isPhone={isPhone} headingLevel={onPage ? 1 : 2} />
         </View>
-
-        <Text style={styles.purpose}>{venue.purpose_summary}</Text>
-        <Text style={styles.paragraph}>{venue.detail}</Text>
-
-        {uses.length > 0 ? (
-          <View style={styles.uses}>
-            <Text role="heading" aria-level={3} style={styles.h3}>
-              Events you can enquire about
-            </Text>
-            <View role="list" style={styles.chips}>
-              {uses.map((use) => (
-                <View key={use} role="listitem" style={styles.chip}>
-                  <Text style={styles.chipText}>{use}</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        ) : null}
-
-        {venue.amenities && venue.amenities.length > 0 ? (
-          <View style={styles.uses}>
-            <Text role="heading" aria-level={3} style={styles.h3}>
-              What the space offers
-            </Text>
-            <View role="list" style={styles.chips}>
-              {venue.amenities.map((amenity) => (
-                <View key={amenity} role="listitem" style={styles.chip}>
-                  <Text style={styles.chipText}>{amenity}</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        ) : null}
-
-        <View style={styles.capacityRow}>
-          <Text style={styles.capacityLabel}>Capacity</Text>
-          <Text style={styles.capacityValue}>{venue.capacity ?? 'Ask the venue'}</Text>
+        <View style={twoColumn ? styles.contactCard : undefined}>
+          <Contact venue={venue} isPhone={isPhone} carded={twoColumn} />
         </View>
-        <Text style={styles.capacityNote}>
-          {venue.capacity_attribution ??
-            'We don’t have a reliable capacity figure for this listing.'}
-        </Text>
-
-        <View style={styles.contact}>
-          <Text role="heading" aria-level={3} style={styles.contactTitle}>
-            {claimed ? 'Contact the venue' : 'Contact the venue directly'}
-          </Text>
-          <Text style={styles.contactExplanation}>
-            {claimed
-              ? 'This venue manages its own listing on Dibs. Get in touch to check availability, costs and event requirements.'
-              : 'This venue has not joined Dibs yet. Use its public contact information below to check availability, costs and event requirements.'}
-          </Text>
-
-          {venue.address ? (
-            <ContactRow label="Address">
-              <ExternalLink
-                href={mapsHref(venue.address)}
-                accessibilityLabel={`${venue.address}, open in Google Maps`}>
-                <Text style={styles.linkText}>{venue.address}</Text>
-              </ExternalLink>
-            </ContactRow>
-          ) : null}
-          {venue.phone ? (
-            <ContactRow label="Phone">
-              <ExternalLink href={telHref(venue.phone)}>
-                <Text style={styles.linkText}>{venue.phone}</Text>
-              </ExternalLink>
-            </ContactRow>
-          ) : null}
-          {email ? (
-            <ContactRow label="Email">
-              <ExternalLink href={`mailto:${email}`}>
-                <Text style={styles.linkText}>{email}</Text>
-              </ExternalLink>
-            </ContactRow>
-          ) : null}
-
-          <View style={styles.actions}>
-            {venue.website ? (
-              <ExternalLink
-                href={venue.website}
-                style={[
-                  buttonStyles.base,
-                  buttonStyles.secondary,
-                  styles.action,
-                  isPhone && styles.actionPhone,
-                ]}>
-                <Text style={[buttonStyles.label, isPhone && styles.actionLabelPhone]}>
-                  Venue website
-                </Text>
-              </ExternalLink>
-            ) : null}
-            {enquiryUrl ? (
-              <ExternalLink
-                href={enquiryUrl}
-                style={[
-                  buttonStyles.base,
-                  buttonStyles.primary,
-                  styles.action,
-                  isPhone && styles.actionPhone,
-                ]}>
-                <Text
-                  style={[
-                    buttonStyles.label,
-                    buttonStyles.labelPrimary,
-                    isPhone && styles.actionLabelPhone,
-                  ]}>
-                  Event inquiry site
-                </Text>
-              </ExternalLink>
-            ) : null}
-          </View>
-        </View>
-
-        {claimed ? (
-          <Text style={styles.sourceLine}>
-            Listing details provided by the venue. Event arrangements are subject to venue
-            confirmation.
-          </Text>
-        ) : (
-          <Text style={styles.sourceLine}>
-            Public information checked {formatCheckedOn(venue.checked_on)} against the{' '}
-            <ExternalInlineLink href={venue.source}>venue website</ExternalInlineLink>. Event
-            arrangements are subject to venue confirmation.
-          </Text>
-        )}
-        {venue.gallery === undefined && venue.photo_source && venue.photo_credit ? (
-          <ExternalLink href={venue.photo_source} style={styles.credit}>
-            <Text style={styles.creditText}>Reference photograph: {venue.photo_credit}</Text>
-          </ExternalLink>
-        ) : null}
       </View>
     </View>
+  );
+}
+
+function ClaimBox({ claim }: { claim: ClaimOffer }) {
+  return (
+    <View style={styles.claimBox} role="region" aria-label="Claim this space">
+      <Text role="heading" aria-level={3} style={styles.claimTitle}>
+        Is this your space?
+      </Text>
+      <Text style={styles.claimBody}>
+        We’ve made this listing from public information. Claim it to update the details and photos,
+        and start hearing from event organisers.
+      </Text>
+      <DButton label="Claim this space" onPress={claim.onClaim} style={styles.claimButton} />
+    </View>
+  );
+}
+
+/** Name, favourite, what the venue is for, the events and amenities, capacity. */
+function Summary({
+  venue,
+  isPhone,
+  headingLevel,
+}: {
+  venue: Venue;
+  isPhone: boolean;
+  headingLevel: 1 | 2;
+}) {
+  const uses = venue.advertised_event_uses;
+  return (
+    <>
+      <View style={styles.heading}>
+        <View style={styles.headingText}>
+          <Text
+            role="heading"
+            aria-level={headingLevel}
+            style={[styles.name, isPhone && styles.namePhone]}>
+            {venue.name}
+          </Text>
+          <Text style={styles.meta}>{venueMeta(venue)}</Text>
+          <View style={styles.statusRow}>
+            <ClaimStatus venue={venue} />
+          </View>
+        </View>
+        <HeartButton venue={venue} variant="inline" size={isPhone ? 38 : 40} />
+      </View>
+
+      <Text style={styles.purpose}>{venue.purpose_summary}</Text>
+      <Text style={styles.paragraph}>{venue.detail}</Text>
+
+      {uses.length > 0 ? <Chips title="Events you can enquire about" items={uses} /> : null}
+      {venue.amenities && venue.amenities.length > 0 ? (
+        <Chips title="What the space offers" items={venue.amenities} />
+      ) : null}
+
+      <View style={styles.capacityRow}>
+        <Text style={styles.capacityLabel}>Capacity</Text>
+        <Text style={styles.capacityValue}>{venue.capacity ?? 'Ask the venue'}</Text>
+      </View>
+      <Text style={styles.capacityNote}>
+        {venue.capacity_attribution ?? 'We don’t have a reliable capacity figure for this listing.'}
+      </Text>
+    </>
+  );
+}
+
+function Chips({ title, items }: { title: string; items: string[] }) {
+  return (
+    <View style={styles.uses}>
+      <Text role="heading" aria-level={3} style={styles.h3}>
+        {title}
+      </Text>
+      <View role="list" style={styles.chips}>
+        {items.map((item) => (
+          <View key={item} role="listitem" style={styles.chip}>
+            <Text style={styles.chipText}>{item}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * How to reach the venue, and where the listing's details came from. In a
+ * card (`carded`) it drops the rule above it, the card's border doing that job.
+ */
+function Contact({ venue, isPhone, carded }: { venue: Venue; isPhone: boolean; carded: boolean }) {
+  const email = publicEmail(venue);
+  const enquiryUrl = distinctEnquiryUrl(venue);
+  const claimed = isClaimed(venue);
+  // Side by side only where there is room: a phone, or a full-width section.
+  const spreadActions = isPhone || !carded;
+
+  return (
+    <>
+      <View style={carded ? undefined : styles.contact} role="region" aria-label="Contact">
+        <Text role="heading" aria-level={carded ? 2 : 3} style={styles.contactTitle}>
+          {claimed ? 'Contact the venue' : 'Contact the venue directly'}
+        </Text>
+        <Text style={styles.contactExplanation}>
+          {claimed
+            ? 'This venue manages its own listing on Dibs. Get in touch to check availability, costs and event requirements.'
+            : 'This venue has not joined Dibs yet. Use its public contact information below to check availability, costs and event requirements.'}
+        </Text>
+
+        {venue.address ? (
+          <ContactRow label="Address">
+            <ExternalLink
+              href={mapsHref(venue.address)}
+              accessibilityLabel={`${venue.address}, open in Google Maps`}>
+              <Text style={styles.linkText}>{venue.address}</Text>
+            </ExternalLink>
+          </ContactRow>
+        ) : null}
+        {venue.phone ? (
+          <ContactRow label="Phone">
+            <ExternalLink href={telHref(venue.phone)}>
+              <Text style={styles.linkText}>{venue.phone}</Text>
+            </ExternalLink>
+          </ContactRow>
+        ) : null}
+        {email ? (
+          <ContactRow label="Email">
+            <ExternalLink href={`mailto:${email}`}>
+              <Text style={styles.linkText}>{email}</Text>
+            </ExternalLink>
+          </ContactRow>
+        ) : null}
+
+        <View style={[styles.actions, carded && !isPhone && styles.actionsStacked]}>
+          {venue.website ? (
+            <ExternalLink
+              href={venue.website}
+              style={[
+                buttonStyles.base,
+                buttonStyles.secondary,
+                styles.action,
+                spreadActions && isPhone && styles.actionPhone,
+              ]}>
+              <Text style={[buttonStyles.label, isPhone && styles.actionLabelPhone]}>
+                Venue website
+              </Text>
+            </ExternalLink>
+          ) : null}
+          {enquiryUrl ? (
+            <ExternalLink
+              href={enquiryUrl}
+              style={[
+                buttonStyles.base,
+                buttonStyles.primary,
+                styles.action,
+                spreadActions && isPhone && styles.actionPhone,
+              ]}>
+              <Text
+                style={[
+                  buttonStyles.label,
+                  buttonStyles.labelPrimary,
+                  isPhone && styles.actionLabelPhone,
+                ]}>
+                Event inquiry site
+              </Text>
+            </ExternalLink>
+          ) : null}
+        </View>
+      </View>
+
+      {claimed ? (
+        <Text style={styles.sourceLine}>
+          Listing details provided by the venue. Event arrangements are subject to venue
+          confirmation.
+        </Text>
+      ) : (
+        <Text style={styles.sourceLine}>
+          Public information checked {formatCheckedOn(venue.checked_on)} against the{' '}
+          <ExternalInlineLink href={venue.source}>venue website</ExternalInlineLink>. Event
+          arrangements are subject to venue confirmation.
+        </Text>
+      )}
+      {venue.gallery === undefined && venue.photo_source && venue.photo_credit ? (
+        <ExternalLink href={venue.photo_source} style={styles.credit}>
+          <Text style={styles.creditText}>Reference photograph: {venue.photo_credit}</Text>
+        </ExternalLink>
+      ) : null}
+    </>
   );
 }
 
@@ -304,6 +337,29 @@ const styles = StyleSheet.create({
   contentPhone: {
     padding: 22,
     paddingTop: 20,
+  },
+  pageStack: {
+    paddingTop: 20,
+  },
+  pageColumns: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 48,
+    paddingTop: 24,
+  },
+  mainColumn: {
+    flex: 1,
+    minWidth: 0,
+  },
+  contactCard: {
+    width: 360,
+    flexShrink: 0,
+    marginTop: 10,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: D.line,
+    borderRadius: 16,
+    boxShadow: '0px 6px 20px rgba(0, 0, 0, 0.06)',
   },
   heading: {
     flexDirection: 'row',
@@ -450,6 +506,10 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 10,
     marginVertical: 16,
+  },
+  actionsStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
   },
   action: {
     flexGrow: 0,
