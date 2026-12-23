@@ -58,8 +58,8 @@ two providers:
 - **Google** — the only way into the app. It asks for a project support email;
   your own is fine.
 - **Email/Password** — not offered anywhere in the app, and deliberately
-  enabled anyway, because `npm run seed` and `npm run diagnose` sign in with it.
-  Turning it off breaks both scripts. Turn on **Email link (passwordless
+  enabled anyway, because `npm run diagnose` signs in with it.
+  Turning it off breaks that script. Turn on **Email link (passwordless
   sign-in)** under it as well; the sign-in dialog offers it.
 
 **Project settings → General → Public-facing name**: set it to **Dibs**. It is
@@ -249,30 +249,6 @@ under their own uid, cap uploads at 5MB and require an image content type.
 
 Without this step, choosing a photo works but saving the listing fails on
 upload.
-
-## 7. Seed the space listings
-
-With `.env.local` in place:
-
-```bash
-npm run seed
-```
-
-This writes the Philadelphia spaces in `scripts/seed-data.mjs` to the `spaces`
-collection. It is safe to re-run: each space has a stable document id, so
-re-seeding overwrites rather than duplicating.
-
-The seed writes with the client SDK, so it needs a signed-in user whose uid is
-listed as an admin in `firestore.rules`. Pass credentials as environment
-variables:
-
-```bash
-SEED_EMAIL=you@example.com SEED_PASSWORD=... npm run seed
-```
-
-Create that account first via the app's sign-up screen, then copy its uid from
-**Authentication → Users** into the `isAdmin()` function in `firestore.rules`
-and publish the rules again.
 
 ## 7. Deploying the web app
 

@@ -1,7 +1,7 @@
 /**
  * Placeholder content so the UI can be built and reviewed before Firestore is
- * populated. `SPACES` doubles as the seed for the `spaces` collection — see
- * scripts/seed-firestore.ts — so the app and the database stay in step.
+ * populated. `SPACES` is local preview content only; it is not written to the
+ * `spaces` collection.
  *
  * The businesses here are invented. Real Philadelphia listings replace them
  * once the listing research is done.
