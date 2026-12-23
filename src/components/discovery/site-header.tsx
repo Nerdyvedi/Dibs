@@ -55,6 +55,7 @@ const NAV: Record<SiteMode, NavItem[]> = {
       label: 'My Reservations',
       href: '/hosting/reservations',
     },
+    { place: 'listings', glyph: '🗂️', label: 'My Listings', href: '/hosting/listings' },
   ],
 };
 
@@ -64,9 +65,9 @@ const HOME: Record<SiteMode, Href> = { organising: '/', hosting: '/hosting' };
 /**
  * Below these widths the centre links move to a row of their own: kept at the
  * true centre, they would otherwise run into the switch and Profile on the
- * right. Hosting has two links, so it needs more room.
+ * right. Hosting has three links, so it needs more room.
  */
-const STACK_BELOW: Record<SiteMode, number> = { organising: 820, hosting: 1020 };
+const STACK_BELOW: Record<SiteMode, number> = { organising: 820, hosting: 1180 };
 
 /**
  * The one header for both modes: wordmark on the left, the mode's own pages
@@ -108,7 +109,7 @@ export function SiteHeader({
     <View
       role="navigation"
       aria-label={mode === 'hosting' ? 'Hosting navigation' : 'Main navigation'}
-      style={[styles.nav, stacked && styles.navStacked]}>
+      style={[styles.nav, stacked && styles.navStacked, isPhone && styles.navPhone]}>
       {NAV[mode].map((item) => {
         const active = place === item.place;
         return (
@@ -189,9 +190,8 @@ function SwitchButton({ mode, onPress }: { mode: SiteMode; onPress: () => void }
 
 /**
  * Profile: a pill that opens a small menu. Signed out it holds Sign in;
- * signed in, who you are, then this mode's own place (Favourites when
- * organising, My Listings when hosting), Messages, Account settings and Sign
- * out. Closes on selection, Escape or a click outside.
+ * signed in, who you are, then Favourites when organising, Messages, Account
+ * settings and Sign out. Closes on selection, Escape or a click outside.
  */
 function ProfileMenu({ mode, place }: { mode: SiteMode; place: DiscoveryPlace }) {
   const router = useRouter();
@@ -288,13 +288,8 @@ function ProfileMenu({ mode, place }: { mode: SiteMode; place: DiscoveryPlace })
               <>
                 <Identity user={user} />
                 <View style={styles.divider} />
-                {mode === 'hosting' ? (
-                  <MenuItem
-                    label="My Listings"
-                    current={place === 'listings'}
-                    onPress={() => go('/hosting/listings')}
-                  />
-                ) : (
+                {/* Hosting's My Listings is in the header itself. */}
+                {mode === 'organising' ? (
                   <MenuItem
                     label="Favourites"
                     current={place === 'favourites'}
@@ -302,7 +297,7 @@ function ProfileMenu({ mode, place }: { mode: SiteMode; place: DiscoveryPlace })
                     accessibilityLabel={count > 0 ? `Favourites, ${count} saved` : 'Favourites'}
                     onPress={() => go('/favourites')}
                   />
-                )}
+                ) : null}
                 <MenuItem
                   label="Messages"
                   current={place === 'messages'}
@@ -444,6 +439,11 @@ const styles = StyleSheet.create({
     gap: 22,
     marginTop: -4,
   },
+  // Three hosting links must fit a phone; the narrowest wrap rather than clip.
+  navPhone: {
+    gap: 10,
+    flexWrap: 'wrap',
+  },
   navLink: {
     paddingTop: 12,
     paddingBottom: 6,
@@ -463,7 +463,7 @@ const styles = StyleSheet.create({
     color: D.muted,
   },
   navTextPhone: {
-    fontSize: 14,
+    fontSize: 13,
   },
   switchButton: {
     minHeight: 44,

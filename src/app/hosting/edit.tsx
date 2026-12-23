@@ -155,6 +155,7 @@ function limitOf(field: TextField | ListField): string | null {
 
 function Editor({ listing, uid }: { listing: Listing; uid: string }) {
   const notify = useNotify();
+  const router = useRouter();
   const { isPhone } = useDiscoveryLayout();
   const [previewing, setPreviewing] = useState(false);
   const [draft, setDraft] = useState<ListingDraft>(() => draftFromListing(listing));
@@ -170,16 +171,22 @@ function Editor({ listing, uid }: { listing: Listing; uid: string }) {
     if (errors[field]) setErrors(({ [field]: _gone, ...rest }) => rest);
   }
 
+  function leave() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/hosting/listings');
+  }
+
   async function save() {
     setSaveError(null);
+    // Nothing to write: Save just takes you back.
+    if (!dirty) {
+      leave();
+      return;
+    }
     const found = draftErrors(draft);
     if (Object.keys(found).length > 0) {
       setErrors(found as Record<string, string>);
       setSaveError('Some details need another look.');
-      return;
-    }
-    if (!dirty) {
-      notify('No changes to save');
       return;
     }
     setSaving(true);
@@ -187,6 +194,7 @@ function Editor({ listing, uid }: { listing: Listing; uid: string }) {
       await updateListing(listing.venueId, changes);
       setErrors({});
       notify('Listing updated');
+      leave();
     } catch (error) {
       if (error instanceof OnboardingFailure && error.fieldErrors) setErrors(error.fieldErrors);
       setSaveError(error instanceof Error ? error.message : 'Couldn’t save. Try again.');
@@ -249,7 +257,7 @@ function Editor({ listing, uid }: { listing: Listing; uid: string }) {
           <DButton
             label={saving ? 'Saving…' : 'Save changes'}
             onPress={save}
-            disabled={saving || !dirty}
+            disabled={saving}
             style={styles.saveButton}
           />
           {dirty && !saving ? (

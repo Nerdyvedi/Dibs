@@ -14,6 +14,7 @@ import { useMySpaces } from '@/hooks/use-spaces';
 import type { Listing } from '@/lib/listing-model';
 import { dismissNotification, type PortalNotification } from '@/lib/listings';
 import { useAuth } from '@/state/auth';
+import { useSignInPrompt } from '@/state/discovery';
 
 /**
  * Hosting › My Listings: the spaces this account has claimed, each with a
@@ -21,10 +22,13 @@ import { useAuth } from '@/state/auth';
  * here straight after claiming, with the welcome above their listing.
  *
  * Spaces listed through the earlier listing flow still appear, below.
+ *
+ * In the header for everyone, so a signed-out visitor is asked to sign in.
  */
 export default function MyListingsScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const requestSignIn = useSignInPrompt();
   const layout = useDiscoveryLayout();
   const { columnGap, rowGap, gutter } = layout;
   const columns = Math.max(1, layout.columns - 1);
@@ -56,7 +60,14 @@ export default function MyListingsScreen() {
           count={loading || count === 0 ? undefined : `${count} space${count === 1 ? '' : 's'}`}
         />
 
-        {loading ? (
+        {!user ? (
+          <EmptyState
+            title="Sign in to see your listings"
+            body="Your listings are kept with your Dibs account."
+            action="Sign in"
+            onAction={() => requestSignIn({ title: 'Sign in to see your listings' })}
+          />
+        ) : loading ? (
           <View style={styles.loading}>
             <ActivityIndicator color={D.ink} accessibilityLabel="Loading your listings" />
           </View>
