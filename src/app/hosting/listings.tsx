@@ -91,19 +91,31 @@ export default function MyListingsScreen() {
 function ListingCard({ listing }: { listing: Listing }) {
   const router = useRouter();
   const location = [listing.neighborhood, listing.address].filter(Boolean).join(' · ');
+  const openEditor = () =>
+    router.push(`/hosting/edit?venue=${encodeURIComponent(listing.venueId)}` as Href);
   return (
     <View style={styles.card}>
-      <VenuePhoto
-        venue={{ id: listing.venueId, name: listing.name, gallery: listing.photos }}
-        aspectRatio={1.5}
-      />
-      <View style={styles.cardBody}>
-        <Text role="heading" aria-level={2} style={styles.cardName} numberOfLines={2}>
-          {listing.name}
-        </Text>
-        <Text style={styles.cardMeta} numberOfLines={2}>
-          {location || 'Add your location'}
-        </Text>
+      {/* The space itself opens the full listing; the buttons below stay separate
+          so no button sits inside another. */}
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`Open ${listing.name}`}
+        onPress={openEditor}
+        style={({ pressed }) => pressed && styles.cardPressed}>
+        <VenuePhoto
+          venue={{ id: listing.venueId, name: listing.name, gallery: listing.photos }}
+          aspectRatio={1.5}
+        />
+        <View style={styles.cardHeader}>
+          <Text role="heading" aria-level={2} style={styles.cardName} numberOfLines={2}>
+            {listing.name}
+          </Text>
+          <Text style={styles.cardMeta} numberOfLines={2}>
+            {location || 'Add your location'}
+          </Text>
+        </View>
+      </Pressable>
+      <View style={styles.cardFooter}>
         <View style={styles.cardActions}>
           <DButton
             variant="secondary"
@@ -115,9 +127,7 @@ function ListingCard({ listing }: { listing: Listing }) {
           <DButton
             label="Edit listing"
             accessibilityLabel={`Edit ${listing.name}`}
-            onPress={() =>
-              router.push(`/hosting/edit?venue=${encodeURIComponent(listing.venueId)}` as Href)
-            }
+            onPress={openEditor}
             style={styles.cardButton}
           />
         </View>
@@ -192,8 +202,16 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#fff',
   },
-  cardBody: {
-    padding: 16,
+  cardPressed: {
+    opacity: 0.85,
+  },
+  cardHeader: {
+    paddingTop: 16,
+    paddingHorizontal: 16,
+  },
+  cardFooter: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
   },
   cardName: {
     fontFamily: DFonts.bold,
