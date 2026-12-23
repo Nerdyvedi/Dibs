@@ -12,11 +12,27 @@
 
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 
 const ROOT = resolve(process.cwd(), 'dist');
 const PORT = Number(process.env.PORT ?? 3000);
+
+/**
+ * firebase.json's rewrites to a page (not to a function), with Hosting's
+ * single-segment `*` glob, so this server 404s exactly where Hosting would.
+ */
+const REWRITES = JSON.parse(await readFile(resolve(process.cwd(), 'firebase.json'), 'utf8'))
+  .hosting.rewrites.filter((rule) => typeof rule.destination === 'string')
+  .map((rule) => ({
+    pattern: new RegExp(
+      `^${rule.source
+        .split('*')
+        .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+        .join('[^/]+')}$`,
+    ),
+    destination: rule.destination,
+  }));
 
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -68,6 +84,13 @@ const server = createServer(async (request, response) => {
 
   let file = await findFile(pathname === '/' ? '/index.html' : pathname);
   let status = 200;
+
+  // Then firebase.json's page rewrites, as Hosting applies them: exact files
+  // first, so a dynamic route's link opened in a fresh tab finds its page.
+  if (!file) {
+    const rewrite = REWRITES.find(({ pattern }) => pattern.test(pathname));
+    if (rewrite) file = await findFile(rewrite.destination);
+  }
 
   if (!file) {
     file = await findFile('/+not-found.html');
