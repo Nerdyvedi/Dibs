@@ -1,22 +1,19 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { BackLink } from '@/components/discovery/back-link';
 import { DiscoveryPage, EmptyState } from '@/components/discovery/page';
-import { VenueListing } from '@/components/discovery/venue-detail';
-import { D, DFonts } from '@/constants/discovery';
+import { VENUE_PAGE_WIDTH, VenueListing } from '@/components/discovery/venue-detail';
 import { useInvitedClaim } from '@/hooks/use-invited-claim';
 import { useVenueCatalogue } from '@/hooks/use-listings';
-
-/** Wide enough for the photo mosaic; past it, lines of text get too long. */
-const PAGE_WIDTH = 1120;
 
 /**
  * /spaces/:venueId — one venue on a page of its own, under the site header:
  * its photos across the top, then what it is and how to reach it. Opened
- * from a card on Explore or Favourites, from a host's "View listing", or
- * straight from a shared link.
+ * from a card on Explore or Favourites, or straight from a shared link. A
+ * host's "View listing" opens the same listing on the hosting side instead,
+ * at /hosting/listing/:venueId.
  *
  * For an unclaimed venue the contact details are its own public business
  * details; there is no Message button. The claim button appears only for
@@ -45,7 +42,7 @@ export default function VenueScreen() {
       </Head>
       <DiscoveryPage>
         <View style={styles.column}>
-          <BackLink />
+          <BackLink fallback="/" fallbackLabel="Explore all venues" />
           {venue && claim?.form ? (
             // The claim form takes the listing's place, at the width it was
             // written for.
@@ -66,52 +63,11 @@ export default function VenueScreen() {
   );
 }
 
-/**
- * Back to where the visitor came from in the app. Opened straight from a
- * link or in a new tab there is nowhere to go back to, so it leads to
- * Explore instead. The browser's own back button works either way.
- */
-function BackLink() {
-  const router = useRouter();
-  const [hovered, setHovered] = useState(false);
-  const canGoBack = router.canGoBack();
-  return (
-    <Pressable
-      accessibilityRole="link"
-      onPress={() => (canGoBack ? router.back() : router.replace('/'))}
-      onHoverIn={() => setHovered(true)}
-      onHoverOut={() => setHovered(false)}
-      style={styles.back}>
-      <Text style={[styles.backText, hovered && styles.backTextHover]}>
-        <Text aria-hidden>{'‹  '}</Text>
-        {canGoBack ? 'Back' : 'Explore all venues'}
-      </Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   column: {
     width: '100%',
-    maxWidth: PAGE_WIDTH,
+    maxWidth: VENUE_PAGE_WIDTH,
     alignSelf: 'center',
-  },
-  back: {
-    alignSelf: 'flex-start',
-    marginLeft: -8,
-    marginBottom: 12,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    cursor: 'pointer',
-  },
-  backText: {
-    fontFamily: DFonts.semi,
-    fontSize: 15,
-    lineHeight: 20,
-    color: D.ink,
-  },
-  backTextHover: {
-    textDecorationLine: 'underline',
   },
   form: {
     width: '100%',

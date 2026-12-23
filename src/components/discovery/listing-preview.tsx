@@ -1,21 +1,26 @@
 import { Platform } from 'react-native';
 
 import { useVenues } from '@/hooks/use-listings';
-import { venuePath } from '@/lib/venues';
 
 import { VenueDetail } from './venue-detail';
 
+/** A host's View listing page: the venue page, kept on the hosting side. */
+export function hostingListingPath(venueId: string): string {
+  return `/hosting/listing/${encodeURIComponent(venueId)}`;
+}
+
 /**
  * Opens a host's own listing in a new browser tab, as organisers see it,
- * leaving the hosting tab where it was. It opens on the venue's own page
- * (/spaces/…), filling the window.
+ * leaving the hosting tab where it was. It opens on the hosting side's copy
+ * of the venue page (/hosting/listing/…), filling the window, so the new tab
+ * stays in hosting too.
  *
  * Only the web has tabs: elsewhere this returns false and the caller shows
  * the listing over the page instead, with ListingPreview.
  */
 export function openListingInNewTab(venueId: string): boolean {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
-  window.open(venuePath(venueId), '_blank', 'noopener');
+  window.open(hostingListingPath(venueId), '_blank', 'noopener');
   return true;
 }
 
