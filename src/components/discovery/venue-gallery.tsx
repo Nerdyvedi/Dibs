@@ -59,7 +59,17 @@ export function galleryPhotos(venue: Pick<Venue, 'id' | 'name' | 'gallery'>): Ga
  * to swipe through, with a counter. One photo is just that photo, and none
  * is the usual placeholder.
  */
-export function VenueGallery({ venue }: { venue: Venue }) {
+export function VenueGallery({
+  venue,
+  variant = 'dialog',
+}: {
+  venue: Venue;
+  /**
+   * 'dialog' runs to the panel's edges; 'page' sits inside the page's
+   * margins, flush with the text below it, its corners rounded.
+   */
+  variant?: 'dialog' | 'page';
+}) {
   const { width } = useWindowDimensions();
   const isPhone = width < BP.phone;
   const photos = galleryPhotos(venue);
@@ -77,12 +87,12 @@ export function VenueGallery({ venue }: { venue: Venue }) {
   } else if (isPhone) {
     header = <PhoneCarousel photos={photos} onOpen={setOpen} />;
   } else {
-    header = <DesktopMosaic photos={photos} onOpen={setOpen} />;
+    header = <DesktopMosaic photos={photos} onOpen={setOpen} flush={variant === 'page'} />;
   }
 
   return (
     <View>
-      {header}
+      {variant === 'page' ? <View style={styles.pageFrame}>{header}</View> : header}
       <PhotoViewer photos={photos} index={open} onChange={setOpen} />
     </View>
   );
@@ -157,9 +167,12 @@ function GalleryImage({ photo, fit }: { photo: GalleryPhoto; fit: 'cover' | 'con
 function DesktopMosaic({
   photos,
   onOpen,
+  flush = false,
 }: {
   photos: GalleryPhoto[];
   onOpen: (index: number) => void;
+  /** No inset from the edges: on a page, where the margins are the page's. */
+  flush?: boolean;
 }) {
   const [showAllHovered, setShowAllHovered] = useState(false);
   const extras = photos.slice(1, 5);
@@ -174,7 +187,7 @@ function DesktopMosaic({
         : extras.map((_, i) => [i + 1]);
 
   return (
-    <View style={styles.mosaic} role="group" aria-label="Photos">
+    <View style={[styles.mosaic, flush && styles.mosaicFlush]} role="group" aria-label="Photos">
       <Tile photo={photos[0]} onPress={() => onOpen(0)} style={styles.mosaicCover} />
       <View style={styles.mosaicSide}>
         {rows.map((row) => (
@@ -193,6 +206,7 @@ function DesktopMosaic({
         onHoverOut={() => setShowAllHovered(false)}
         style={({ pressed }) => [
           styles.showAll,
+          flush && styles.showAllFlush,
           (showAllHovered || pressed) && styles.showAllHover,
         ]}>
         <GridGlyph />
@@ -506,6 +520,13 @@ const styles = StyleSheet.create({
     padding: 8,
     paddingBottom: 0,
   },
+  mosaicFlush: {
+    padding: 0,
+  },
+  pageFrame: {
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
   mosaicCover: {
     flex: 1,
     borderTopLeftRadius: 12,
@@ -536,6 +557,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: D.ink,
     backgroundColor: '#fff',
+  },
+  showAllFlush: {
+    right: 16,
+    bottom: 16,
   },
   showAllHover: {
     backgroundColor: D.soft,

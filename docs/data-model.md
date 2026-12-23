@@ -187,7 +187,7 @@ The flow, and where each check lives:
 1. The team creates an invitation at `/team/invitations` for one unclaimed
    space and one email address (`createInvitation`, admin claim required).
 2. The owner opens `/invite/{token}`, then the space's own listing
-   (`/?venue={id}&invite={token}`), which shows **Claim this space** only when
+   (`/spaces/{id}?invite={token}`), which shows **Claim this space** only when
    the server confirms the invitation is live and for that venue.
 3. They enter their address. `sendClaimVerification` refuses any address but
    the invited one, then emails a Firebase email sign-in link (one-time,

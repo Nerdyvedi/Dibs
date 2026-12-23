@@ -6,6 +6,7 @@ import { useAuth } from '@/state/auth';
 /** Which header item a route belongs to. */
 const PLACES: Record<string, DiscoveryPlace> = {
   index: 'explore',
+  'spaces/[venueId]': 'explore',
   favourites: 'favourites',
   messages: 'messages',
   account: 'account',
@@ -38,7 +39,12 @@ export default function TabsLayout() {
         to find venues; the route stays so existing links keep working.
       */}
       <Tabs.Screen name="spaces" options={{ title: 'Spaces', href: null }} />
-      {/* One venue as a page, for links opened in a new tab. Public. */}
+      {/*
+        One venue on a page of its own, opened from a card or a shared link.
+        Public: venues are what people send each other links to.
+      */}
+      <Tabs.Screen name="spaces/[venueId]" options={{ title: 'Venue', href: null }} />
+      {/* The venue page's first address; redirects to the one above. */}
       <Tabs.Screen name="venue/[id]" options={{ title: 'Venue', href: null }} />
       {/*
         Private destinations, reached from the Profile menu once signed in. A

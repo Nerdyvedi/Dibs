@@ -155,7 +155,7 @@ describe('invitation links', () => {
       invitationLink('https://godibz.com/', token),
       `https://godibz.com/invite/${token}`,
     );
-    assert.equal(previewPath('two-locals', token), `/?venue=two-locals&invite=${token}`);
+    assert.equal(previewPath('two-locals', token), `/spaces/two-locals?invite=${token}`);
     assert.equal(completePath(token), `/invite/${token}?step=complete`);
   });
 

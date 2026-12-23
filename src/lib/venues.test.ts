@@ -14,6 +14,7 @@ import {
   stem,
   telHref,
   venueCountLabel,
+  venuePath,
   type Venue,
   type VenueCatalogue,
 } from './venues.ts';
@@ -189,5 +190,13 @@ describe('display helpers', () => {
   it('formats the checked date', () => {
     assert.equal(formatCheckedOn('2026-12-17'), '17 December 2026');
     assert.equal(formatCheckedOn('soon'), 'soon');
+  });
+});
+
+describe('venuePath', () => {
+  it('is the venue page, carrying an invitation when there is one', () => {
+    assert.equal(venuePath('two-locals'), '/spaces/two-locals');
+    assert.equal(venuePath('two-locals', 'tok_en'), '/spaces/two-locals?invite=tok_en');
+    assert.equal(venuePath('a b'), '/spaces/a%20b');
   });
 });

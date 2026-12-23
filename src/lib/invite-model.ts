@@ -4,6 +4,8 @@
  * themselves are in onboarding.ts.
  */
 
+import { venuePath } from './venues.ts';
+
 /** What the invitation page learns about a link. Mirrors describeInvitation. */
 export type InviteState = 'pending' | 'redeemed' | 'revoked' | 'expired' | 'invalid';
 
@@ -55,7 +57,7 @@ export function invitationLink(origin: string, token: string): string {
 
 /** The space's own listing page, carrying the invitation with it. */
 export function previewPath(venueId: string, token: string): string {
-  return `/?venue=${encodeURIComponent(venueId)}&invite=${encodeURIComponent(token)}`;
+  return venuePath(venueId, token);
 }
 
 /** Where the verification link returns to, to finish the claim. */

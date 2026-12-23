@@ -166,6 +166,15 @@ export function venueCountLabel(count: number): string {
 }
 
 /** "Neighbourhood · Display type", the second line of every card. */
+/**
+ * A venue's own page. An invitation token, when given, rides along so the
+ * owner it was sent to sees the way to claim the listing.
+ */
+export function venuePath(venueId: string, invite?: string): string {
+  const path = `/spaces/${encodeURIComponent(venueId)}`;
+  return invite ? `${path}?invite=${encodeURIComponent(invite)}` : path;
+}
+
 export function venueMeta(venue: Pick<Venue, 'neighborhood' | 'display_type' | 'type'>): string {
   return `${venue.neighborhood} · ${venue.display_type || venue.type}`;
 }
