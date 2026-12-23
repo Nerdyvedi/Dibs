@@ -30,12 +30,21 @@ const NO_NOTIFICATIONS: PortalNotification[] = [];
  * show, so browsing never waits on the network.
  */
 export function useVenues(): Venue[] {
+  return useVenueCatalogue().venues;
+}
+
+/**
+ * The same venues, and whether the records and owners' listings are still
+ * arriving. A page about one venue waits on `loading` before saying it does
+ * not exist, since a venue added by the team is not among the bundled ones.
+ */
+export function useVenueCatalogue(): { venues: Venue[]; loading: boolean } {
   const subscribe = useCallback(
     (onChange: (listings: Listing[]) => void, onError: (error: Error) => void) =>
       watchListings(onChange, onError),
     [],
   );
-  const { data: listings } = useSubscription(
+  const { data: listings, loading: listingsLoading } = useSubscription(
     isFirebaseConfigured ? subscribe : null,
     [],
     NO_LISTINGS,
@@ -45,15 +54,16 @@ export function useVenues(): Venue[] {
       watchVenueRecords(onChange, onError),
     [],
   );
-  const { data: records } = useSubscription(
+  const { data: records, loading: recordsLoading } = useSubscription(
     isFirebaseConfigured ? subscribeRecords : null,
     [],
     NO_RECORDS,
   );
-  return useMemo(
+  const venues = useMemo(
     () => mergeListings(mergeCatalogue(VENUES, records), listings),
     [records, listings],
   );
+  return { venues, loading: listingsLoading || recordsLoading };
 }
 
 /** The listings this account owns. */
