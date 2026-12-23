@@ -7,10 +7,8 @@ import { DButton } from '@/components/discovery/buttons';
 import { ListingPreview, openListingInNewTab } from '@/components/discovery/listing-preview';
 import { DiscoveryPage, EmptyState, ResultsHeader } from '@/components/discovery/page';
 import { VenuePhoto } from '@/components/discovery/venue-photo';
-import { SpaceCard } from '@/components/space-card';
 import { D, DFonts, DISCOVERY_MAX_WIDTH, useDiscoveryLayout } from '@/constants/discovery';
 import { useMyListings, useNotifications } from '@/hooks/use-listings';
-import { useMySpaces } from '@/hooks/use-spaces';
 import type { Listing } from '@/lib/listing-model';
 import { dismissNotification, type PortalNotification } from '@/lib/listings';
 import { useAuth } from '@/state/auth';
@@ -21,19 +19,15 @@ import { useSignInPrompt } from '@/state/discovery';
  * way to see it as organisers do and a way to edit it. A new owner lands
  * here straight after claiming, with the welcome above their listing.
  *
- * Spaces listed through the earlier listing flow still appear, below.
- *
  * In the header for everyone, so a signed-out visitor is asked to sign in.
  */
 export default function MyListingsScreen() {
-  const router = useRouter();
   const { user } = useAuth();
   const requestSignIn = useSignInPrompt();
   const layout = useDiscoveryLayout();
   const { columnGap, rowGap, gutter } = layout;
   const columns = Math.max(1, layout.columns - 1);
   const { data: listings, loading, error } = useMyListings(user?.uid);
-  const { data: spaces } = useMySpaces(user?.uid);
   const { data: notifications } = useNotifications(user?.uid);
 
   const [previewId, setPreviewId] = useState<string | null>(null);
@@ -41,7 +35,7 @@ export default function MyListingsScreen() {
   const available = measured ?? Math.min(layout.width, DISCOVERY_MAX_WIDTH) - gutter * 2;
   const cardWidth = Math.floor((available - columnGap * (columns - 1)) / columns);
 
-  const count = listings.length + spaces.length;
+  const count = listings.length;
   const welcome = notifications.find((item) => item.kind === 'welcome');
 
   return (
@@ -84,11 +78,6 @@ export default function MyListingsScreen() {
                 <ListingCard listing={listing} onPreview={() => {
                     if (!openListingInNewTab(listing.venueId)) setPreviewId(listing.venueId);
                   }} />
-              </View>
-            ))}
-            {spaces.map((space) => (
-              <View key={space.id} role="listitem" style={{ width: cardWidth }}>
-                <SpaceCard space={space} onPress={() => router.push(`/host/listing/${space.id}`)} />
               </View>
             ))}
           </View>

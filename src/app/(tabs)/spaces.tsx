@@ -107,7 +107,7 @@ export default function BrowseSpacesScreen() {
                     ? `Nothing matches “${query}” yet. Try fewer words, or browse everything.`
                     : offline
                     ? `Can’t reach Firestore, so this is showing cached data.\n\nThis bundle is targeting ${firebaseTarget()} — it must match the database in the Firebase console. Rebuild after changing .env.local.`
-                    : `No spaces in ${PROFILE.city} yet. Run npm run seed to load the starter listings.`)}
+                    : `No spaces in ${PROFILE.city} yet.`)}
               </Text>
             )}
           </View>
