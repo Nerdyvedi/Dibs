@@ -3,6 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 
 import { getStorageInstance } from '@/lib/firebase';
+import type { PickedFile } from '@/lib/photo-draft';
 
 /** Listing photos are shown in a 4:3 frame, so crop to it while picking. */
 const ASPECT: [number, number] = [4, 3];
@@ -15,7 +16,16 @@ const ASPECT: [number, number] = [4, 3];
 const MAX_WIDTH = 1200;
 const QUALITY = 0.8;
 
-export type PickedPhoto = { uri: string };
+export type PickedPhoto = PickedFile;
+
+function picked(asset: ImagePicker.ImagePickerAsset): PickedPhoto {
+  return {
+    uri: asset.uri,
+    mimeType: asset.mimeType ?? null,
+    fileSize: asset.fileSize ?? null,
+    fileName: asset.fileName ?? null,
+  };
+}
 
 /** Opens the system library picker. Returns null if the person backs out. */
 export async function pickPhotoFromLibrary(): Promise<PickedPhoto | null> {
@@ -31,7 +41,7 @@ export async function pickPhotoFromLibrary(): Promise<PickedPhoto | null> {
     quality: 1,
   });
 
-  return result.canceled ? null : { uri: result.assets[0].uri };
+  return result.canceled ? null : picked(result.assets[0]);
 }
 
 /**
@@ -55,7 +65,7 @@ export async function pickPhotosFromLibrary(limit = 10): Promise<PickedPhoto[]> 
     quality: 1,
   });
 
-  return result.canceled ? [] : result.assets.map((asset) => ({ uri: asset.uri }));
+  return result.canceled ? [] : result.assets.map(picked);
 }
 
 /** Opens the camera. Not available on web, where the picker covers both. */
@@ -71,7 +81,7 @@ export async function takePhoto(): Promise<PickedPhoto | null> {
     quality: 1,
   });
 
-  return result.canceled ? null : { uri: result.assets[0].uri };
+  return result.canceled ? null : picked(result.assets[0]);
 }
 
 /** Resizes and re-encodes before upload. */

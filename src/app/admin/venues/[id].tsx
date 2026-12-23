@@ -1,6 +1,5 @@
-import { Image } from 'expo-image';
 import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -17,9 +16,10 @@ import {
 } from '@/components/admin/ui';
 import { InviteComposer } from '@/components/admin/invite-composer';
 import { EnquiryTable, EventTable } from '@/components/admin/tables';
+import { PhotoGalleryEditor } from '@/components/photo-gallery-editor';
 import { useAdminVenues, type AdminVenue } from '@/components/admin/use-admin-venues';
 import { Text } from '@/components/ui/text';
-import { Border, Colors, Radii, Spacing } from '@/constants/theme';
+import { Colors, Spacing } from '@/constants/theme';
 import { venuePhoto } from '@/data/venues';
 import {
   admin,
@@ -31,22 +31,20 @@ import {
   uploadVenuePhoto,
   type VenuesResponse,
 } from '@/lib/admin';
+import { draftErrors, listToText, textToList, type ListingDraft } from '@/lib/listing-model';
 import {
-  draftErrors,
-  listToText,
-  makeCover,
-  MAX_PHOTOS,
-  movePhoto,
-  removePhoto,
-  textToList,
-  type ListingDraft,
-} from '@/lib/listing-model';
-import { pickPhotoFromLibrary } from '@/lib/photos';
+  commitDraft,
+  draftChanged,
+  draftFromImages,
+  pendingCount,
+  uploadFailureMessage,
+  type DraftPhoto,
+} from '@/lib/photo-draft';
 import type { VenueRecordFields } from '@/lib/venue-records';
 import type { VenueImage } from '@/lib/venues';
 
 export default function VenueScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, photos } = useLocalSearchParams<{ id: string; photos?: string }>();
   const loaded = useAdminVenues();
   const creating = id === 'new';
 
@@ -62,7 +60,15 @@ export default function VenueScreen() {
             </Page>
           );
         }
-        return <VenueDetail key={venue.id} venue={venue} data={data} reload={loaded.reload} />;
+        return (
+          <VenueDetail
+            key={venue.id}
+            venue={venue}
+            data={data}
+            reload={loaded.reload}
+            photosFailed={photos === 'failed'}
+          />
+        );
       }}
     </LoadState>
   );
@@ -84,14 +90,51 @@ const EMPTY: VenueRecordFields = {
 };
 
 function NewVenue() {
+  const [photos, setPhotos] = useState<DraftPhoto[]>([]);
+  const [photoProblem, setPhotoProblem] = useState<string | null>(null);
+
+  /**
+   * Photos are stored under the venue's id, which the function makes when
+   * the venue is created, so they upload just after it. A photo that fails
+   * is left off rather than undoing the venue; its page says so.
+   */
+  async function afterCreate(venueId: string, fields: VenueRecordFields): Promise<boolean> {
+    if (photos.length === 0) return true;
+    const result = await commitDraft(photos, (uri) => uploadVenuePhoto(venueId, uri));
+    const images = result.draft.flatMap((photo) => (photo.state === 'saved' ? [photo.image] : []));
+    if (images.length > 0) await admin.saveVenue({ venueId, fields, photos: images });
+    return result.failed === 0;
+  }
+
   return (
     <Page
       title="Add a venue"
-      subtitle="It appears on the public site as soon as it is saved, unclaimed. Add photos after the first save."
+      subtitle="It appears on the public site as soon as it is saved, unclaimed."
       back={{ href: '/admin/venues', label: 'Venues' }}>
       <VenueForm
         initial={EMPTY}
-        onSaved={(venueId) => router.replace(`/admin/venues/${venueId}` as Href)}
+        afterCreate={afterCreate}
+        onSaved={(venueId, photosSaved) =>
+          router.replace(
+            `/admin/venues/${venueId}${photosSaved === false ? '?photos=failed' : ''}` as Href,
+          )
+        }
+        extra={
+          <View style={styles.newPhotos}>
+            <Text variant="bodyStrong">Photos</Text>
+            <PhotoGalleryEditor
+              venueId=""
+              venueName="New venue"
+              value={photos}
+              onChange={(next) => {
+                setPhotos(next);
+                setPhotoProblem(null);
+              }}
+              onProblem={setPhotoProblem}
+            />
+            {photoProblem ? <Notice tone="error">{photoProblem}</Notice> : null}
+          </View>
+        }
       />
     </Page>
   );
@@ -101,10 +144,13 @@ function VenueDetail({
   venue,
   data,
   reload,
+  photosFailed,
 }: {
   venue: AdminVenue;
   data: VenuesResponse;
   reload: () => void;
+  /** Some photos picked while creating the venue didn't upload. */
+  photosFailed: boolean;
 }) {
   const [archiving, setArchiving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -150,6 +196,11 @@ function VenueDetail({
         <Notice>Archived: hidden from the public site. Restore it to list it again.</Notice>
       ) : null}
       {message ? <Notice tone="error">{message}</Notice> : null}
+      {photosFailed ? (
+        <Notice tone="error">
+          The venue was created, but some of its photos didn’t upload. Add them again under Photos.
+        </Notice>
+      ) : null}
 
       <Section title="Ownership">
         <Ownership venue={venue} reload={reload} />
@@ -295,10 +346,17 @@ function VenueForm({
   venueId,
   initial,
   onSaved,
+  afterCreate,
+  extra,
 }: {
   venueId?: string;
   initial: VenueRecordFields;
-  onSaved: (venueId: string) => void;
+  /** photosSaved is false when afterCreate reported that photos failed. */
+  onSaved: (venueId: string, photosSaved?: boolean) => void;
+  /** Runs once a new venue exists; resolves false if part of it failed. */
+  afterCreate?: (venueId: string, fields: VenueRecordFields) => Promise<boolean>;
+  /** Shown above the save button. */
+  extra?: ReactNode;
 }) {
   const [draft, setDraft] = useState<ListingDraft>(() => toDraft(initial));
   const [saved, setSaved] = useState<ListingDraft>(() => toDraft(initial));
@@ -339,7 +397,11 @@ function VenueForm({
       const result = await admin.saveVenue({ ...(venueId ? { venueId } : {}), fields });
       setSaved(draft);
       setDone(true);
-      onSaved(result.venueId);
+      let photosSaved: boolean | undefined;
+      if (result.created && afterCreate) {
+        photosSaved = await afterCreate(result.venueId, fields).catch(() => false);
+      }
+      onSaved(result.venueId, photosSaved);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Couldn’t save.');
       if (saveError instanceof AdminFailure && saveError.fieldErrors) setServerErrors(saveError.fieldErrors);
@@ -388,6 +450,7 @@ function VenueForm({
           />
         </View>
       </View>
+      {extra}
       {error ? <Notice tone="error">{error}</Notice> : null}
       {done && !dirty ? <Notice tone="success">Saved.</Notice> : null}
       <Button
@@ -403,36 +466,35 @@ function VenueForm({
 // ——— Photos ————————————————————————————————————————————————
 
 function Photos({ venue, reload }: { venue: AdminVenue; reload: () => void }) {
-  const reference = venuePhoto(venue.id);
-  const initial: VenueImage[] =
-    venue.gallery ?? (reference ? [{ kind: 'reference' }] : []);
-  const [photos, setPhotos] = useState<VenueImage[]>(initial);
-  const [saved, setSaved] = useState<VenueImage[]>(initial);
-  const [busy, setBusy] = useState<'upload' | 'save' | null>(null);
+  const saved = useMemo<VenueImage[]>(
+    () => venue.gallery ?? (venuePhoto(venue.id) ? [{ kind: 'reference' }] : []),
+    [venue.gallery, venue.id],
+  );
+  const [photos, setPhotos] = useState<DraftPhoto[]>(() => draftFromImages(saved));
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const dirty = JSON.stringify(photos) !== JSON.stringify(saved);
-
-  async function add() {
-    setError(null);
-    const picked = await pickPhotoFromLibrary();
-    if (!picked) return;
-    setBusy('upload');
-    try {
-      const photo = await uploadVenuePhoto(venue.id, picked.uri);
-      setPhotos((current) => [...current, photo]);
-    } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : 'The upload didn’t finish.');
-    } finally {
-      setBusy(null);
-    }
-  }
+  const [done, setDone] = useState(false);
+  const dirty = draftChanged(photos, saved);
 
   async function save() {
     setError(null);
-    setBusy('save');
+    setDone(false);
+    const waiting = pendingCount(photos);
+    setBusy(waiting > 0 ? `Uploading ${waiting}…` : 'Saving…');
     try {
-      await admin.saveVenue({ venueId: venue.id, fields: fieldsFromVenue(venue), photos });
-      setSaved(photos);
+      const result = await commitDraft(photos, (uri) => uploadVenuePhoto(venue.id, uri));
+      setPhotos(result.draft);
+      if (!result.images) {
+        setError(uploadFailureMessage(result.failed, result.lastError));
+        return;
+      }
+      setBusy('Saving…');
+      await admin.saveVenue({
+        venueId: venue.id,
+        fields: fieldsFromVenue(venue),
+        photos: result.images,
+      });
+      setDone(true);
       reload();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Couldn’t save the photos.');
@@ -443,62 +505,45 @@ function Photos({ venue, reload }: { venue: AdminVenue; reload: () => void }) {
 
   return (
     <Card>
-      {photos.length === 0 ? (
-        <Text variant="body" color={Colors.inkMuted}>
-          No photos. The listing shows a placeholder.
-        </Text>
-      ) : (
-        <View style={styles.gallery}>
-          {photos.map((photo, index) => (
-            <View key={photo.kind === 'reference' ? 'reference' : photo.path} style={styles.photo}>
-              <Image
-                source={photo.kind === 'reference' ? reference : { uri: photo.url }}
-                style={styles.photoImage}
-                contentFit="cover"
-                accessibilityLabel={index === 0 ? 'Cover photo' : `Photo ${index + 1}`}
-              />
-              <Text variant="caption">
-                {index === 0 ? 'Cover' : `#${index + 1}`}
-                {photo.kind === 'reference' ? ' · research photo' : ''}
-              </Text>
-              <View style={adminStyles.row}>
-                {index > 0 ? (
-                  <Small label="Make cover" onPress={() => setPhotos((p) => makeCover(p, index))} />
-                ) : null}
-                {index > 0 ? <Small label="←" onPress={() => setPhotos((p) => movePhoto(p, index, -1))} /> : null}
-                {index < photos.length - 1 ? (
-                  <Small label="→" onPress={() => setPhotos((p) => movePhoto(p, index, 1))} />
-                ) : null}
-                <Small label="Remove" onPress={() => setPhotos((p) => removePhoto(p, index))} />
-              </View>
-            </View>
-          ))}
-        </View>
-      )}
+      {venue.claim ? (
+        <Notice>
+          Claimed: organisers see the owner’s photos. These are Dibs’ own, and are what the owner
+          started with.
+        </Notice>
+      ) : null}
+      <PhotoGalleryEditor
+        venueId={venue.id}
+        venueName={venue.name}
+        value={photos}
+        onChange={(next) => {
+          setPhotos(next);
+          setError(null);
+          setDone(false);
+        }}
+        onProblem={setError}
+        disabled={busy !== null}
+      />
       {error ? <Notice tone="error">{error}</Notice> : null}
+      {done && !dirty ? <Notice tone="success">Photos saved.</Notice> : null}
       <View style={adminStyles.row}>
         <Button
-          variant="secondary"
-          label={busy === 'upload' ? 'Uploading…' : 'Add photo'}
-          onPress={() => void add()}
-          disabled={busy !== null || photos.length >= MAX_PHOTOS}
-        />
-        <Button
-          label={busy === 'save' ? 'Saving…' : 'Save photos'}
+          label={busy ?? 'Save photos'}
           onPress={() => void save()}
           disabled={busy !== null || !dirty}
         />
+        {dirty && !busy ? (
+          <Button
+            variant="secondary"
+            label="Discard changes"
+            onPress={() => {
+              setPhotos(draftFromImages(saved));
+              setError(null);
+            }}
+          />
+        ) : null}
       </View>
-      <Text variant="caption">
-        Up to {MAX_PHOTOS}. New photos are uploaded straight away but appear on the listing only
-        once saved.
-      </Text>
     </Card>
   );
-}
-
-function Small({ label, onPress }: { label: string; onPress: () => void }) {
-  return <Button variant="secondary" label={label} onPress={onPress} style={styles.tiny} />;
 }
 
 const styles = StyleSheet.create({
@@ -506,15 +551,5 @@ const styles = StyleSheet.create({
   formGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
   half: { flexGrow: 1, flexBasis: 320 },
   full: { flexBasis: '100%' },
-  gallery: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
-  photo: { width: 200, gap: Spacing.xs },
-  photoImage: {
-    width: 200,
-    height: 130,
-    borderRadius: Radii.sm,
-    borderWidth: Border.width,
-    borderColor: Border.color,
-    backgroundColor: Colors.surfaceSunken,
-  },
-  tiny: { minHeight: 30, paddingVertical: 4, paddingHorizontal: 10 },
+  newPhotos: { gap: Spacing.sm },
 });

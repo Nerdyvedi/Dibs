@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { DButton } from '@/components/discovery/buttons';
 import { ListingPreview } from '@/components/discovery/listing-preview';
 import { DiscoveryPage, EmptyState } from '@/components/discovery/page';
-import { VenuePhoto } from '@/components/discovery/venue-photo';
+import { PhotoGalleryEditor } from '@/components/photo-gallery-editor';
 import { D, DFonts, useDiscoveryLayout } from '@/constants/discovery';
 import { useListing } from '@/hooks/use-listings';
 import {
@@ -14,12 +14,6 @@ import {
   draftErrors,
   draftFromListing,
   LIST_LIMITS,
-  makeCover,
-  MAX_PHOTOS,
-  movePhoto,
-  photoSlots,
-  removePhoto,
-  replacePhoto,
   TEXT_LIMITS,
   type ListField,
   type Listing,
@@ -28,8 +22,14 @@ import {
 } from '@/lib/listing-model';
 import { uploadListingPhoto } from '@/lib/listings';
 import { OnboardingFailure, updateListing } from '@/lib/onboarding';
-import { pickPhotoFromLibrary, pickPhotosFromLibrary } from '@/lib/photos';
-import type { VenueImage } from '@/lib/venues';
+import {
+  commitDraft,
+  draftChanged,
+  draftFromImages,
+  pendingCount,
+  uploadFailureMessage,
+  type DraftPhoto,
+} from '@/lib/photo-draft';
 import { useAuth } from '@/state/auth';
 import { useNotify } from '@/state/discovery';
 
@@ -39,9 +39,8 @@ import { useNotify } from '@/state/discovery';
  *
  * Every change is saved through the updateListing function, which checks on
  * the server that the signed-in account owns this listing; this screen's own
- * check only decides what to show. Photos save as soon as they change, so an
- * upload is never left stranded by forgetting to press Save; the details
- * save together.
+ * check only decides what to show. Photos and details each have their own
+ * Save, so a slow upload never holds up a typo fix.
  */
 export default function EditListingScreen() {
   const params = useLocalSearchParams<{ venue?: string }>();
@@ -313,232 +312,95 @@ function Field({
 }
 
 /**
- * The gallery: upload, replace, delete, reorder and choose the cover. Each
- * change is saved straight away; the first photo is the cover.
+ * The gallery: add several photos at once, preview, choose the cover,
+ * reorder, replace and delete. Changes are a draft until Save photos, which
+ * uploads any new files and then saves the order through updateListing. The
+ * function checks ownership and that every photo was uploaded for this
+ * listing, and deletes the owner's files that were dropped.
  */
 function PhotoManager({ listing, uid }: { listing: Listing; uid: string }) {
   const notify = useNotify();
-  const { isPhone } = useDiscoveryLayout();
+  const saved = listing.photos;
+  const [draft, setDraft] = useState<DraftPhoto[]>(() => draftFromImages(saved));
+  const [basis, setBasis] = useState(saved);
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  /** The photo awaiting a second tap to delete, by identity, not position. */
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const photos = listing.photos;
-  const venue = { id: listing.venueId, name: listing.name, gallery: photos };
+  const [problem, setProblem] = useState<string | null>(null);
+  const dirty = draftChanged(draft, saved);
 
-  async function save(next: VenueImage[], message: string, label: string) {
-    setError(null);
-    setBusy(label);
+  // The listing changed elsewhere (another tab, the team) while nothing was
+  // being edited here: show what is saved now.
+  if (basis !== saved) {
+    setBasis(saved);
+    if (!draftChanged(draft, basis)) setDraft(draftFromImages(saved));
+  }
+
+  async function save() {
+    setProblem(null);
+    const waiting = pendingCount(draft);
+    setBusy(waiting > 0 ? `Uploading ${waiting === 1 ? '1 photo' : `${waiting} photos`}…` : 'Saving…');
     try {
-      await updateListing(listing.venueId, { photos: next });
-      notify(message);
-    } catch (saveError) {
-      setError(
-        saveError instanceof Error ? saveError.message : 'Couldn’t save your photos. Try again.',
+      const result = await commitDraft(draft, (uri) =>
+        uploadListingPhoto(uid, listing.venueId, uri),
       );
+      setDraft(result.draft);
+      if (!result.images) {
+        setProblem(uploadFailureMessage(result.failed, result.lastError));
+        return;
+      }
+      setBusy('Saving…');
+      await updateListing(listing.venueId, { photos: result.images });
+      notify('Photos saved');
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : 'Couldn’t save your photos. Try again.');
     } finally {
       setBusy(null);
     }
   }
 
-  async function add() {
-    setError(null);
-    let picked;
-    try {
-      picked = await pickPhotosFromLibrary(photoSlots(photos));
-    } catch (pickError) {
-      setError(pickError instanceof Error ? pickError.message : 'Couldn’t open your photos.');
-      return;
-    }
-    if (picked.length === 0) return;
-    setBusy('Uploading…');
-    const uploaded: VenueImage[] = [];
-    let failed = 0;
-    let lastError = '';
-    for (const photo of picked.slice(0, photoSlots(photos))) {
-      try {
-        uploaded.push(await uploadListingPhoto(uid, listing.venueId, photo.uri));
-      } catch (uploadError) {
-        failed += 1;
-        lastError = uploadError instanceof Error ? uploadError.message : '';
-      }
-    }
-    setBusy(null);
-    if (uploaded.length > 0) {
-      await save(
-        [...photos, ...uploaded],
-        uploaded.length === 1 ? 'Photo added' : `${uploaded.length} photos added`,
-        'Saving…',
-      );
-    }
-    if (failed > 0) {
-      setError(
-        `${failed === 1 ? 'One photo' : `${failed} photos`} couldn’t be uploaded. ${lastError}`.trim(),
-      );
-    }
-  }
-
-  async function replace(index: number) {
-    setError(null);
-    let picked;
-    try {
-      picked = await pickPhotoFromLibrary();
-    } catch (pickError) {
-      setError(pickError instanceof Error ? pickError.message : 'Couldn’t open your photos.');
-      return;
-    }
-    if (!picked) return;
-    setBusy('Uploading…');
-    try {
-      const uploaded = await uploadListingPhoto(uid, listing.venueId, picked.uri);
-      setBusy(null);
-      await save(replacePhoto(photos, index, uploaded), 'Photo replaced', 'Saving…');
-    } catch (uploadError) {
-      setBusy(null);
-      setError(
-        uploadError instanceof Error ? uploadError.message : 'The photo couldn’t be uploaded.',
-      );
-    }
-  }
-
-  const disabled = busy !== null;
-
   return (
     <View style={styles.section}>
-      <View style={styles.photoHeader}>
-        <View style={styles.topText}>
-          <Text role="heading" aria-level={2} style={styles.sectionTitle}>
-            Photos
-          </Text>
-          <Text style={styles.hint}>
-            The first photo is your cover. Up to {MAX_PHOTOS} photos, each under 5 MB.
-          </Text>
-        </View>
-        <DButton
-          label={busy ?? 'Add photos'}
-          onPress={add}
-          disabled={disabled || photoSlots(photos) === 0}
+      <Text role="heading" aria-level={2} style={styles.sectionTitle}>
+        Photos
+      </Text>
+      <View style={styles.photoEditor}>
+        <PhotoGalleryEditor
+          venueId={listing.venueId}
+          venueName={listing.name}
+          value={draft}
+          onChange={(next) => {
+            setDraft(next);
+            setProblem(null);
+          }}
+          onProblem={setProblem}
+          disabled={busy !== null}
         />
       </View>
-
-      {error ? (
+      {problem ? (
         <Text role="alert" style={styles.error}>
-          {error}
+          {problem}
         </Text>
       ) : null}
-
-      {photos.length === 0 ? (
-        <View style={styles.noPhotos}>
-          <Text style={styles.hint}>
-            No photos yet. Listings with photos get far more interest from organisers.
-          </Text>
+      {dirty || busy ? (
+        <View style={[styles.saveRow, styles.photoSaveRow]}>
+          <DButton
+            label={busy ?? 'Save photos'}
+            onPress={() => void save()}
+            disabled={busy !== null}
+          />
+          {!busy ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setDraft(draftFromImages(saved));
+                setProblem(null);
+              }}
+              hitSlop={6}>
+              <Text style={styles.textButton}>Discard photo changes</Text>
+            </Pressable>
+          ) : null}
         </View>
-      ) : (
-        <View role="list" aria-label="Your photos" style={styles.photoGrid}>
-          {photos.map((photo, index) => {
-            const label = index === 0 ? 'Cover photo' : `Photo ${index + 1}`;
-            const key = photo.kind === 'upload' ? photo.path : 'reference';
-            const confirming = confirmDelete === key;
-            return (
-              <View
-                key={key}
-                role="listitem"
-                aria-label={label}
-                style={[styles.photoTile, isPhone && styles.photoTilePhone]}>
-                <VenuePhoto venue={venue} image={photo} aspectRatio={4 / 3} />
-                {index === 0 ? (
-                  <View style={styles.coverBadge}>
-                    <Text style={styles.coverBadgeText}>Cover</Text>
-                  </View>
-                ) : null}
-                {photo.kind === 'reference' ? (
-                  <Text style={styles.photoNote}>The photo Dibs listed your space with</Text>
-                ) : null}
-                <View style={styles.photoActions}>
-                  {index > 0 ? (
-                    <PhotoAction
-                      label="Make cover"
-                      disabled={disabled}
-                      onPress={() =>
-                        save(makeCover(photos, index), 'Cover photo updated', 'Saving…')
-                      }
-                    />
-                  ) : null}
-                  <PhotoAction
-                    label="←"
-                    accessibilityLabel={`Move ${label.toLowerCase()} earlier`}
-                    disabled={disabled || index === 0}
-                    onPress={() =>
-                      save(movePhoto(photos, index, -1), 'Photos reordered', 'Saving…')
-                    }
-                  />
-                  <PhotoAction
-                    label="→"
-                    accessibilityLabel={`Move ${label.toLowerCase()} later`}
-                    disabled={disabled || index === photos.length - 1}
-                    onPress={() => save(movePhoto(photos, index, 1), 'Photos reordered', 'Saving…')}
-                  />
-                  <PhotoAction
-                    label="Replace"
-                    accessibilityLabel={`Replace ${label.toLowerCase()}`}
-                    disabled={disabled}
-                    onPress={() => replace(index)}
-                  />
-                  <PhotoAction
-                    label={confirming ? 'Confirm delete' : 'Delete'}
-                    accessibilityLabel={
-                      confirming
-                        ? `Confirm deleting ${label.toLowerCase()}`
-                        : `Delete ${label.toLowerCase()}`
-                    }
-                    danger
-                    disabled={disabled}
-                    onPress={() => {
-                      if (!confirming) {
-                        setConfirmDelete(key);
-                        return;
-                      }
-                      setConfirmDelete(null);
-                      void save(removePhoto(photos, index), 'Photo deleted', 'Saving…');
-                    }}
-                  />
-                </View>
-              </View>
-            );
-          })}
-        </View>
-      )}
+      ) : null}
     </View>
-  );
-}
-
-function PhotoAction({
-  label,
-  accessibilityLabel,
-  onPress,
-  disabled,
-  danger,
-}: {
-  label: string;
-  accessibilityLabel?: string;
-  onPress: () => void;
-  disabled?: boolean;
-  danger?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: Boolean(disabled) }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.photoAction,
-        pressed && styles.photoActionPressed,
-        disabled && styles.disabled,
-      ]}>
-      <Text style={[styles.photoActionText, danger && styles.danger]}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -663,6 +525,12 @@ const styles = StyleSheet.create({
     gap: 18,
     marginTop: 4,
   },
+  photoEditor: {
+    marginTop: 10,
+  },
+  photoSaveRow: {
+    marginTop: 16,
+  },
   saveButton: {
     minWidth: 180,
   },
@@ -671,85 +539,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: D.ink,
     textDecorationLine: 'underline',
-  },
-  photoHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 14,
-  },
-  noPhotos: {
-    marginTop: 14,
-    padding: 18,
-    borderRadius: 12,
-    backgroundColor: D.soft,
-  },
-  photoGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 14,
-    marginTop: 16,
-  },
-  photoTile: {
-    width: 232,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: D.line,
-    overflow: 'hidden',
-    backgroundColor: '#fff',
-  },
-  photoTilePhone: {
-    width: '100%',
-  },
-  coverBadge: {
-    position: 'absolute',
-    top: 8,
-    left: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: D.ink,
-  },
-  coverBadgeText: {
-    fontFamily: DFonts.semi,
-    fontSize: 12,
-    color: '#fff',
-  },
-  photoNote: {
-    paddingHorizontal: 10,
-    paddingTop: 8,
-    fontFamily: DFonts.regular,
-    fontSize: 12,
-    lineHeight: 17,
-    color: D.muted,
-  },
-  photoActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    padding: 10,
-  },
-  photoAction: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderColor: '#dcdbd9',
-    backgroundColor: '#fff',
-  },
-  photoActionPressed: {
-    backgroundColor: D.soft,
-  },
-  photoActionText: {
-    fontFamily: DFonts.semi,
-    fontSize: 13,
-    color: D.ink,
-  },
-  danger: {
-    color: '#a8322a',
-  },
-  disabled: {
-    opacity: 0.45,
   },
 });
