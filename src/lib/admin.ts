@@ -86,11 +86,12 @@ export type InvitationRow = {
 };
 
 /** sent: accepted by the mail provider; logged: written to the emulator log. */
-export type SendStatus = 'sent' | 'failed' | 'logged';
+export type SendStatus = 'sent' | 'failed' | 'logged' | 'drafted';
 
 export type InvitationSend = {
   to: string;
   name: string;
+  sender: string;
   subject: string;
   status: SendStatus;
   at: number | null;
@@ -109,6 +110,7 @@ export const SEND_LABELS: Record<SendStatus, string> = {
   sent: 'Sent',
   failed: 'Not sent',
   logged: 'Logged (emulator)',
+  drafted: 'Drafted in Gmail',
 };
 
 export type EnquiryRow = {
@@ -242,11 +244,14 @@ export const admin = {
   sendInvitationEmail: (
     input: {
       email: string;
+      senderName: string;
       recipientName: string;
       subject: string;
       body: string;
       sendKey: string;
       expiresInDays?: number;
+      /** gmail: make the invitation and record a draft; the portal opens it in Gmail. */
+      via?: 'gmail';
     } & ({ venueId: string; seed: InvitationSeed } | { inviteId: string }),
   ) => adminCall<SendInvitationResult>('sendInvitationEmail', input),
   auditLogs: () => adminCall<{ entries: AuditEntry[] }>('auditLogs'),

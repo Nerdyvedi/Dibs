@@ -1,12 +1,20 @@
 /**
- * The invitation email: what the Dibs team sends a venue owner to invite them
- * to claim their space. Pure — no Firebase, no network, no clock — so the
+ * The invitation email: what a Dibs co-founder sends a venue owner to invite
+ * them to claim their space. Pure — no Firebase, no network, no clock — so the
  * function that sends it and the admin portal's live preview render the very
- * same HTML, and `npm test` covers it.
+ * same email, and `npm test` covers it.
  *
- * The team edits the greeting name, subject and body before sending. Everything
- * they type is plain text and escaped here; the layout, the pilot promise and
- * the button are fixed, so every invitation keeps the brand and the link.
+ * It is written to read like a personal note, not a newsletter: plain
+ * paragraphs, the link written out in full, a closing line that tells the
+ * owner how to say no, and a short signature with a small logo. No headline, banner, cards or button — mail
+ * providers file those under promotions, and owners skim past them.
+ *
+ * The team picks which co-founder signs it, and edits the greeting name,
+ * subject and body before sending.
+ * Everything they type is plain text and escaped here. In the body,
+ * [invitation link] stands for the venue's link and [your name] for the
+ * sender's; if the link placeholder is removed, the link still goes after the
+ * last paragraph, so no invitation is ever sent without it.
  */
 
 import { escapeHtml, LOGO_URL, SITE_ORIGIN } from './sign-in-email.js';
@@ -14,70 +22,85 @@ import { escapeHtml, LOGO_URL, SITE_ORIGIN } from './sign-in-email.js';
 /** From src/constants/discovery.ts, as in sign-in-email.js. */
 const INK = '#191919';
 const MUTED = '#686868';
-const LINE = '#e9e9e9';
-const CANVAS = '#f8f6f3';
-const CORAL = '#ff6256';
-const CORAL_SOFT = '#fff1ef';
-const FONT =
-  "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
-export const INVITE_CTA = 'Explore Dibs & claim your space';
+/**
+ * Dibs' postal address, which commercial email must carry (CAN-SPAM). Shown
+ * in the footer when set; the composer warns while it is empty.
+ */
+export const DIBS_MAILING_ADDRESS = '';
+
+/**
+ * The co-founders an invitation can come from, and the mailbox each sends
+ * from: the Gmail draft opens in it, and replies to a noreply send reach it.
+ */
+export const INVITE_SENDERS = [
+  { name: 'Emma', email: 'emma.s.shleifer@gmail.com' },
+  { name: 'Vedanta', email: 'vedantaj@godibz.com' },
+];
+
+export function inviteSender(name) {
+  return INVITE_SENDERS.find((sender) => sender.name === name) ?? null;
+}
+
+export const SENDER_TITLE = 'Co-founder, Dibs';
+
+/** What the body may say in place of the link and the sender's name. */
+export const LINK_PLACEHOLDER = '[invitation link]';
+export const NAME_PLACEHOLDER = '[your name]';
 
 /** What the team may type, at most. */
 export const INVITE_LIMITS = { name: 80, subject: 150, body: 4000 };
 
-/** The two promises every invitation makes, whatever the body says. */
-export const INVITE_PROMISES = [
-  { title: 'Free during the pilot', detail: 'No fees and no commitment to join.' },
-  {
-    title: 'Your space, your terms',
-    detail: 'You choose which events to host, when, and on what terms.',
-  },
-];
-
 export function defaultInviteSubject(venueName) {
-  return `An invitation for ${venueName} — Dibs`;
+  return `An invitation for ${venueName}`;
 }
 
-/**
- * The body the composer starts from, written from what Dibs knows of the
- * venue. Blank lines separate paragraphs.
- */
-export function defaultInviteBody({ venueName, neighborhood, eventUses } = {}) {
-  const where = neighborhood ? ` in ${neighborhood}` : '';
-  const uses = (Array.isArray(eventUses) ? eventUses : [])
-    .map((use) => String(use).trim().toLowerCase())
-    .filter(Boolean)
-    .slice(0, 3);
-  const kinds = uses.length
-    ? ` for ${uses.length > 1 ? `${uses.slice(0, -1).join(', ')} and ${uses.at(-1)}` : uses[0]}`
-    : '';
+/** The body the composer starts from. Blank lines separate paragraphs. */
+export function defaultInviteBody({ venueName } = {}) {
   return [
-    `I’m reaching out because ${venueName} stood out to us as a great space for events${where}.`,
-    `Dibs helps local event organisers find spaces like yours${kinds}. ` +
-      `They browse spaces on Dibs and contact you directly about hosting, so you can ` +
-      `fill quieter days and reach new customers who may not have found you otherwise.`,
-    `We’ve already put together a listing for ${venueName} from what’s publicly available. ` +
-      `Claiming it takes a couple of minutes, and once it’s yours you can update the details and photos.`,
+    `I’m ${NAME_PLACEHOLDER}, a co-founder of Dibs. We’re building a platform to connect Philadelphia’s venues with local event organisers.`,
+    `These organisers bring their own communities, whether it’s a book club, a networking group or a creative workshop. ` +
+      `We’d love to help ${venueName} connect with them and introduce your space to new customers.`,
+    `We’ve prepared a listing for your venue. You can learn more about Dibs and review your listing here:`,
+    LINK_PLACEHOLDER,
+    `It’s free to join our Philadelphia pilot, and you decide which events to host and on what terms.`,
+    `Would love to hear your thoughts!`,
   ].join('\n\n');
 }
 
+/**
+ * Always the last paragraph, in the sender's voice: the way to opt out of
+ * hearing from us again, without an unsubscribe footer.
+ */
+export const CLOSING_LINE =
+  'If now’s not the right time, no worries — just reply and let me know and I won’t follow up.';
+
 function clean(value, limit) {
   return typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim().slice(0, limit + 1) : '';
+}
+
+/** One line, and nothing that could break out of a From header. */
+function oneLine(value, limit) {
+  return clean(value, limit).replace(/["<>\\]/g, '').replace(/\s+/g, ' ');
 }
 
 /**
  * The editable parts, trimmed and checked. Errors are keyed by field, for the
  * composer and for the function's refusal alike.
  */
-export function checkInviteMessage({ recipientName, subject, body } = {}) {
+export function checkInviteMessage({ senderName, recipientName, subject, body } = {}) {
   const value = {
+    senderName: oneLine(senderName, INVITE_LIMITS.name),
     recipientName: clean(recipientName, INVITE_LIMITS.name).replace(/\s+/g, ' '),
     // A subject is one line.
     subject: clean(subject, INVITE_LIMITS.subject).replace(/\s+/g, ' '),
     body: clean(body, INVITE_LIMITS.body),
   };
   const errors = {};
+  if (!inviteSender(value.senderName)) {
+    errors.senderName = `Choose who it’s from: ${INVITE_SENDERS.map((s) => s.name).join(' or ')}.`;
+  }
   if (value.recipientName.length > INVITE_LIMITS.name) {
     errors.recipientName = `Keep the name under ${INVITE_LIMITS.name} characters.`;
   }
@@ -92,6 +115,36 @@ export function checkInviteMessage({ recipientName, subject, body } = {}) {
   return { value, errors };
 }
 
+/**
+ * The From header for a send: the sender's name on Dibs' verified address,
+ * so the inbox shows a person rather than a brand.
+ */
+export function inviteFromHeader(senderName, from) {
+  const address = /<([^>]+)>/.exec(from)?.[1] ?? from;
+  const name = oneLine(senderName, INVITE_LIMITS.name);
+  return name ? `"${name} from Dibs" <${address}>` : from;
+}
+
+/**
+ * Gmail's compose window with the letter filled in, as plain text. Mail from
+ * the co-founder's own mailbox reaches Primary, where the same letter sent
+ * through Resend lands in Promotions. `from` asks Gmail for that account,
+ * if it is signed in to this browser.
+ */
+export function gmailDraftUrl({ to, subject, body, from }) {
+  const query = [
+    ...(from ? [['authuser', from]] : []),
+    ['view', 'cm'],
+    ['fs', '1'],
+    ['to', to],
+    ['su', subject],
+    ['body', body],
+  ]
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join('&');
+  return `https://mail.google.com/mail/?${query}`;
+}
+
 function paragraphs(body) {
   return body
     .split(/\n\s*\n/)
@@ -103,119 +156,70 @@ function greeting(recipientName) {
   return recipientName ? `Hi ${recipientName},` : 'Hello,';
 }
 
+const LINK_TOKEN = /\[invitation link\]/gi;
+const NAME_TOKEN = /\[your name\]/gi;
+
 /**
  * The email itself. `link` is the venue's own invitation page; the preview
  * passes a stand-in, the function the real one.
  */
-export function renderInvitationEmail({ link, venueName, recipientName = '', subject, body }) {
-  const href = escapeHtml(link);
-  const venue = escapeHtml(venueName);
-  const heading = `Bring new events to ${venueName}`;
-  const preheader = `Local event organisers are looking for spaces like ${venueName}. Free to join during the pilot.`;
+export function renderInvitationEmail({
+  link,
+  venueName,
+  senderName = '',
+  recipientName = '',
+  subject,
+  body,
+}) {
+  const sender = senderName || 'The Dibs team';
+  const withName = body.replace(NAME_TOKEN, () => senderName || NAME_PLACEHOLDER);
+  const parts = paragraphs(withName);
+  if (!LINK_TOKEN.test(withName)) parts.push(LINK_PLACEHOLDER);
+  LINK_TOKEN.lastIndex = 0;
+  parts.push(CLOSING_LINE);
 
-  const paragraph = (text) =>
-    `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:${INK};">${escapeHtml(text).replace(/\n/g, '<br>')}</p>`;
+  const anchor = `<a href="${escapeHtml(link)}" style="color:#1a56c4;text-decoration:underline;word-break:break-all;">${escapeHtml(link)}</a>`;
+  const p = (inner, extra = '') =>
+    `<p style="margin:0 0 16px;${extra}">${inner}</p>`;
+  const bodyHtml = parts
+    .map((text) =>
+      p(
+        text
+          .split(LINK_TOKEN)
+          .map((piece) => escapeHtml(piece).replace(/\n/g, '<br>'))
+          .join(anchor),
+      ),
+    )
+    .join('\n');
 
-  const promises = INVITE_PROMISES.map(
-    ({ title, detail }, i) => `<tr>
-                  <td valign="top" width="28" style="padding:${i ? '14px' : '0'} 0 0;">
-                    <div style="width:20px;height:20px;border-radius:999px;background-color:${CORAL};color:#ffffff;font-family:${FONT};font-size:13px;line-height:20px;font-weight:700;text-align:center;">&#10003;</div>
-                  </td>
-                  <td valign="top" style="padding:${i ? '14px' : '0'} 0 0;font-family:${FONT};font-size:15px;line-height:1.5;color:${INK};">
-                    <strong style="font-weight:700;">${escapeHtml(title)}</strong><br>
-                    <span style="color:${MUTED};">${escapeHtml(detail)}</span>
-                  </td>
-                </tr>`,
-  ).join('\n                ');
 
   const html = `<!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="x-apple-disable-message-reformatting">
-<meta name="color-scheme" content="light">
-<meta name="supported-color-schemes" content="light">
 <title>${escapeHtml(subject)}</title>
-<style>
-  body { margin: 0; padding: 0; width: 100% !important; -webkit-text-size-adjust: 100%; }
-  a { color: ${INK}; }
-  @media only screen and (max-width: 600px) {
-    .outer { padding: 20px 10px !important; }
-    .card { padding: 28px 22px !important; }
-    .button, .button td { width: 100% !important; }
-    .button a { display: block !important; padding: 16px 20px !important; }
-    .heading { font-size: 25px !important; }
-  }
-</style>
 </head>
-<body style="margin:0;padding:0;background-color:${CANVAS};">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">${escapeHtml(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${CANVAS};">
-  <tr>
-    <td class="outer" align="center" style="padding:40px 16px;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
-        <tr>
-          <td class="card" style="background-color:#ffffff;border:1px solid ${LINE};border-radius:16px;padding:40px;font-family:${FONT};color:${INK};">
-            <a href="${SITE_ORIGIN}" style="text-decoration:none;">
-              <img src="${LOGO_URL}" width="96" height="36" alt="dibs." style="display:block;border:0;outline:none;width:96px;height:auto;margin:0 0 32px;">
-            </a>
-            <p style="margin:0 0 8px;font-size:12px;line-height:1.4;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${CORAL};">An invitation for ${venue}</p>
-            <h1 class="heading" style="margin:0 0 24px;font-family:${FONT};font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-0.02em;color:${INK};">${escapeHtml(heading)}</h1>
-            ${paragraph(greeting(recipientName))}
-            ${paragraphs(body).map(paragraph).join('\n            ')}
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 28px;background-color:${CORAL_SOFT};border-radius:12px;">
-              <tr>
-                <td style="padding:20px 22px;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                ${promises}
-                  </table>
-                </td>
-              </tr>
-            </table>
-            <table role="presentation" cellpadding="0" cellspacing="0" border="0" class="button">
-              <tr>
-                <td align="center" bgcolor="${CORAL}" style="border-radius:999px;">
-                  <a href="${href}" target="_blank" style="display:inline-block;padding:16px 32px;font-family:${FONT};font-size:16px;font-weight:700;line-height:1;color:#ffffff;text-decoration:none;border-radius:999px;">${escapeHtml(INVITE_CTA)}</a>
-                </td>
-              </tr>
-            </table>
-            <p style="margin:28px 0 0;font-size:16px;line-height:1.6;color:${INK};">Warm wishes,<br>The Dibs team</p>
-            <p style="margin:24px 0 0;font-size:14px;line-height:1.55;color:${MUTED};">This invitation is just for ${venue}. If it reached the wrong person, you can simply ignore it.</p>
-            <p style="margin:20px 0 0;padding-top:20px;border-top:1px solid ${LINE};font-size:13px;line-height:1.55;color:${MUTED};">Button not working? Paste this into your browser:<br><a href="${href}" style="color:${MUTED};word-break:break-all;">${href}</a></p>
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:24px 4px 0;font-family:${FONT};font-size:12px;line-height:1.55;color:${MUTED};">
-            Sent by <a href="${SITE_ORIGIN}" style="color:${MUTED};">Dibs</a>, connecting local event organisers with spaces to host them.
-          </td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-</table>
+<body style="margin:0;padding:0;background-color:#ffffff;">
+<div style="max-width:600px;padding:24px 20px;font-family:${FONT};font-size:15px;line-height:1.6;color:${INK};-webkit-text-size-adjust:100%;">
+${p(escapeHtml(greeting(recipientName)))}
+${bodyHtml}
+${p(`Best,<br>${escapeHtml(sender)}<br>${escapeHtml(SENDER_TITLE)}`, 'margin-bottom:12px;')}
+<a href="${SITE_ORIGIN}"><img src="${LOGO_URL}" width="56" alt="Dibs" style="display:block;width:56px;height:auto;border:0;"></a>
+${DIBS_MAILING_ADDRESS ? `<p style="margin:32px 0 0;font-size:12px;line-height:1.5;color:${MUTED};">Dibs · ${escapeHtml(DIBS_MAILING_ADDRESS)}</p>
+` : ''}</div>
 </body>
 </html>`;
 
   const text = [
-    `AN INVITATION FOR ${venueName.toUpperCase()}`,
-    '',
-    heading,
-    '',
     greeting(recipientName),
     '',
-    ...paragraphs(body).flatMap((p) => [p, '']),
-    ...INVITE_PROMISES.flatMap(({ title, detail }) => [`• ${title}: ${detail}`]),
-    '',
-    `${INVITE_CTA}:`,
-    link,
-    '',
-    'Warm wishes,',
-    'The Dibs team',
-    '',
-    `This invitation is just for ${venueName}. If it reached the wrong person, you can simply ignore it.`,
-    '',
-    '— Dibs, godibz.com',
+    ...parts.flatMap((part) => [part.replace(LINK_TOKEN, () => link), '']),
+    'Best,',
+    sender,
+    SENDER_TITLE,
+    ...(DIBS_MAILING_ADDRESS ? ['', '--', `Dibs · ${DIBS_MAILING_ADDRESS}`] : []),
   ].join('\n');
 
   return { subject, html, text };
