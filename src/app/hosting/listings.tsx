@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DButton } from '@/components/discovery/buttons';
-import { ListingPreview } from '@/components/discovery/listing-preview';
+import { ListingPreview, openListingInNewTab } from '@/components/discovery/listing-preview';
 import { DiscoveryPage, EmptyState, ResultsHeader } from '@/components/discovery/page';
 import { VenuePhoto } from '@/components/discovery/venue-photo';
 import { SpaceCard } from '@/components/space-card';
@@ -70,7 +70,9 @@ export default function MyListingsScreen() {
             style={[styles.grid, { columnGap, rowGap }]}>
             {listings.map((listing) => (
               <View key={listing.venueId} role="listitem" style={{ width: cardWidth }}>
-                <ListingCard listing={listing} onPreview={() => setPreviewId(listing.venueId)} />
+                <ListingCard listing={listing} onPreview={() => {
+                    if (!openListingInNewTab(listing.venueId)) setPreviewId(listing.venueId);
+                  }} />
               </View>
             ))}
             {spaces.map((space) => (
