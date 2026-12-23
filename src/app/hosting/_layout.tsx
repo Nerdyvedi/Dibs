@@ -10,6 +10,7 @@ const PLACES: Record<string, DiscoveryPlace> = {
   listings: 'listings',
   edit: 'listings',
   spaces: 'listings',
+  'listing/[venueId]': 'listings',
   messages: 'messages',
   account: 'account',
 };
@@ -39,6 +40,12 @@ export default function HostingLayout() {
       <Tabs.Screen name="index" options={{ title: 'Explore Events', href: null }} />
       {/* In the header for everyone; asks a signed-out visitor to sign in. */}
       <Tabs.Screen name="reservations" options={{ title: 'My Reservations', href: null }} />
+      {/*
+        View listing: a host's venue as organisers see it, kept on this side.
+        Public like /spaces/…, so a fresh tab isn't sent away before sign-in
+        is restored.
+      */}
+      <Tabs.Screen name="listing/[venueId]" options={{ title: 'Your listing', href: null }} />
       {/*
         Private destinations, reached from the Profile menu once signed in. A
         direct link while signed out falls back to Explore Events.

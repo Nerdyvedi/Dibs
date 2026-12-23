@@ -53,6 +53,12 @@ export function VenueDetail({ venue, onClose }: { venue: Venue | null; onClose: 
 }
 
 /**
+ * A venue page's column, on both sides: wide enough for the photo mosaic;
+ * past it, lines of text get too long.
+ */
+export const VENUE_PAGE_WIDTH = 1120;
+
+/**
  * The listing itself — photos, then what the venue is and how to reach it —
  * without anything around it.
  *
