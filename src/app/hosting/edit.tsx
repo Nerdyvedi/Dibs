@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { DButton } from '@/components/discovery/buttons';
-import { ListingPreview } from '@/components/discovery/listing-preview';
+import { ListingPreview, openListingInNewTab } from '@/components/discovery/listing-preview';
 import { DiscoveryPage, EmptyState } from '@/components/discovery/page';
 import { PhotoGalleryEditor } from '@/components/photo-gallery-editor';
 import { D, DFonts, useDiscoveryLayout } from '@/constants/discovery';
@@ -206,7 +206,13 @@ function Editor({ listing, uid }: { listing: Listing; uid: string }) {
             Changes appear on your listing for event organisers as soon as you save.
           </Text>
         </View>
-        <DButton variant="secondary" label="View listing" onPress={() => setPreviewing(true)} />
+        <DButton
+          variant="secondary"
+          label="View listing"
+          onPress={() => {
+            if (!openListingInNewTab(listing.venueId)) setPreviewing(true);
+          }}
+        />
       </View>
 
       {/* Opens over the editor, so unsaved changes stay put and you stay in hosting. */}
