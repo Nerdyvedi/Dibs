@@ -1,9 +1,10 @@
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { DButton } from '@/components/discovery/buttons';
+import { ListingPreview } from '@/components/discovery/listing-preview';
 import { DiscoveryPage, EmptyState } from '@/components/discovery/page';
 import { VenuePhoto } from '@/components/discovery/venue-photo';
 import { D, DFonts, useDiscoveryLayout } from '@/constants/discovery';
@@ -154,9 +155,9 @@ function limitOf(field: TextField | ListField): string | null {
 }
 
 function Editor({ listing, uid }: { listing: Listing; uid: string }) {
-  const router = useRouter();
   const notify = useNotify();
   const { isPhone } = useDiscoveryLayout();
+  const [previewing, setPreviewing] = useState(false);
   const [draft, setDraft] = useState<ListingDraft>(() => draftFromListing(listing));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -206,12 +207,13 @@ function Editor({ listing, uid }: { listing: Listing; uid: string }) {
             Changes appear on your listing for event organisers as soon as you save.
           </Text>
         </View>
-        <DButton
-          variant="secondary"
-          label="View listing"
-          onPress={() => router.push(`/?venue=${encodeURIComponent(listing.venueId)}` as Href)}
-        />
+        <DButton variant="secondary" label="View listing" onPress={() => setPreviewing(true)} />
       </View>
+
+      {/* Opens over the editor, so unsaved changes stay put and you stay in hosting. */}
+      {previewing ? (
+        <ListingPreview venueId={listing.venueId} onClose={() => setPreviewing(false)} />
+      ) : null}
 
       <PhotoManager listing={listing} uid={uid} />
 
