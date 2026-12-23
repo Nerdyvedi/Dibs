@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DButton } from '@/components/discovery/buttons';
+import { ListingPreview } from '@/components/discovery/listing-preview';
 import { DiscoveryPage, EmptyState, ResultsHeader } from '@/components/discovery/page';
 import { VenuePhoto } from '@/components/discovery/venue-photo';
 import { SpaceCard } from '@/components/space-card';
@@ -31,6 +32,7 @@ export default function MyListingsScreen() {
   const { data: spaces } = useMySpaces(user?.uid);
   const { data: notifications } = useNotifications(user?.uid);
 
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [measured, setMeasured] = useState<number | null>(null);
   const available = measured ?? Math.min(layout.width, DISCOVERY_MAX_WIDTH) - gutter * 2;
   const cardWidth = Math.floor((available - columnGap * (columns - 1)) / columns);
@@ -68,7 +70,7 @@ export default function MyListingsScreen() {
             style={[styles.grid, { columnGap, rowGap }]}>
             {listings.map((listing) => (
               <View key={listing.venueId} role="listitem" style={{ width: cardWidth }}>
-                <ListingCard listing={listing} />
+                <ListingCard listing={listing} onPreview={() => setPreviewId(listing.venueId)} />
               </View>
             ))}
             {spaces.map((space) => (
@@ -84,11 +86,15 @@ export default function MyListingsScreen() {
           />
         )}
       </DiscoveryPage>
+
+      {previewId ? (
+        <ListingPreview venueId={previewId} onClose={() => setPreviewId(null)} />
+      ) : null}
     </>
   );
 }
 
-function ListingCard({ listing }: { listing: Listing }) {
+function ListingCard({ listing, onPreview }: { listing: Listing; onPreview: () => void }) {
   const router = useRouter();
   const location = [listing.neighborhood, listing.address].filter(Boolean).join(' · ');
   const openEditor = () =>
@@ -121,7 +127,7 @@ function ListingCard({ listing }: { listing: Listing }) {
             variant="secondary"
             label="View listing"
             accessibilityLabel={`View ${listing.name} as organisers see it`}
-            onPress={() => router.push(`/?venue=${encodeURIComponent(listing.venueId)}` as Href)}
+            onPress={onPreview}
             style={styles.cardButton}
           />
           <DButton

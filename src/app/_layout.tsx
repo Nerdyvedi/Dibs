@@ -14,10 +14,9 @@ import { Redirect, Stack, usePathname } from 'expo-router';
 import Head from 'expo-router/head';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 
 import { Colors, Fonts } from '@/constants/theme';
-import { useUserProfile } from '@/hooks/use-user-profile';
 import { isAdminHost } from '@/lib/admin';
 import { AuthProvider, useAuth } from '@/state/auth';
 import { DiscoveryProvider } from '@/state/discovery';
@@ -80,26 +79,12 @@ function App() {
 
 function RootNavigator() {
   const { user, initializing } = useAuth();
-  const { data: profile, loading: loadingProfile } = useUserProfile(user?.uid);
   const pathname = usePathname();
   const inAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
 
-  // Hosts open the app on the hosting side. Only on the first load of a
-  // session — after that, switching to browsing has to stick. Never from the
-  // admin portal, which is its own place.
-  const hasLanded = useRef(false);
-  const isHost = profile?.role === 'host' || profile?.role === 'both';
-  const shouldLandOnHosting =
-    Boolean(user) && !loadingProfile && isHost && !hasLanded.current && !inAdmin;
-
-  useEffect(() => {
-    if (user && !loadingProfile) {
-      hasLanded.current = true;
-    }
-    if (!user) {
-      hasLanded.current = false;
-    }
-  }, [user, loadingProfile]);
+  // The address alone decides whether someone is organising or hosting; only
+  // the header's switch moves between the two. Signing in, reloading or a
+  // profile's role never does.
 
   useEffect(() => {
     // Hold the splash until the persisted session is restored, so a signed-in
@@ -117,10 +102,6 @@ function RootNavigator() {
   // opens the admin portal. Sign-in links still finish at /auth/finish.
   if (isAdminHost() && !inAdmin && !pathname.startsWith('/auth/finish')) {
     return <Redirect href="/admin" />;
-  }
-
-  if (shouldLandOnHosting) {
-    return <Redirect href="/host" />;
   }
 
   return (
