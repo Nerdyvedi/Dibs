@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { BP, D, DFonts } from '@/constants/discovery';
 import {
@@ -17,7 +17,7 @@ import { DialogShell } from './dialog-shell';
 import { ExternalLink } from './external-link';
 import { HeartButton } from './heart-button';
 import { ClaimStatus } from './venue-card';
-import { VenuePhoto } from './venue-photo';
+import { VenueGallery } from './venue-gallery';
 
 /**
  * Opened from a valid invitation for this venue: the owner previewing the
@@ -49,12 +49,16 @@ export function VenueDetail({
 }) {
   const { width } = useWindowDimensions();
   const isPhone = width < BP.phone;
+  // Wider than the other dialogs from tablet up, so the cover and its gallery
+  // can sit side by side; the claim form keeps the usual width.
+  const maxWidth = width >= BP.medium && !claim?.form ? 880 : 540;
 
   return (
     <DialogShell
       visible={venue !== null}
       onClose={onClose}
       accessibilityLabel={venue?.name ?? 'Venue'}
+      maxWidth={maxWidth}
       padded={false}>
       {venue && claim?.form ? (
         claim.form
@@ -78,29 +82,10 @@ function DetailBody({
   const enquiryUrl = distinctEnquiryUrl(venue);
   const uses = venue.advertised_event_uses;
   const claimed = isClaimed(venue);
-  const morePhotos = venue.gallery?.slice(1) ?? [];
 
   return (
     <View>
-      <VenuePhoto venue={venue} aspectRatio={isPhone ? 1.5 : 1.75} />
-
-      {morePhotos.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          accessibilityLabel="More photos"
-          contentContainerStyle={[styles.gallery, isPhone && styles.galleryPhone]}>
-          {morePhotos.map((image) => (
-            <VenuePhoto
-              key={image.kind === 'upload' ? image.path : 'reference'}
-              venue={venue}
-              image={image}
-              aspectRatio={4 / 3}
-              style={styles.galleryItem}
-            />
-          ))}
-        </ScrollView>
-      ) : null}
+      <VenueGallery venue={venue} />
 
       <View style={isPhone ? styles.contentPhone : styles.content}>
         {claim && !claimed ? (
@@ -283,18 +268,6 @@ function ExternalInlineLink({ href, children }: { href: string; children: string
 }
 
 const styles = StyleSheet.create({
-  gallery: {
-    gap: 8,
-    paddingHorizontal: 30,
-    paddingTop: 10,
-  },
-  galleryPhone: {
-    paddingHorizontal: 22,
-  },
-  galleryItem: {
-    width: 132,
-    borderRadius: 8,
-  },
   claimBox: {
     marginBottom: 20,
     padding: 18,
