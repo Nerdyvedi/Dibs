@@ -125,6 +125,7 @@ function RootNavigator() {
       <Stack.Screen name="auth/finish" options={{ headerShown: false }} />
       {/* A venue owner's invitation. Public: it is how they first arrive. */}
       <Stack.Screen name="invite/[token]" options={{ headerShown: false }} />
+      <Stack.Screen name="invite/organiser" options={{ headerShown: false }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       {/* Hosting mode: same account, its own header. Guards its private pages. */}
       <Stack.Screen name="hosting" options={{ headerShown: false }} />

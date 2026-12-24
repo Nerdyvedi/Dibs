@@ -33,6 +33,8 @@ const ACTION_LABELS: Record<string, string> = {
   'invitation.create': 'Invitation generated',
   'invitation.revoke': 'Invitation revoked',
   'invitation.regenerate': 'Invitation regenerated',
+  'invitation.email': 'Invitation emailed',
+  'organiser_invitation.email': 'Organiser invited',
   'account.suspend': 'Account suspended',
   'account.reactivate': 'Account reactivated',
 };

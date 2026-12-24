@@ -366,6 +366,51 @@ export async function recordInvitationSend(store, { inviteId, send }) {
   });
 }
 
+// ——— Organiser invitations ————————————————————————————————————
+
+/**
+ * The organiser invitation's message, checked as a venue invitation's is,
+ * except that the recipient's name is required: the email greets them by it.
+ */
+export function checkOrganiserMessage(message, errors) {
+  if (!message.recipientName) errors.recipientName = 'Add the recipient’s name.';
+  return errors;
+}
+
+/**
+ * organiser_invitations/{id}: one email inviting an organiser to the pilot.
+ * There is nothing to claim and no token, so the record is only the send
+ * itself: to whom, from whom, what became of it, and whether that address
+ * already had an account when it went out. Never the body.
+ */
+export function organiserInvitationRecord({ email, message, status, now, by, existingAccount, providerId }) {
+  return {
+    to: email,
+    name: message.recipientName,
+    sender: message.senderName,
+    subject: message.subject,
+    status,
+    existingAccount: existingAccount === true,
+    at: now,
+    by,
+    ...(typeof providerId === 'string' ? { providerId } : {}),
+  };
+}
+
+export function organiserInvitationRow(id, data) {
+  return {
+    id,
+    to: text(data.to),
+    name: text(data.name),
+    sender: text(data.sender),
+    subject: text(data.subject),
+    status: SEND_STATUSES.includes(data.status) ? data.status : 'failed',
+    existingAccount: data.existingAccount === true,
+    by: text(data.by),
+    at: millis(data.at),
+  };
+}
+
 // ——— Accounts and the dashboard ————————————————————————————————
 
 /**
@@ -532,6 +577,7 @@ export const AUDIT_ACTIONS = [
   'invitation.revoke',
   'invitation.regenerate',
   'invitation.email',
+  'organiser_invitation.email',
   'account.suspend',
   'account.reactivate',
 ];

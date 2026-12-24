@@ -140,6 +140,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Organiser invitation emails sent from the admin portal: who was
+    // invited and what became of the email. Written and read only by the
+    // adminApi function, which checks the admin allowlist first.
+    match /organiser_invitations/{recordId} {
+      allow read, write: if false;
+    }
+
     // Invitations to claim a space. Each holds the secret token in its link,
     // so only the team may read them, and only the onboarding functions
     // write them.
