@@ -60,6 +60,8 @@ export type Venue = {
   amenities?: string[];
   /** uid of the account that claimed it. */
   owner_id?: string;
+  /** How a host who added the venue themselves likes to run events. */
+  hosting?: HostingPreferences;
 
   // Present only when the Dibs team keeps a record for the venue; see
   // venue-records.ts. Never in venues.json.
@@ -68,6 +70,18 @@ export type Venue = {
   archived?: boolean;
   /** 'admin' for a venue the team created, 'catalogue' for a bundled one. */
   origin?: 'admin' | 'catalogue';
+};
+
+/**
+ * A host's preferences for running events, as option keys (labels live in
+ * new-venue-model.ts). Every part is optional; empty means not said.
+ */
+export type HostingPreferences = {
+  food: string[];
+  drinks: string[];
+  arrangement: string;
+  pricing: string[];
+  notes: string;
 };
 
 /** A listing photo: the bundled reference photograph, or an uploaded one. */

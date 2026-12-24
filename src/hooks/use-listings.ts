@@ -13,6 +13,7 @@ import {
   type Invitation,
   type PortalNotification,
 } from '@/lib/listings';
+import { watchMyDrafts, type SavedDraft } from '@/lib/venue-drafts';
 import { mergeCatalogue, type VenueRecord } from '@/lib/venue-records';
 import type { Venue } from '@/lib/venues';
 
@@ -105,4 +106,16 @@ export function useInvitations(enabled: boolean): Subscription<Invitation[]> {
     [],
   );
   return useSubscription(enabled ? subscribe : null, [enabled], NO_INVITATIONS);
+}
+
+const NO_DRAFTS: SavedDraft[] = [];
+
+/** The venues this host has started adding and not yet published. */
+export function useMyDrafts(uid: string | undefined): Subscription<SavedDraft[]> {
+  const subscribe = useCallback(
+    (onChange: (drafts: SavedDraft[]) => void, onError: (error: Error) => void) =>
+      uid ? watchMyDrafts(uid, onChange, onError) : () => {},
+    [uid],
+  );
+  return useSubscription(uid ? subscribe : null, [uid], NO_DRAFTS);
 }

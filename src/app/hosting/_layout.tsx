@@ -9,6 +9,7 @@ const PLACES: Record<string, DiscoveryPlace> = {
   reservations: 'reservations',
   listings: 'listings',
   edit: 'listings',
+  new: 'listings',
   spaces: 'listings',
   'listing/[venueId]': 'listings',
   messages: 'messages',
@@ -30,12 +31,12 @@ export default function HostingLayout() {
         headerShown: false,
         tabBarPosition: 'top',
       }}
-      tabBar={({ state }) => (
-        <SiteHeader
-          mode="hosting"
-          place={PLACES[state.routes[state.index]?.name ?? ''] ?? null}
-        />
-      )}>
+      tabBar={({ state }) => {
+        const route = state.routes[state.index]?.name ?? '';
+        // Add a space is a full-screen flow with its own top bar.
+        if (route === 'new') return null;
+        return <SiteHeader mode="hosting" place={PLACES[route] ?? null} />;
+      }}>
       {/* Explore Events: the front page of hosting mode, open to anyone. */}
       <Tabs.Screen name="index" options={{ title: 'Explore Events', href: null }} />
       {/* In the header for everyone; each asks a signed-out visitor to sign in. */}
@@ -47,6 +48,13 @@ export default function HostingLayout() {
         is restored.
       */}
       <Tabs.Screen name="listing/[venueId]" options={{ title: 'Your listing', href: null }} />
+      {/*
+        Add a space: full screen, without the site header. Outside the guard
+        so a reload of a draft waits for sign-in to be restored instead of
+        being sent away; the page asks a signed-out visitor to sign in, and
+        nothing it writes is allowed without an account.
+      */}
+      <Tabs.Screen name="new" options={{ title: 'Add your space', href: null }} />
       {/*
         Private destinations, reached from the Profile menu once signed in. A
         direct link while signed out falls back to Explore Events.

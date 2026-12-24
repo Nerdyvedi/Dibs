@@ -80,6 +80,47 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // A venue a host is adding themselves, before it is published. Private
+    // to its author — a draft must never reach organisers — and written by
+    // the app as the host types, so progress is saved without a round trip
+    // to a function. The author can never mark it published or hand it to
+    // someone else: publishListing checks every detail, creates the listing
+    // and closes the draft, and nothing here can write a listing.
+    match /listing_drafts/{venueId} {
+      function draftShape() {
+        let data = request.resource.data;
+        return data.keys().hasOnly([
+            'ownerId', 'status', 'step', 'createdAt', 'updatedAt',
+            'name', 'venueType', 'street', 'line2', 'city', 'state', 'zip',
+            'description', 'maxCapacity', 'seatedCapacity', 'eventTypes', 'amenities',
+            'photos', 'food', 'drinks', 'arrangement', 'pricing', 'notes', 'contactEmail'
+          ])
+          && data.ownerId == uid()
+          && data.status == 'draft'
+          && data.updatedAt == request.time
+          && (!('description' in data) || data.description.size() <= 4000)
+          && (!('notes' in data) || data.notes.size() <= 1000)
+          && (!('photos' in data) || data.photos.size() <= 20);
+      }
+
+      // A missing draft reads as missing, not as forbidden, so a stale link
+      // says so plainly.
+      allow read: if signedIn() && (resource == null || resource.data.ownerId == uid());
+      allow create: if signedIn()
+        && venueId.matches('host-[a-z0-9]{12}')
+        && draftShape()
+        && request.resource.data.createdAt == request.time
+        && !exists(/databases/$(database)/documents/listings/$(venueId));
+      allow update: if signedIn()
+        && resource.data.ownerId == uid()
+        && resource.data.status == 'draft'
+        && request.resource.data.createdAt == resource.data.createdAt
+        && draftShape();
+      allow delete: if signedIn()
+        && resource.data.ownerId == uid()
+        && resource.data.status == 'draft';
+    }
+
     // Dibs' own record of a venue: one the team created in the admin portal,
     // or the team's corrections to a bundled research listing. Public, like
     // the listing it becomes, and holding only what that listing shows.

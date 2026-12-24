@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { BP, D, DFonts } from '@/constants/discovery';
+import { hostingLines } from '@/lib/new-venue-model';
 import {
   distinctEnquiryUrl,
   formatCheckedOn,
@@ -70,10 +71,13 @@ export function VenueListing({
   venue,
   layout,
   claim,
+  preview = false,
 }: {
   venue: Venue;
   layout: 'dialog' | 'page';
   claim: ClaimOffer | null;
+  /** A host's own unpublished venue, as organisers will see it: nothing to save yet. */
+  preview?: boolean;
 }) {
   const { width } = useWindowDimensions();
   const isPhone = width < BP.phone;
@@ -97,7 +101,12 @@ export function VenueListing({
         }>
         <View style={twoColumn ? styles.mainColumn : undefined}>
           {claim && !claimed ? <ClaimBox claim={claim} /> : null}
-          <Summary venue={venue} isPhone={isPhone} headingLevel={onPage ? 1 : 2} />
+          <Summary
+            venue={venue}
+            isPhone={isPhone}
+            headingLevel={onPage && !preview ? 1 : 2}
+            preview={preview}
+          />
         </View>
         <View style={twoColumn ? styles.contactCard : undefined}>
           <Contact venue={venue} isPhone={isPhone} carded={twoColumn} />
@@ -127,10 +136,12 @@ function Summary({
   venue,
   isPhone,
   headingLevel,
+  preview,
 }: {
   venue: Venue;
   isPhone: boolean;
   headingLevel: 1 | 2;
+  preview: boolean;
 }) {
   const uses = venue.advertised_event_uses;
   return (
@@ -148,7 +159,9 @@ function Summary({
             <ClaimStatus venue={venue} />
           </View>
         </View>
-        <HeartButton venue={venue} variant="inline" size={isPhone ? 38 : 40} />
+        {preview ? null : (
+          <HeartButton venue={venue} variant="inline" size={isPhone ? 38 : 40} />
+        )}
       </View>
 
       <Text style={styles.purpose}>{venue.purpose_summary}</Text>
@@ -166,7 +179,29 @@ function Summary({
       <Text style={styles.capacityNote}>
         {venue.capacity_attribution ?? 'We don’t have a reliable capacity figure for this listing.'}
       </Text>
+
+      {venue.hosting ? <HostingDetails hosting={venue.hosting} /> : null}
     </>
+  );
+}
+
+/** How the host likes to run events, when they said: only the parts they filled in. */
+function HostingDetails({ hosting }: { hosting: NonNullable<Venue['hosting']> }) {
+  const lines = hostingLines(hosting);
+  if (lines.length === 0 && !hosting.notes) return null;
+  return (
+    <View style={styles.hosting} role="region" aria-label="Hosting details">
+      <Text role="heading" aria-level={3} style={styles.h3}>
+        Hosting details
+      </Text>
+      {lines.map((line) => (
+        <View key={line.label} style={styles.hostingRow}>
+          <Text style={styles.capacityLabel}>{line.label}</Text>
+          <Text style={styles.capacityValue}>{line.value}</Text>
+        </View>
+      ))}
+      {hosting.notes ? <Text style={styles.hostingNotes}>{hosting.notes}</Text> : null}
+    </View>
   );
 }
 
@@ -469,6 +504,27 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     color: '#6e6e6e',
     marginBottom: 18,
+  },
+  hosting: {
+    marginBottom: 18,
+  },
+  hostingRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 14,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: D.line,
+  },
+  hostingNotes: {
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: D.line,
+    fontFamily: DFonts.regular,
+    fontSize: 14,
+    lineHeight: 21,
+    color: D.ink,
   },
   contact: {
     borderTopWidth: 1,

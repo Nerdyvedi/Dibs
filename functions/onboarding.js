@@ -25,7 +25,7 @@ import { createHash, randomBytes } from 'node:crypto';
 
 export const INVITE_TTL_DAYS = 30;
 export const MAX_INVITE_TTL_DAYS = 90;
-export const MAX_PHOTOS = 12;
+export const MAX_PHOTOS = 20;
 
 // ——— Errors ————————————————————————————————————————————————
 
@@ -51,6 +51,7 @@ const MESSAGES = {
   unverified: 'Confirm your email address before claiming this space.',
   notOwner: 'You can only change spaces you own.',
   noListing: 'That listing doesn’t exist.',
+  noDraft: 'That draft doesn’t exist. It may have been deleted.',
 };
 
 function wrongEmail(invite) {
@@ -387,6 +388,7 @@ export const FUNNEL_EVENTS = [
   'email_verified',
   'space_claimed',
   'listing_updated',
+  'listing_published',
 ];
 
 /** Events a browser may report itself; the rest are recorded by the server. */
@@ -788,5 +790,317 @@ export async function updateListing(store, { uid, venueId, changes, bucket, stor
       }),
     );
     return { changed, removed };
+  });
+}
+
+// ——— A host adding a space of their own ——————————————————————————
+//
+// A signed-in host adds a venue without an invitation: they fill in a draft
+// (listing_drafts/{venueId}, private to them, written by the app under the
+// Firestore rules) and publishing it here turns it into the public listing.
+// Nothing about a draft is public, so an unfinished venue never reaches
+// organisers; only this function writes listings, so the checks below are
+// the ones that hold. The option lists mirror src/lib/new-venue-model.ts;
+// change both together.
+
+export const VENUE_TYPES = {
+  cafe: 'Café',
+  restaurant: 'Restaurant',
+  bar: 'Bar or pub',
+  'event-space': 'Event space',
+  coworking: 'Coworking space',
+  studio: 'Studio or gallery',
+  outdoor: 'Outdoor space',
+  other: 'Venue',
+};
+
+export const EVENT_TYPES = [
+  'Networking events',
+  'Birthday parties',
+  'Community meetups',
+  'Workshops',
+  'Corporate events',
+  'Private dining',
+  'Social gatherings',
+  'Other',
+];
+
+export const AMENITIES = [
+  'Wi-Fi',
+  'Projector',
+  'Sound system',
+  'Accessible entrance',
+  'Outdoor seating',
+  'Private room',
+  'Parking',
+  'Restrooms',
+];
+
+export const HOSTING_OPTIONS = {
+  food: ['in-house', 'outside', 'discuss'],
+  drinks: ['in-house', 'outside', 'discuss'],
+  pricing: ['discuss', 'hourly', 'minimum-spend', 'fixed-fee'],
+};
+export const ARRANGEMENTS = ['private', 'shared', 'both'];
+
+/** Every field a draft may hold; the Firestore rules allow these and no others. */
+export const DRAFT_LIMITS = {
+  name: 120,
+  street: 120,
+  line2: 80,
+  city: 60,
+  state: 40,
+  description: 4000,
+  notes: 1000,
+  contactEmail: 254,
+};
+export const MAX_CAPACITY = 100_000;
+
+/** A host's venue id: ours, never a bundled venue's, so the two cannot collide. */
+export function isHostVenueId(raw) {
+  return typeof raw === 'string' && /^host-[a-z0-9]{12}$/.test(raw);
+}
+
+/**
+ * Philadelphia ZIP codes to the neighbourhood a card shows. Approximate by
+ * nature — a ZIP spans several neighbourhoods — but it is what organisers
+ * browse by, and it keeps the host from having to pick one. Mirrors
+ * src/lib/new-venue-model.ts.
+ */
+export const ZIP_NEIGHBOURHOODS = {
+  19102: 'Center City',
+  19103: 'Rittenhouse',
+  19104: 'University City',
+  19106: 'Old City',
+  19107: 'Center City',
+  19109: 'Center City',
+  19111: 'Fox Chase',
+  19114: 'Torresdale',
+  19115: 'Bustleton',
+  19116: 'Somerton',
+  19118: 'Chestnut Hill',
+  19119: 'Mount Airy',
+  19120: 'Olney',
+  19121: 'Brewerytown',
+  19122: 'Kensington',
+  19123: 'Northern Liberties',
+  19124: 'Frankford',
+  19125: 'Fishtown',
+  19126: 'East Oak Lane',
+  19127: 'Manayunk',
+  19128: 'Roxborough',
+  19129: 'East Falls',
+  19130: 'Fairmount',
+  19131: 'Wynnefield',
+  19132: 'North Philadelphia',
+  19133: 'Fairhill',
+  19134: 'Port Richmond',
+  19135: 'Tacony',
+  19136: 'Holmesburg',
+  19137: 'Bridesburg',
+  19138: 'Germantown',
+  19139: 'West Philly',
+  19140: 'Hunting Park',
+  19141: 'Logan',
+  19142: 'Southwest Philly',
+  19143: 'Cedar Park',
+  19144: 'Germantown',
+  19145: 'South Philly',
+  19146: 'Graduate Hospital',
+  19147: 'Queen Village',
+  19148: 'South Philly',
+  19149: 'Mayfair',
+  19150: 'Cedarbrook',
+  19151: 'Overbrook',
+  19152: 'Rhawnhurst',
+  19153: 'Eastwick',
+  19154: 'Northeast Philly',
+};
+
+const STATE_ABBREVIATIONS = { pennsylvania: 'PA' };
+
+function draftText(draft, field) {
+  const raw = draft?.[field];
+  return typeof raw === 'string' ? cleanText(raw) : '';
+}
+
+function choices(raw, allowed) {
+  if (!Array.isArray(raw)) return [];
+  return allowed.filter((option) => raw.includes(option));
+}
+
+/** The first sentence or so of the description, for the line under a card. */
+export function summarise(description) {
+  const flat = description.replace(/\s+/g, ' ').trim();
+  const sentence = /^(.{20,}?[.!?])(\s|$)/.exec(flat)?.[1] ?? flat;
+  return sentence.length <= 160 ? sentence : `${sentence.slice(0, 157).trimEnd()}…`;
+}
+
+/** "Up to 80 guests · 40 seated". */
+export function capacityText(max, seated) {
+  if (!max) return '';
+  return seated ? `Up to ${max} guests · ${seated} seated` : `Up to ${max} guests`;
+}
+
+function capacityNumber(raw) {
+  const text = typeof raw === 'number' ? String(raw) : typeof raw === 'string' ? raw.trim() : '';
+  if (!text) return { value: null, empty: true };
+  if (!/^\d{1,6}$/.test(text)) return { value: null, empty: false };
+  const value = Number(text);
+  return { value: value >= 1 && value <= MAX_CAPACITY ? value : null, empty: false };
+}
+
+/**
+ * The listing a draft becomes, or every reason it cannot yet. Field errors
+ * are keyed by the draft's own field names so the app can send the host to
+ * the step that holds each one.
+ */
+export function listingFromDraft(draft, { contactEmail } = {}) {
+  const errors = {};
+  const text = {};
+  for (const [field, max] of Object.entries(DRAFT_LIMITS)) {
+    text[field] = draftText(draft, field);
+    if (text[field].length > max) errors[field] = `Keep it under ${max} characters.`;
+  }
+
+  if (!text.name) errors.name = 'Add your venue’s name.';
+  const venueType = typeof draft?.venueType === 'string' ? draft.venueType : '';
+  if (!VENUE_TYPES[venueType]) errors.venueType = 'Choose the type of venue.';
+  if (!text.street) errors.street = 'Add the street address.';
+  else if (!/\d/.test(text.street)) {
+    errors.street = 'Include the street number, so organisers can find the door.';
+  }
+  const city = text.city || 'Philadelphia';
+  const state = text.state || 'Pennsylvania';
+  const zip = draftText(draft, 'zip');
+  if (!zip) errors.zip = 'Add the ZIP code.';
+  else if (!/^\d{5}$/.test(zip)) errors.zip = 'A ZIP code is five digits.';
+
+  if (!text.description) errors.description = 'Describe your venue for organisers.';
+  else if (text.description.length < 30) {
+    errors.description = 'Add a little more — a couple of sentences is plenty.';
+  }
+  const max = capacityNumber(draft?.maxCapacity);
+  if (max.empty) errors.maxCapacity = 'Add how many guests the venue holds.';
+  else if (max.value === null) errors.maxCapacity = 'Enter a number of guests.';
+  const seated = capacityNumber(draft?.seatedCapacity);
+  if (!seated.empty && seated.value === null) errors.seatedCapacity = 'Enter a number of seats.';
+  else if (seated.value && max.value && seated.value > max.value) {
+    errors.seatedCapacity = 'Seated capacity can’t be more than the maximum.';
+  }
+
+  const email = text.contactEmail ? normaliseInviteEmail(text.contactEmail) : null;
+  if (text.contactEmail && !email) {
+    errors.contactEmail = 'Enter a valid email address, or leave it blank.';
+  }
+
+  if (Object.keys(errors).length > 0) return { errors };
+
+  const stateLabel = STATE_ABBREVIATIONS[state.toLowerCase()] ?? state;
+  const address = [text.street, text.line2, city, `${stateLabel} ${zip}`]
+    .filter(Boolean)
+    .join(', ');
+  const inPhiladelphia = city.toLowerCase() === 'philadelphia';
+  return {
+    errors: null,
+    fields: {
+      name: text.name,
+      displayType: VENUE_TYPES[venueType],
+      venueType,
+      neighborhood: (inPhiladelphia && ZIP_NEIGHBOURHOODS[zip]) || city,
+      purposeSummary: summarise(text.description),
+      description: text.description,
+      address,
+      addressParts: { street: text.street, line2: text.line2, city, state, zip },
+      capacity: capacityText(max.value, seated.value),
+      maxCapacity: max.value,
+      seatedCapacity: seated.value,
+      phone: '',
+      email: email ?? contactEmail ?? '',
+      website: '',
+      amenities: choices(draft?.amenities, AMENITIES),
+      eventUses: choices(draft?.eventTypes, EVENT_TYPES),
+      hosting: {
+        food: choices(draft?.food, HOSTING_OPTIONS.food),
+        drinks: choices(draft?.drinks, HOSTING_OPTIONS.drinks),
+        arrangement: ARRANGEMENTS.includes(draft?.arrangement) ? draft.arrangement : '',
+        pricing: choices(draft?.pricing, HOSTING_OPTIONS.pricing),
+        notes: text.notes,
+      },
+    },
+  };
+}
+
+/**
+ * Publishes a host's draft as a live listing they own, in one transaction:
+ * the listing is created with the caller as owner, and the draft is marked
+ * published so it leaves their drafts and cannot be published twice.
+ *
+ * Safe to retry. A double-click, a refresh or a dropped connection returns
+ * the listing the first call made and writes nothing more; two calls racing
+ * are serialised by the transaction, and the second sees the first's work.
+ *
+ * `accountEmail` is the verified address on the caller's ID token, used for
+ * enquiries when the host gave none of their own.
+ */
+export async function publishHostListing(
+  store,
+  { uid, venueId, accountEmail, bucket, storageOrigin, now },
+) {
+  if (!uid) throw new OnboardingError('unauthenticated', 'Sign in to publish your venue.');
+  if (!isHostVenueId(venueId)) throw new OnboardingError('noDraft', MESSAGES.noDraft);
+  const draftPath = `listing_drafts/${venueId}`;
+
+  return store.runTransaction(async (tx) => {
+    const draft = await tx.get(draftPath);
+    const listing = await tx.get(listingPath(venueId));
+    const record = await tx.get(`venues/${venueId}`);
+
+    if (!draft) throw new OnboardingError('noDraft', MESSAGES.noDraft);
+    if (draft.ownerId !== uid) throw new OnboardingError('notOwner', MESSAGES.notOwner);
+    if (listing) {
+      if (listing.ownerId === uid) return { venueId, alreadyPublished: true };
+      throw new OnboardingError('claimed', 'This venue is already listed.');
+    }
+    if (record) throw new OnboardingError('claimed', 'This venue is already listed.');
+
+    const { fields, errors } = listingFromDraft(draft, {
+      contactEmail: normaliseInviteEmail(accountEmail) ?? '',
+    });
+    if (errors) {
+      throw new OnboardingError('invalid-input', 'Some details need another look.', {
+        fieldErrors: errors,
+      });
+    }
+    const photos = sanitisePhotos(draft.photos ?? [], {
+      uid,
+      venueId,
+      bucket,
+      storageOrigin,
+      referenceAvailable: false,
+    });
+    if (photos.length === 0) {
+      throw new OnboardingError('invalid-input', 'Add at least one photo before publishing.', {
+        fieldErrors: { photos: 'Add at least one photo.' },
+      });
+    }
+
+    tx.set(listingPath(venueId), {
+      ...fields,
+      venueId,
+      ownerId: uid,
+      origin: 'host',
+      claimedAt: now,
+      publishedAt: now,
+      updatedAt: now,
+      referenceAvailable: false,
+      photos,
+    });
+    tx.update(draftPath, { status: 'published', publishedAt: now });
+    tx.set(
+      `analytics_events/listing_published-${venueId}`,
+      analyticsEvent('listing_published', now, { venueId, uid }),
+    );
+    return { venueId, alreadyPublished: false };
   });
 }
