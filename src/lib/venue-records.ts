@@ -82,7 +82,7 @@ export function toVenueRecord(id: string, data: Record<string, unknown>): VenueR
 }
 
 /** What a venue the team created starts from before its record is laid over it. */
-function blankVenue(id: string): Venue {
+export function blankVenue(id: string): Venue {
   return {
     id,
     name: '',

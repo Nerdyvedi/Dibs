@@ -171,3 +171,82 @@ describe('notifications', () => {
     await assertFails(getDoc(welcome(anonymous())));
   });
 });
+
+describe('a host’s venue drafts', () => {
+  const ID = 'host-abc123def456';
+  const fresh = (uid, extra = {}) => ({
+    ownerId: uid,
+    status: 'draft',
+    step: 1,
+    name: 'The Back Room',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...extra,
+  });
+
+  it('the author can create, save, read, list and delete their own', async () => {
+    await assertSucceeds(setDoc(doc(owner(), 'listing_drafts', ID), fresh(OWNER)));
+    await assertSucceeds(
+      updateDoc(doc(owner(), 'listing_drafts', ID), { zip: '19104', updatedAt: serverTimestamp() }),
+    );
+    await assertSucceeds(getDoc(doc(owner(), 'listing_drafts', ID)));
+    await assertSucceeds(
+      getDocs(query(collection(owner(), 'listing_drafts'), where('ownerId', '==', OWNER))),
+    );
+    await assertSucceeds(deleteDoc(doc(owner(), 'listing_drafts', ID)));
+  });
+
+  it('a missing draft reads as missing', async () => {
+    await assertSucceeds(getDoc(doc(owner(), 'listing_drafts', ID)));
+  });
+
+  it('are private: nobody else can read, list, change or delete one', async () => {
+    await assertSucceeds(setDoc(doc(owner(), 'listing_drafts', ID), fresh(OWNER)));
+    await assertFails(getDoc(doc(other(), 'listing_drafts', ID)));
+    await assertFails(getDoc(doc(anonymous(), 'listing_drafts', ID)));
+    await assertFails(getDocs(collection(other(), 'listing_drafts')));
+    await assertFails(
+      updateDoc(doc(other(), 'listing_drafts', ID), { name: 'Mine', updatedAt: serverTimestamp() }),
+    );
+    await assertFails(deleteDoc(doc(other(), 'listing_drafts', ID)));
+  });
+
+  it('cannot be made for someone else, published by the client, or handed over', async () => {
+    await assertFails(setDoc(doc(owner(), 'listing_drafts', ID), fresh(OTHER)));
+    await assertFails(
+      setDoc(doc(owner(), 'listing_drafts', ID), fresh(OWNER, { status: 'published' })),
+    );
+    await assertSucceeds(setDoc(doc(owner(), 'listing_drafts', ID), fresh(OWNER)));
+    await assertFails(
+      updateDoc(doc(owner(), 'listing_drafts', ID), {
+        status: 'published',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(owner(), 'listing_drafts', ID), { ownerId: OTHER, updatedAt: serverTimestamp() }),
+    );
+  });
+
+  it('only take our own ids and known fields, never a listed venue’s id', async () => {
+    await assertFails(setDoc(doc(owner(), 'listing_drafts', 'two-locals'), fresh(OWNER)));
+    await assertFails(
+      setDoc(doc(owner(), 'listing_drafts', ID), fresh(OWNER, { origin: 'admin' })),
+    );
+  });
+
+  it('a published draft is frozen', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'listing_drafts', ID), {
+        ownerId: OWNER,
+        status: 'published',
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      });
+    });
+    await assertFails(
+      updateDoc(doc(owner(), 'listing_drafts', ID), { name: 'x', updatedAt: serverTimestamp() }),
+    );
+    await assertFails(deleteDoc(doc(owner(), 'listing_drafts', ID)));
+  });
+});

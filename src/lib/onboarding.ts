@@ -84,6 +84,16 @@ export function updateListing(
   return call('updateListing', { venueId, changes });
 }
 
+/**
+ * Publishes a venue the host added themselves. The server checks the draft
+ * is theirs and complete; calling it again returns the same listing.
+ */
+export function publishListing(
+  venueId: string,
+): Promise<{ venueId: string; alreadyPublished: boolean }> {
+  return call('publishListing', { venueId });
+}
+
 // ——— The Dibs team ——————————————————————————————————————————
 
 export type InvitationSeed = {

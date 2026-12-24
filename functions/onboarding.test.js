@@ -17,7 +17,9 @@ import {
   inviteState,
   maskEmail,
   newToken,
+  listingFromDraft,
   OnboardingError,
+  publishHostListing,
   regenerateInvitation,
   removedUploads,
   revokeInvitation,
@@ -517,7 +519,7 @@ describe('editing a listing', () => {
       'invalid-input',
     );
     await rejects(
-      attempt(Array.from({ length: 13 }, (_, i) => uploadPhoto('owner-1', 'two-locals', `p${i}`))),
+      attempt(Array.from({ length: 21 }, (_, i) => uploadPhoto('owner-1', 'two-locals', `p${i}`))),
       'invalid-input',
     );
   });
@@ -669,5 +671,156 @@ describe('pieces', () => {
     ]) {
       assert.ok(welcome.text.includes(line), line);
     }
+  });
+});
+
+describe('a host adding a space of their own', () => {
+  const HOST = 'host-1';
+  const VENUE = 'host-abc123def456';
+
+  function draft(overrides = {}) {
+    return {
+      ownerId: HOST,
+      status: 'draft',
+      name: '  The Back Room ',
+      venueType: 'bar',
+      street: '1520 Sansom St',
+      line2: '',
+      city: 'Philadelphia',
+      state: 'Pennsylvania',
+      zip: '19102',
+      description: 'A cosy back room with a long bar. Good for thirty people standing.',
+      maxCapacity: '60',
+      seatedCapacity: '30',
+      eventTypes: ['Workshops', 'Not an option', 'Birthday parties'],
+      amenities: ['Wi-Fi', 'Restrooms'],
+      photos: [uploadPhoto(HOST, VENUE, 'a'), uploadPhoto(HOST, VENUE, 'b')],
+      food: ['in-house'],
+      drinks: ['outside', 'bogus'],
+      arrangement: 'private',
+      pricing: ['discuss'],
+      notes: 'No confetti.',
+      contactEmail: '',
+      ...overrides,
+    };
+  }
+
+  async function withDraft(overrides) {
+    const store = memoryStore();
+    await store.set(`listing_drafts/${VENUE}`, draft(overrides));
+    return store;
+  }
+
+  const publish = (store, overrides = {}) =>
+    publishHostListing(store, {
+      uid: HOST,
+      venueId: VENUE,
+      accountEmail: 'Host@Example.com',
+      bucket: BUCKET,
+      now: T0,
+      ...overrides,
+    });
+
+  it('publishes a draft as a listing its author owns, and closes the draft', async () => {
+    const store = await withDraft();
+    assert.deepEqual(await publish(store), { venueId: VENUE, alreadyPublished: false });
+    const listing = store.docs.get(`listings/${VENUE}`);
+    assert.equal(listing.ownerId, HOST);
+    assert.equal(listing.origin, 'host');
+    assert.equal(listing.name, 'The Back Room');
+    assert.equal(listing.displayType, 'Bar or pub');
+    assert.equal(listing.neighborhood, 'Center City');
+    assert.equal(listing.address, '1520 Sansom St, Philadelphia, PA 19102');
+    assert.equal(listing.capacity, 'Up to 60 guests · 30 seated');
+    assert.equal(listing.purposeSummary, 'A cosy back room with a long bar.');
+    assert.deepEqual(listing.eventUses, ['Birthday parties', 'Workshops']);
+    assert.deepEqual(listing.hosting, {
+      food: ['in-house'],
+      drinks: ['outside'],
+      arrangement: 'private',
+      pricing: ['discuss'],
+      notes: 'No confetti.',
+    });
+    assert.equal(listing.email, 'host@example.com');
+    assert.equal(listing.photos.length, 2);
+    assert.equal(store.docs.get(`listing_drafts/${VENUE}`).status, 'published');
+    assert.equal(analytics(store).length, 1);
+  });
+
+  it('repeated clicks publish once', async () => {
+    const store = await withDraft();
+    const results = await Promise.all([publish(store), publish(store), publish(store)]);
+    assert.deepEqual(
+      results.map((r) => r.alreadyPublished),
+      [false, true, true],
+    );
+    assert.equal(analytics(store).length, 1);
+  });
+
+  it('only the draft’s author can publish it', async () => {
+    const store = await withDraft();
+    await rejects(publish(store, { uid: 'someone-else' }), 'notOwner');
+    await rejects(publish(store, { uid: undefined }), 'unauthenticated');
+    assert.equal(store.docs.has(`listings/${VENUE}`), false);
+  });
+
+  it('never takes over an existing listing or a team venue, or a bundled id', async () => {
+    const store = await withDraft();
+    await store.set(`listings/${VENUE}`, { ownerId: 'owner-2' });
+    await rejects(publish(store), 'claimed');
+
+    const other = await withDraft();
+    await other.set(`venues/${VENUE}`, { origin: 'admin' });
+    await rejects(publish(other), 'claimed');
+
+    await rejects(publish(await withDraft(), { venueId: 'two-locals' }), 'noDraft');
+  });
+
+  it('requires every mandatory detail, reported together', async () => {
+    const store = await withDraft({
+      name: ' ',
+      venueType: 'castle',
+      street: 'Sansom St',
+      zip: '1910',
+      description: '',
+      maxCapacity: 'lots',
+    });
+    await assert.rejects(publish(store), (error) => {
+      assert.equal(error.reason, 'invalid-input');
+      assert.deepEqual(Object.keys(error.fieldErrors).sort(), [
+        'description',
+        'maxCapacity',
+        'name',
+        'street',
+        'venueType',
+        'zip',
+      ]);
+      return true;
+    });
+  });
+
+  it('requires a photo, and only the host’s own uploads for this venue', async () => {
+    await rejects(publish(await withDraft({ photos: [] })), 'invalid-input');
+    await rejects(
+      publish(await withDraft({ photos: [uploadPhoto('someone-else', VENUE, 'a')] })),
+      'invalid-input',
+    );
+    await rejects(publish(await withDraft({ photos: [{ kind: 'reference' }] })), 'invalid-input');
+  });
+
+  it('seated capacity cannot exceed the maximum; optional fields may be empty', () => {
+    assert.ok(listingFromDraft(draft({ seatedCapacity: '90' })).errors.seatedCapacity);
+    const { fields } = listingFromDraft(
+      draft({ seatedCapacity: '', line2: '', eventTypes: undefined, food: undefined }),
+    );
+    assert.equal(fields.capacity, 'Up to 60 guests');
+    assert.deepEqual(fields.eventUses, []);
+    assert.deepEqual(fields.hosting.food, []);
+  });
+
+  it('outside Philadelphia, the city stands in for the neighbourhood', () => {
+    const { fields } = listingFromDraft(draft({ city: 'Camden', state: 'NJ', zip: '08102' }));
+    assert.equal(fields.neighborhood, 'Camden');
+    assert.equal(fields.address, '1520 Sansom St, Camden, NJ 08102');
   });
 });

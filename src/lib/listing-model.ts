@@ -7,7 +7,8 @@
  * them so the form can say so before a save is refused; change both together.
  */
 
-import { sortVenues, type Venue, type VenueImage } from './venues.ts';
+import { blankVenue } from './venue-records.ts';
+import { sortVenues, type HostingPreferences, type Venue, type VenueImage } from './venues.ts';
 
 /** listings/{venueId}, as the claimSpace and updateListing functions write it. */
 export type Listing = {
@@ -28,6 +29,10 @@ export type Listing = {
   photos: VenueImage[];
   /** Whether the bundled reference photo may be part of the gallery. */
   referenceAvailable: boolean;
+  /** 'host' for a venue its owner added themselves; 'claim' for a claimed one. */
+  origin: 'host' | 'claim';
+  /** Only on venues a host added; null on claimed ones. */
+  hosting: HostingPreferences | null;
   claimedAt: Date | null;
   updatedAt: Date | null;
 };
@@ -52,7 +57,7 @@ export const LIST_LIMITS = {
 } as const;
 export type ListField = keyof typeof LIST_LIMITS;
 
-export const MAX_PHOTOS = 12;
+export const MAX_PHOTOS = 20;
 
 /** What the edit form holds: every text field, and lists as typed text. */
 export type ListingDraft = Record<TextField, string> & Record<ListField, string>;
@@ -80,6 +85,18 @@ function photos(value: unknown): VenueImage[] {
     }
     return [];
   });
+}
+
+function hosting(value: unknown): HostingPreferences | null {
+  if (!value || typeof value !== 'object') return null;
+  const data = value as Record<string, unknown>;
+  return {
+    food: list(data.food),
+    drinks: list(data.drinks),
+    arrangement: text(data.arrangement),
+    pricing: list(data.pricing),
+    notes: text(data.notes),
+  };
 }
 
 function date(value: unknown): Date | null {
@@ -114,6 +131,8 @@ export function toListing(venueId: string, data: Record<string, unknown>): Listi
     eventUses: list(data.eventUses),
     photos: photos(data.photos),
     referenceAvailable: data.referenceAvailable === true,
+    origin: data.origin === 'host' ? 'host' : 'claim',
+    hosting: hosting(data.hosting),
     claimedAt: date(data.claimedAt),
     updatedAt: date(data.updatedAt),
   };
@@ -149,18 +168,30 @@ export function applyListing(venue: Venue, listing: Listing): Venue {
     gallery: listing.photos,
     amenities: listing.amenities,
     owner_id: listing.ownerId,
+    ...(listing.hosting ? { hosting: listing.hosting } : {}),
   };
 }
 
-/** Every venue, with claimed ones replaced by their owners' listings. */
+/**
+ * Every venue, with claimed ones replaced by their owners' listings, and the
+ * venues hosts added themselves. Only a published listing exists to be
+ * merged — a host's drafts live elsewhere and are private — and only one a
+ * host added becomes a new venue, so a stray listing for a venue the team
+ * archived never brings it back.
+ */
 export function mergeListings(venues: readonly Venue[], listings: readonly Listing[]): Venue[] {
   const byId = new Map(listings.map((listing) => [listing.venueId, listing]));
-  return sortVenues(
-    venues.map((venue) => {
+  const known = new Set(venues.map((venue) => venue.id));
+  return sortVenues([
+    ...venues.map((venue) => {
       const listing = byId.get(venue.id);
       return listing && listing.ownerId ? applyListing(venue, listing) : venue;
     }),
-  );
+    ...listings
+      .filter((listing) => listing.origin === 'host' && listing.ownerId && listing.name)
+      .filter((listing) => !known.has(listing.venueId))
+      .map((listing) => applyListing(blankVenue(listing.venueId), listing)),
+  ]);
 }
 
 /**

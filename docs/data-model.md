@@ -248,6 +248,52 @@ storage rules let only that uid write there; `updateListing` accepts only
 photos under the caller's own folder for that venue, with the bucket's own
 download URL, and deletes files that drop out of the gallery.
 
+## Hosts adding their own space
+
+A signed-in host can also add a venue without an invitation, from **Add
+another space** on My Listings (`/hosting/new`, five steps). Nobody approves
+it and nothing is claimed: the host owns it from the start.
+
+1. The page picks the venue id up front (`host-` and 12 random characters,
+   a form no bundled venue uses) so photos can upload straight away, to the
+   same `listings/{uid}/{venueId}/` folder Edit listing uses.
+2. Progress saves itself to `listing_drafts/{venueId}` as the host types. A
+   draft is private to its author (Firestore rules), never public, and never
+   merged into Explore.
+3. **Publish venue** calls `publishListing`, which in one transaction checks
+   the draft is the caller's and complete (at least one photo, all of them the
+   host's own uploads for this venue), creates `listings/{venueId}` with
+   `origin: 'host'` and the caller as owner, and marks the draft published.
+   Retrying returns the same listing, so repeated clicks publish once.
+4. `mergeListings` adds `origin: 'host'` listings to the catalogue, so the
+   venue appears on Explore and in My Listings and is edited through
+   `updateListing` like any other.
+
+The logic is `publishHostListing` in `functions/onboarding.js`; the form's
+copy of the same checks is `src/lib/new-venue-model.ts`.
+
+### `listing_drafts/{venueId}`
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `ownerId` | string | The author; cannot change |
+| `status` | `draft \| published` | Only `publishListing` sets `published`; a published draft is frozen |
+| `step` | number | Where the host was, to resume there |
+| `name`, `venueType`, `street`, `line2`, `city`, `state`, `zip` | string | Step 1 |
+| `description`, `maxCapacity`, `seatedCapacity` | string | Step 2 |
+| `eventTypes`, `amenities` | string[] | Labels, which become the listing's `eventUses` and `amenities` |
+| `photos` | map[] | Uploads only, cover first |
+| `food`, `drinks`, `pricing` | string[] | Option keys, step 4 |
+| `arrangement`, `notes`, `contactEmail` | string | Step 4 |
+| `createdAt`, `updatedAt`, `publishedAt` | timestamp | |
+
+A published host listing adds to the `listings` fields above: `origin:
+'host'`, `venueType`, `addressParts`, `maxCapacity`, `seatedCapacity`,
+`hosting` (`{ food, drinks, arrangement, pricing, notes }`, shown on the
+venue page as Hosting details) and `publishedAt`. Its `neighborhood` comes
+from the ZIP code, its one-line summary from the description, and its
+enquiry email from step 4 or else the account's verified address.
+
 ### `users/{uid}/notifications/{id}`
 
 The persistent welcome (`welcome`, one per account however many spaces it

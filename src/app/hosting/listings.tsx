@@ -8,9 +8,11 @@ import { ListingPreview, openListingInNewTab } from '@/components/discovery/list
 import { DiscoveryPage, EmptyState, ResultsHeader } from '@/components/discovery/page';
 import { VenuePhoto } from '@/components/discovery/venue-photo';
 import { D, DFonts, DISCOVERY_MAX_WIDTH, useDiscoveryLayout } from '@/constants/discovery';
-import { useMyListings, useNotifications } from '@/hooks/use-listings';
+import { useMyDrafts, useMyListings, useNotifications } from '@/hooks/use-listings';
 import type { Listing } from '@/lib/listing-model';
 import { dismissNotification, type PortalNotification } from '@/lib/listings';
+import { STEP_COUNT, STEPS } from '@/lib/new-venue-model';
+import { deleteDraft, type SavedDraft } from '@/lib/venue-drafts';
 import { useAuth } from '@/state/auth';
 import { useSignInPrompt } from '@/state/discovery';
 
@@ -29,6 +31,9 @@ export default function MyListingsScreen() {
   const columns = Math.max(1, layout.columns - 1);
   const { data: listings, loading, error } = useMyListings(user?.uid);
   const { data: notifications } = useNotifications(user?.uid);
+  const { data: drafts } = useMyDrafts(user?.uid);
+  const router = useRouter();
+  const addSpace = () => router.push('/hosting/new' as Href);
 
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [measured, setMeasured] = useState<number | null>(null);
@@ -53,6 +58,14 @@ export default function MyListingsScreen() {
           subtitle="The spaces you manage on Dibs."
           count={loading || count === 0 ? undefined : `${count} space${count === 1 ? '' : 's'}`}
         />
+
+        {user && (count > 0 || drafts.length > 0) ? (
+          <View style={styles.addRow}>
+            <DButton label="+ Add another space" onPress={addSpace} />
+          </View>
+        ) : null}
+
+        {user && drafts.length > 0 ? <Drafts drafts={drafts} /> : null}
 
         {!user ? (
           <EmptyState
@@ -83,8 +96,14 @@ export default function MyListingsScreen() {
           </View>
         ) : (
           <EmptyState
-            title="No listings yet"
-            body="When you claim your space from a Dibs invitation, it appears here, ready to manage."
+            title={drafts.length > 0 ? 'Nothing published yet' : 'No listings yet'}
+            body={
+              drafts.length > 0
+                ? 'Finish a draft above and publish it, and it appears here, ready to manage.'
+                : 'Add your venue in a few minutes, and event organisers can find it and get in touch.'
+            }
+            action={drafts.length > 0 ? undefined : 'Add your space'}
+            onAction={drafts.length > 0 ? undefined : addSpace}
           />
         )}
       </DiscoveryPage>
@@ -145,6 +164,78 @@ function ListingCard({ listing, onPreview }: { listing: Listing; onPreview: () =
 }
 
 /**
+ * Venues this host started adding and hasn't published: private to them, and
+ * never on Explore. Each picks up at the step they left.
+ */
+function Drafts({ drafts }: { drafts: SavedDraft[] }) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  return (
+    <View role="region" aria-label="Drafts" style={styles.drafts}>
+      <Text role="heading" aria-level={2} style={styles.draftsTitle}>
+        Drafts
+      </Text>
+      <Text style={styles.draftsLead}>Only you can see these until you publish them.</Text>
+      {drafts.map(({ venueId, draft, step }) => {
+        const name = draft.name.trim() || 'Untitled venue';
+        const at = Math.min(STEP_COUNT, Math.max(1, step));
+        return (
+          <View key={venueId} style={styles.draftRow}>
+            <View style={styles.draftText}>
+              <Text style={styles.cardName} numberOfLines={1}>
+                {name}
+              </Text>
+              <Text style={styles.cardMeta}>
+                Step {at} of {STEP_COUNT} · {STEPS[at - 1].title}
+              </Text>
+            </View>
+            <View style={styles.draftActions}>
+              {confirming === venueId ? (
+                <>
+                  <Text style={styles.cardMeta}>Delete this draft?</Text>
+                  <DButton
+                    variant="danger"
+                    label={deleting === venueId ? 'Deleting…' : 'Delete'}
+                    disabled={deleting === venueId}
+                    onPress={() => {
+                      setDeleting(venueId);
+                      deleteDraft(venueId, draft.photos)
+                        .catch(() => undefined)
+                        .finally(() => {
+                          setDeleting(null);
+                          setConfirming(null);
+                        });
+                    }}
+                  />
+                  <DButton variant="secondary" label="Keep" onPress={() => setConfirming(null)} />
+                </>
+              ) : (
+                <>
+                  <DButton
+                    variant="secondary"
+                    label="Delete"
+                    accessibilityLabel={`Delete the draft of ${name}`}
+                    onPress={() => setConfirming(venueId)}
+                  />
+                  <DButton
+                    label="Continue"
+                    accessibilityLabel={`Continue adding ${name}`}
+                    onPress={() =>
+                      router.push(`/hosting/new?draft=${encodeURIComponent(venueId)}` as Href)
+                    }
+                  />
+                </>
+              )}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
  * The welcome after claiming. It stays until it is dismissed — on any device,
  * since it lives with the account — and claiming again never adds a second.
  */
@@ -195,6 +286,51 @@ function WelcomeCard({ uid, notification }: { uid: string; notification: PortalN
 }
 
 const styles = StyleSheet.create({
+  addRow: {
+    flexDirection: 'row',
+    marginTop: -8,
+    marginBottom: 24,
+  },
+  drafts: {
+    marginBottom: 32,
+    padding: 20,
+    borderRadius: 14,
+    backgroundColor: D.hero,
+  },
+  draftsTitle: {
+    fontFamily: DFonts.bold,
+    fontSize: 20,
+    lineHeight: 26,
+    color: D.ink,
+  },
+  draftsLead: {
+    marginTop: 4,
+    marginBottom: 6,
+    fontFamily: DFonts.regular,
+    fontSize: 14,
+    color: D.muted,
+  },
+  draftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 12,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: D.line,
+  },
+  draftText: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 180,
+  },
+  draftActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
   loading: {
     paddingVertical: 84,
     alignItems: 'center',

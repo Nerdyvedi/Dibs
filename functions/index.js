@@ -20,6 +20,7 @@ import {
   millis,
   normaliseInviteEmail,
   OnboardingError,
+  publishHostListing,
   regenerateInvitation as regenerateInvitationCore,
   revokeInvitation as revokeInvitationCore,
   takeWelcomeEmail,
@@ -504,6 +505,7 @@ const REASON_CODES = {
   unverified: 'failed-precondition',
   notOwner: 'permission-denied',
   noListing: 'not-found',
+  noDraft: 'not-found',
   'invalid-input': 'invalid-argument',
   unauthenticated: 'unauthenticated',
   forbidden: 'permission-denied',
@@ -785,6 +787,26 @@ export const updateListing = onCall(CALLABLE, (request) =>
     );
     return { changed: result.changed };
   }),
+);
+
+/**
+ * A host publishing a venue they added themselves (no invitation). The draft
+ * is theirs under the Firestore rules; this checks it is, checks every
+ * required detail and photo, and creates the public listing with them as its
+ * owner. Retrying returns the same listing, so repeated clicks publish once.
+ */
+export const publishListing = onCall(CALLABLE, (request) =>
+  onboarding('publishListing', () =>
+    publishHostListing(store(), {
+      uid: request.auth?.uid,
+      venueId: request.data?.venueId,
+      accountEmail:
+        request.auth?.token?.email_verified === true ? request.auth.token.email : undefined,
+      bucket: BUCKET,
+      storageOrigin: STORAGE_ORIGIN,
+      now: new Date(),
+    }),
+  ),
 );
 
 // ——— The admin portal ————————————————————————————————————————
