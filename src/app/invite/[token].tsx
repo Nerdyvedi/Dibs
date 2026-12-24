@@ -1,11 +1,10 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import Head from 'expo-router/head';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DButton } from '@/components/discovery/buttons';
-import { Wordmark } from '@/components/discovery/wordmark';
+import { InviteFrame } from '@/components/onboarding/invite-frame';
 import { VideoEmbed } from '@/components/onboarding/video-embed';
 import { D, DFonts, useDiscoveryLayout } from '@/constants/discovery';
 import { useVenues } from '@/hooks/use-listings';
@@ -58,28 +57,6 @@ export default function InvitationScreen() {
         )}
       </InviteFrame>
     </>
-  );
-}
-
-/** The page around every state: the wordmark, then one readable column. */
-function InviteFrame({ children }: { children: React.ReactNode }) {
-  const insets = useSafeAreaInsets();
-  const { gutter, isPhone } = useDiscoveryLayout();
-  return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={[
-        styles.scrollContent,
-        { paddingHorizontal: gutter, paddingTop: insets.top + (isPhone ? 18 : 32) },
-      ]}
-      keyboardShouldPersistTaps="handled">
-      <View style={styles.column}>
-        <View style={styles.brand}>
-          <Wordmark compact={isPhone} />
-        </View>
-        <View role="main">{children}</View>
-      </View>
-    </ScrollView>
   );
 }
 
@@ -351,23 +328,6 @@ function Message({
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-    backgroundColor: D.page,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingBottom: 56,
-  },
-  column: {
-    width: '100%',
-    maxWidth: 680,
-    alignSelf: 'center',
-  },
-  brand: {
-    alignSelf: 'flex-start',
-    marginBottom: 32,
-  },
   eyebrow: {
     fontFamily: DFonts.semi,
     fontSize: 13,

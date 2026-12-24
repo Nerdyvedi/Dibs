@@ -352,10 +352,20 @@ the team included.
 
 One administrative action: `action` (`venue.create`, `venue.update`,
 `venue.archive`, `venue.restore`, `venue.photo_upload`, `invitation.create`,
-`invitation.revoke`, `invitation.regenerate`, `account.suspend`,
-`account.reactivate`), `actorUid`, `actorEmail`, `targetType`, `targetId`,
+`invitation.revoke`, `invitation.regenerate`, `invitation.email`,
+`organiser_invitation.email`, `account.suspend`, `account.reactivate`), `actorUid`, `actorEmail`, `targetType`, `targetId`,
 `summary`, optional `details` (which fields changed, never their values or a
 link) and `at`. Written by `adminApi` only; closed to every client.
+
+### `organiser_invitations/{id}`
+
+One email inviting an event organiser to the pilot, sent from Organisers in
+the admin portal. Every one links to the same public page,
+`/invite/organiser`, so there is no token: the record is the send itself —
+`to`, `name`, `sender`, `subject`, `status` (`sent`, `failed` or `logged`),
+`existingAccount` (whether that address already had an account), `by` and
+`at`. The id is a hash of the composer's send key, so a retried request
+updates its own record. Written by `adminApi` only; closed to every client.
 
 ## Indexes
 

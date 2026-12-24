@@ -113,6 +113,29 @@ export const SEND_LABELS: Record<SendStatus, string> = {
   drafted: 'Drafted in Gmail',
 };
 
+/** One organiser invitation email, as the history lists it. */
+export type OrganiserInvitationRow = {
+  id: string;
+  to: string;
+  name: string;
+  sender: string;
+  subject: string;
+  status: SendStatus;
+  /** Whether the address already had a Dibs account when it was sent. */
+  existingAccount: boolean;
+  by: string;
+  at: number | null;
+};
+
+export type SendOrganiserInvitationResult = {
+  id: string;
+  to: string;
+  status: SendStatus;
+  sentAt: number;
+  existingAccount: boolean;
+  repeated?: boolean;
+};
+
 export type EnquiryRow = {
   id: string;
   kind: 'venue' | 'concierge';
@@ -254,6 +277,20 @@ export const admin = {
       via?: 'gmail';
     } & ({ venueId: string; seed: InvitationSeed } | { inviteId: string }),
   ) => adminCall<SendInvitationResult>('sendInvitationEmail', input),
+  organiserInvitations: () =>
+    adminCall<{ invitations: OrganiserInvitationRow[] }>('organiserInvitations'),
+  /**
+   * Emails an organiser the invitation to the pilot. Every one links to the
+   * same page, /invite/organiser. sendKey makes a repeated request one email.
+   */
+  sendOrganiserInvitation: (input: {
+    email: string;
+    senderName: string;
+    recipientName: string;
+    subject: string;
+    body: string;
+    sendKey: string;
+  }) => adminCall<SendOrganiserInvitationResult>('sendOrganiserInvitation', input),
   auditLogs: () => adminCall<{ entries: AuditEntry[] }>('auditLogs'),
 };
 

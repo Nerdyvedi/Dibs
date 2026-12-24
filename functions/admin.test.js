@@ -12,7 +12,10 @@ import {
   assertSuspendable,
   auditEntry,
   authoriseAdmin,
+  checkOrganiserMessage,
   checkPhotoBytes,
+  organiserInvitationRecord,
+  organiserInvitationRow,
   conciergeEnquiryRow,
   eventRow,
   finishInvitationSend,
@@ -464,5 +467,51 @@ describe('invitation emails', () => {
     const store = memoryStore();
     await recordInvitationSend(store, { inviteId: 'nope', send: { to: 'x', status: 'sent', at: T0 } });
     assert.equal(store.docs.has('invitations/nope'), false);
+  });
+});
+
+describe('organiser invitations', () => {
+  const message = { senderName: 'Emma', recipientName: 'Sam Lee', subject: 'Hi', body: 'Body' };
+
+  it('require the recipient’s name', () => {
+    assert.deepEqual(checkOrganiserMessage(message, {}), {});
+    assert.match(checkOrganiserMessage({ ...message, recipientName: '' }, {}).recipientName, /name/);
+  });
+
+  it('record the send without the body, and read back safely', () => {
+    const record = organiserInvitationRecord({
+      email: 'sam@example.com',
+      message,
+      status: 'sent',
+      now: T0,
+      by: 'admin@godibz.com',
+      existingAccount: true,
+      providerId: 'msg_1',
+    });
+    assert.equal('body' in record, false);
+    assert.equal(record.providerId, 'msg_1');
+    const row = organiserInvitationRow('abc', { ...record, at: T0 });
+    assert.deepEqual(row, {
+      id: 'abc',
+      to: 'sam@example.com',
+      name: 'Sam Lee',
+      sender: 'Emma',
+      subject: 'Hi',
+      status: 'sent',
+      existingAccount: true,
+      by: 'admin@godibz.com',
+      at: T0.getTime(),
+    });
+    assert.equal(organiserInvitationRow('x', { status: 'weird' }).status, 'failed');
+  });
+
+  it('are an audited action', () => {
+    const entry = auditEntry({
+      action: 'organiser_invitation.email',
+      admin: { uid: 'u1', email: 'a@x.com' },
+      target: { type: 'organiser_invitation', id: 'abc' },
+      now: T0,
+    });
+    assert.equal(entry.action, 'organiser_invitation.email');
   });
 });

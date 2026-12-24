@@ -32,12 +32,15 @@ import {
   auditEntry,
   auditRow,
   authoriseAdmin,
+  checkOrganiserMessage,
   checkPhotoBytes,
   conciergeEnquiryRow,
   finishInvitationSend,
   isSendKey,
   eventRow,
   invitationRow,
+  organiserInvitationRecord,
+  organiserInvitationRow,
   overviewCounts,
   parseAdminEmails,
   recordInvitationSend,
@@ -50,6 +53,7 @@ import {
 } from './admin.js';
 import { checkInviteMessage, inviteFromHeader, inviteSender, renderInvitationEmail } from './invite-email.js';
 import { renderClaimVerificationEmail, renderWelcomeEmail } from './onboarding-email.js';
+import { ORGANISER_INVITE_URL, renderOrganiserInvitationEmail } from './organiser-invite-email.js';
 import {
   checkRateLimit,
   directSignInLink,
@@ -1287,6 +1291,88 @@ const ADMIN_ACTIONS = {
         status,
         sentAt: now.getTime(),
       };
+      await finishInvitationSend(db, { path: lease, status, result: status === 'failed' ? null : result, now });
+      return result;
+    } catch (error) {
+      await finishInvitationSend(db, { path: lease, status: 'failed', now: new Date() }).catch(() => {});
+      throw error;
+    }
+  },
+
+  /** Every organiser invitation email, newest first. */
+  async organiserInvitations() {
+    const records = await store().list('organiser_invitations');
+    return {
+      invitations: records
+        .map(({ id, data }) => organiserInvitationRow(id, data))
+        .sort(byNewest('at')),
+    };
+  },
+
+  /**
+   * Emails an event organiser an invitation to the pilot, written in the
+   * portal's composer. Every one carries the same public link,
+   * /invite/organiser: there is nothing to claim, so nothing to keep secret.
+   *
+   * As with venue invitations, the composer's send key makes a repeated
+   * click one email, and the outcome is recorded and reported rather than
+   * thrown, so the portal can show it in the history and offer a retry.
+   */
+  async sendOrganiserInvitation({ admin, data }) {
+    const { value: message, errors } = checkInviteMessage(data);
+    checkOrganiserMessage(message, errors);
+    const email = normaliseInviteEmail(data.email);
+    if (!email) errors.email = 'Enter the recipient’s email address.';
+    if (Object.keys(errors).length > 0) {
+      throw new OnboardingError('invalid-input', Object.values(errors)[0], { fieldErrors: errors });
+    }
+    if (!isSendKey(data.sendKey)) throw new HttpsError('invalid-argument', 'Reopen the composer and try again.');
+
+    const db = store();
+    const keyHash = createHash('sha256').update(data.sendKey).digest('hex').slice(0, 40);
+    const lease = `mail/organiser-invite-${keyHash}`;
+    const earlier = await takeInvitationSend(db, { path: lease, by: admin.uid, now: new Date() });
+    if (earlier) return { ...earlier, repeated: true };
+
+    try {
+      // Only for the history: the invitation page signs an existing account
+      // in rather than making another, whatever this says.
+      const existingAccount = await getAuth()
+        .getUserByEmail(email)
+        .then(() => true)
+        .catch(() => false);
+      const outcome = await sendOnboardingEmail({
+        to: email,
+        ...renderOrganiserInvitationEmail({ link: ORGANISER_INVITE_URL, ...message }),
+        // From the co-founder by name; replies reach their own mailbox.
+        from: inviteFromHeader(message.senderName, SIGN_IN_FROM),
+        replyTo: inviteSender(message.senderName)?.email ?? admin.email,
+        label: 'organiser invitation email',
+        idempotencyKey: data.sendKey,
+      });
+      const now = new Date();
+      const status = !outcome ? 'failed' : EMULATED ? 'logged' : 'sent';
+      // Keyed by the attempt, so a retried request updates its own record.
+      await db.set(
+        `organiser_invitations/${keyHash}`,
+        organiserInvitationRecord({
+          email,
+          message,
+          status,
+          now,
+          by: admin.email,
+          existingAccount,
+          providerId: typeof outcome === 'string' ? outcome : undefined,
+        }),
+      );
+      await audit({
+        action: 'organiser_invitation.email',
+        admin,
+        target: { type: 'organiser_invitation', id: keyHash },
+        summary: `${status === 'failed' ? 'Couldn’t email' : 'Emailed'} an organiser invitation to ${email}`,
+        details: { to: email, status },
+      });
+      const result = { id: keyHash, to: email, status, sentAt: now.getTime(), existingAccount };
       await finishInvitationSend(db, { path: lease, status, result: status === 'failed' ? null : result, now });
       return result;
     } catch (error) {
