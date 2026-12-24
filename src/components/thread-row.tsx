@@ -44,7 +44,11 @@ export function ThreadRow({
           <Text variant="bodyStrong" numberOfLines={1} style={styles.name}>
             {counterpart.name} · {thread.spaceName}
           </Text>
-          <Badge label={STATUS_LABELS[thread.status]} tint={StatusTints[thread.status]} />
+          {thread.origin === 'profile' ? (
+            <Badge label="Enquiry" tint={StatusTints.flat} />
+          ) : (
+            <Badge label={STATUS_LABELS[thread.status]} tint={StatusTints[thread.status]} />
+          )}
         </View>
         <Text variant="caption" numberOfLines={1}>
           {thread.lastMessage}

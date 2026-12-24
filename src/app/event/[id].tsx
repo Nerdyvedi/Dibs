@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
+import { OrganiserAvatar } from '@/components/organiser/organiser-avatar';
 import { PageNav } from '@/components/page-nav';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -18,6 +19,7 @@ import {
   hardShadow,
 } from '@/constants/theme';
 import { useClaims, useEvent } from '@/hooks/use-events';
+import { useUserProfile } from '@/hooks/use-user-profile';
 import { useAuth } from '@/state/auth';
 
 /**
@@ -33,6 +35,9 @@ export default function EventScreen() {
 
   const { data: event, loading } = useEvent(id);
   const { data: claims } = useClaims(id);
+  // The organiser's own photo and current name. Profiles are readable only
+  // when signed in; signed out, the name stored on the event stands in.
+  const { data: organizer } = useUserProfile(user ? event?.organizerId : undefined);
 
   if (loading) {
     return (
@@ -57,6 +62,7 @@ export default function EventScreen() {
   const left = Math.max(0, event.capacity - taken);
   const full = left === 0;
   const isOrganizer = user?.uid === event.organizerId;
+  const organizerName = organizer?.name.trim() || event.organizerName || 'the organiser';
 
   return (
     <Screen scroll maxWidth={MaxFormWidth} contentStyle={styles.screen}>
@@ -89,12 +95,14 @@ export default function EventScreen() {
       </Text>
 
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`View ${event.organizerName}'s profile`}
-        onPress={() => router.push(`/user/${event.organizerId}`)}
-        hitSlop={6}>
+        accessibilityRole="link"
+        accessibilityLabel={`View ${organizerName}'s profile`}
+        onPress={() => router.push(`/organisers/${event.organizerId}`)}
+        hitSlop={6}
+        style={styles.organizer}>
+        <OrganiserAvatar name={organizerName} photoUrl={organizer?.photoUrl} size={32} />
         <Text variant="body" color={Colors.eyebrow}>
-          by {event.organizerName} →
+          by {organizerName} →
         </Text>
       </Pressable>
 
@@ -212,6 +220,13 @@ const styles = StyleSheet.create({
   },
   title: {
     marginTop: Spacing.md,
+  },
+  organizer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    alignSelf: 'flex-start',
+    marginTop: Spacing.xs,
   },
   factCard: {
     marginTop: Spacing.lg,

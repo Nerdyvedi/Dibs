@@ -237,8 +237,17 @@ export interface Message {
   sentAt: Date | null;
 }
 
+/**
+ * How a conversation started. `request`: an organiser asked a space for a
+ * date. `profile`: a space owner reached out to an organiser from their
+ * profile, with no event attached. Absent on threads written before this
+ * existed, which are all requests.
+ */
+export type ThreadOrigin = 'request' | 'profile';
+
 export interface Thread {
   id: string;
+  origin: ThreadOrigin;
   spaceId: string;
   spaceName: string;
   spaceEmoji: string;
@@ -252,7 +261,8 @@ export interface Thread {
    */
   participantIds: string[];
   status: RequestStatus;
-  request: SpaceRequest;
+  /** The structured ask. Absent on a profile enquiry, which has no event. */
+  request?: SpaceRequest;
   /** Preview line for the inbox row. */
   lastMessage: string;
   /**
@@ -462,8 +472,17 @@ export interface UserProfile {
   eventPhotos: string[];
   role: UserRole;
   city: string;
+  /**
+   * Whether space owners may find this person in Discover Organisers and
+   * message them from their profile. Off unless they turn it on; absent on
+   * every profile written before it existed, which reads as off.
+   */
+  discoverable: boolean;
   joinedAt: Date | null;
 }
+
+/** Where every organiser is, until the product has a second city. */
+export const DEFAULT_CITY = 'Philadelphia';
 
 export interface UpcomingEvent {
   id: string;

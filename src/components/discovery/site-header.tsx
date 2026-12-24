@@ -34,6 +34,8 @@ export type DiscoveryPlace =
   // Organising
   | 'explore'
   | 'favourites'
+  | 'profile'
+  | 'myEvents'
   // Hosting
   | 'events'
   | 'reservations'
@@ -190,8 +192,9 @@ function SwitchButton({ mode, onPress }: { mode: SiteMode; onPress: () => void }
 
 /**
  * Profile: a pill that opens a small menu. Signed out it holds Sign in;
- * signed in, who you are, then Favourites when organising, Messages, Account
- * settings and Sign out. Closes on selection, Escape or a click outside.
+ * signed in, who you are, then — when organising — My Profile, My Events and
+ * Favourites, then Messages, Account settings and Sign out. Closes on
+ * selection, Escape or a click outside.
  */
 function ProfileMenu({ mode, place }: { mode: SiteMode; place: DiscoveryPlace }) {
   const router = useRouter();
@@ -290,13 +293,25 @@ function ProfileMenu({ mode, place }: { mode: SiteMode; place: DiscoveryPlace })
                 <View style={styles.divider} />
                 {/* Hosting's My Listings is in the header itself. */}
                 {mode === 'organising' ? (
-                  <MenuItem
-                    label="Favourites"
-                    current={place === 'favourites'}
-                    badge={count > 0 ? String(count) : undefined}
-                    accessibilityLabel={count > 0 ? `Favourites, ${count} saved` : 'Favourites'}
-                    onPress={() => go('/favourites')}
-                  />
+                  <>
+                    <MenuItem
+                      label="My Profile"
+                      current={place === 'profile'}
+                      onPress={() => go('/profile')}
+                    />
+                    <MenuItem
+                      label="My Events"
+                      current={place === 'myEvents'}
+                      onPress={() => go('/my-events')}
+                    />
+                    <MenuItem
+                      label="Favourites"
+                      current={place === 'favourites'}
+                      badge={count > 0 ? String(count) : undefined}
+                      accessibilityLabel={count > 0 ? `Favourites, ${count} saved` : 'Favourites'}
+                      onPress={() => go('/favourites')}
+                    />
+                  </>
                 ) : null}
                 <MenuItem
                   label="Messages"

@@ -10,7 +10,7 @@ import { Text } from '@/components/ui/text';
 import { Border, Colors, Radii, Spacing, hardShadow } from '@/constants/theme';
 import { SPACES } from '@/data/mock';
 import { useIsWide } from '@/hooks/use-breakpoint';
-import type { Message, Space, Thread } from '@/types';
+import type { Message, Space, SpaceRequest, Thread } from '@/types';
 
 /**
  * Side-by-side view of the same conversation from both roles, rendered from
@@ -32,8 +32,21 @@ const previewSpace: Space = {
   bookedDates: [],
 };
 
+const previewRequest: SpaceRequest = {
+  id: 'preview-request',
+  title: 'Book Club — Women in Translation',
+  description:
+    'Monthly book club focused on works by women in translation. We’re 18–22 people, very chill, BYO drinks.',
+  headcount: '~20 people',
+  date: 'Sat March 22',
+  time: '6:30 – 9pm',
+  ticketPrice: '$25/ticket',
+  status: 'pending',
+};
+
 const previewThread: Thread = {
   id: 'preview-thread',
+  origin: 'request',
   spaceId: previewSpace.id,
   spaceName: previewSpace.name,
   spaceEmoji: previewSpace.emoji,
@@ -43,17 +56,7 @@ const previewThread: Thread = {
   ownerName: previewSpace.owner.name,
   participantIds: [ORGANIZER_UID, HOST_UID],
   status: 'pending',
-  request: {
-    id: 'preview-request',
-    title: 'Book Club — Women in Translation',
-    description:
-      'Monthly book club focused on works by women in translation. We’re 18–22 people, very chill, BYO drinks.',
-    headcount: '~20 people',
-    date: 'Sat March 22',
-    time: '6:30 – 9pm',
-    ticketPrice: '$25/ticket',
-    status: 'pending',
-  },
+  request: previewRequest,
   lastMessage: 'That works perfectly! We close at 6 so we can clear the floor.',
   updatedAt: new Date(),
 };
@@ -62,7 +65,7 @@ const approvedThread: Thread = {
   ...previewThread,
   id: 'preview-thread-approved',
   status: 'approved',
-  request: { ...previewThread.request, status: 'approved' },
+  request: { ...previewRequest, status: 'approved' },
   address: '4823 Baltimore Ave · Corner entrance, ring the bell after close.',
 };
 
@@ -160,7 +163,7 @@ export default function PreviewScreen() {
       <Text variant="eyebrow" style={styles.sectionLabel}>
         Request card
       </Text>
-      <RequestCard request={previewThread.request} />
+      <RequestCard request={previewRequest} />
 
       <Text variant="eyebrow" style={styles.sectionLabel}>
         Listing cards

@@ -38,8 +38,26 @@ service cloud.firestore {
     // space, but a bio, a handle and photos of someone's events are not left
     // out for anyone to scrape. Writable only by its owner.
     match /users/{userId} {
-      allow read: if signedIn();
-      allow create, update: if signedIn() && uid() == userId && noPrivilegeEscalation();
+      // The profile fields people edit, checked for type and size. Only the
+      // fields present are checked, so profiles written before a field
+      // existed still save.
+      function validProfile(d) {
+        return (!('name' in d) || (d.name is string && d.name.size() <= 80))
+          && (!('bio' in d) || (d.bio is string && d.bio.size() <= 1000))
+          && (!('instagram' in d) || (d.instagram is string && d.instagram.size() <= 60))
+          && (!('photoUrl' in d) || (d.photoUrl is string && d.photoUrl.size() <= 2048))
+          && (!('discoverable' in d) || d.discoverable is bool);
+      }
+
+      // One profile at a time: a host reading who is asking for their space,
+      // or anyone opening an organiser's page from one of their events.
+      allow get: if signedIn();
+      // Lists only of organisers who chose to be found (Discover Organisers).
+      // Firestore refuses any query that could return a profile without
+      // discoverable == true, so nobody else can be enumerated.
+      allow list: if signedIn() && resource.data.discoverable == true;
+      allow create, update: if signedIn() && uid() == userId && noPrivilegeEscalation()
+        && validProfile(request.resource.data);
       allow delete: if false;
 
       // Favourites are private to the user who saved them. A favourite holds
@@ -364,10 +382,16 @@ service cloud.firestore {
 
       // The organizer opens the thread and must be in its participant list,
       // otherwise anyone could create a conversation between two other people.
+      //
+      // A conversation the space's side starts — a space owner writing to an
+      // organiser from their profile — is never created here: the
+      // contactOrganiser function checks the owner's space and the
+      // organiser's choice to be found, and writes it with the Admin SDK.
       allow create: if signedIn()
         && request.resource.data.organizerId == uid()
         && uid() in request.resource.data.participantIds
-        && request.resource.data.participantIds.size() == 2;
+        && request.resource.data.participantIds.size() == 2
+        && request.resource.data.get('origin', 'request') == 'request';
 
       allow read: if isParticipant();
 
@@ -380,6 +404,7 @@ service cloud.firestore {
       //      their own request by writing status directly.
       allow update: if isParticipant()
         && request.resource.data.participantIds == resource.data.participantIds
+        && request.resource.data.get('origin', 'request') == resource.data.get('origin', 'request')
         && (request.resource.data.status == resource.data.status
             || uid() == resource.data.ownerId);
 

@@ -28,6 +28,7 @@ function toThread(snapshot: QueryDocumentSnapshot<DocumentData>): Thread {
   const data = snapshot.data();
   return {
     id: snapshot.id,
+    origin: data.origin === 'profile' ? 'profile' : 'request',
     spaceId: data.spaceId ?? '',
     spaceName: data.spaceName ?? '',
     spaceEmoji: data.spaceEmoji ?? '📍',
@@ -37,7 +38,7 @@ function toThread(snapshot: QueryDocumentSnapshot<DocumentData>): Thread {
     ownerName: data.ownerName ?? 'Host',
     participantIds: data.participantIds ?? [],
     status: (data.status ?? 'new') as RequestStatus,
-    request: data.request as SpaceRequest,
+    request: data.request ? (data.request as SpaceRequest) : undefined,
     lastMessage: data.lastMessage ?? '',
     address: data.address,
     eventId: data.eventId,
@@ -132,6 +133,7 @@ export async function createThread(
     ownerId: space.ownerId,
     ownerName: space.owner.name,
     participantIds: [organizer.uid, space.ownerId],
+    origin: 'request',
     status: 'new' satisfies RequestStatus,
     request: { ...request, id: 'request', status: 'new' },
     lastMessage: request.title,

@@ -72,7 +72,15 @@ export default function EventsScreen() {
                 : item.nearLabel
                   ? `Near ${item.nearLabel} · `
                   : ''}
-              {item.time} · by {item.organizerName}
+              {item.time} · by{' '}
+              <Text
+                variant="caption"
+                accessibilityRole="link"
+                accessibilityLabel={`View ${item.organizerName}'s profile`}
+                color={Colors.eyebrow}
+                onPress={() => router.push(`/organisers/${item.organizerId}`)}>
+                {item.organizerName}
+              </Text>
             </Text>
             {(item.wantedCategories?.length ?? 0) > 0 && (
               <Text variant="caption">
