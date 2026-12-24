@@ -149,6 +149,9 @@ export function ThreadConversationView({
 
   const counterpart = counterpartOf(thread, uid);
   const isHost = uid === thread.ownerId;
+  // A space owner wrote to an organiser from their profile: a conversation,
+  // not a request, so there is nothing to approve, decline or publish.
+  const isEnquiry = thread.origin === 'profile' || !thread.request;
 
   async function send() {
     const body = draft.trim();
@@ -184,10 +187,14 @@ export function ThreadConversationView({
             </Text>
           </Pressable>
         </View>
-        <Badge label={STATUS_LABELS[thread.status]} tint={StatusTints[thread.status]} />
+        {isEnquiry ? (
+          <Badge label="Enquiry" tint={StatusTints.flat} />
+        ) : (
+          <Badge label={STATUS_LABELS[thread.status]} tint={StatusTints[thread.status]} />
+        )}
       </View>
 
-      {isHost && thread.status !== 'approved' && thread.status !== 'declined' && (
+      {isHost && !isEnquiry && thread.status !== 'approved' && thread.status !== 'declined' && (
         <View style={styles.hostActions}>
           <Pressable
             accessibilityRole="button"
@@ -205,9 +212,22 @@ export function ThreadConversationView({
       )}
 
       <ScrollView contentContainerStyle={styles.messages} showsVerticalScrollIndicator={false}>
-        <RequestCard request={thread.request} />
+        {thread.request && !isEnquiry ? (
+          <RequestCard request={thread.request} />
+        ) : (
+          <View style={styles.enquiryCard}>
+            <Text variant="eyebrow" color={Colors.inkMuted}>
+              ✦ From a profile
+            </Text>
+            <Text variant="body" style={styles.enquiryText}>
+              {isHost
+                ? `You reached out to ${thread.organizerName} on behalf of ${thread.spaceName}.`
+                : `${thread.ownerName} from ${thread.spaceName} found your profile and would like to host your events.`}
+            </Text>
+          </View>
+        )}
 
-        {thread.status === 'approved' && !isHost && (
+        {thread.status === 'approved' && !isHost && !isEnquiry && (
           <View style={styles.publishCard}>
             {thread.eventId ? (
               <>
@@ -242,7 +262,7 @@ export function ThreadConversationView({
           </View>
         )}
 
-        {thread.status === 'approved' && (
+        {thread.status === 'approved' && !isEnquiry && (
           <View style={styles.addressCard}>
             <Text variant="eyebrow" color={Colors.inkMuted}>
               📍 Where to go
@@ -370,6 +390,17 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accent,
     borderWidth: Border.width,
     borderColor: Border.color,
+  },
+  enquiryCard: {
+    gap: Spacing.xs,
+    padding: Spacing.lg,
+    borderRadius: Radii.lg,
+    borderWidth: Border.width,
+    borderColor: Border.color,
+    backgroundColor: Colors.brandSoft,
+  },
+  enquiryText: {
+    marginTop: Spacing.xs,
   },
   addressCard: {
     gap: Spacing.xs,

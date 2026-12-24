@@ -12,6 +12,7 @@ const PLACES: Record<string, DiscoveryPlace> = {
   new: 'listings',
   spaces: 'listings',
   'listing/[venueId]': 'listings',
+  'organisers/[uid]': 'events',
   messages: 'messages',
   account: 'account',
 };
@@ -48,6 +49,12 @@ export default function HostingLayout() {
         is restored.
       */}
       <Tabs.Screen name="listing/[venueId]" options={{ title: 'Your listing', href: null }} />
+      {/*
+        An organiser's profile, opened from Discover Organisers. Outside the
+        guard so a reload waits for sign-in; the page asks a signed-out
+        visitor to sign in, and the rules allow nothing else.
+      */}
+      <Tabs.Screen name="organisers/[uid]" options={{ title: 'Organiser', href: null }} />
       {/*
         Add a space: full screen, without the site header. Outside the guard
         so a reload of a draft waits for sign-in to be restored instead of

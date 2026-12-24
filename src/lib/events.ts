@@ -127,6 +127,55 @@ export function watchEventsByOrganizer(
   );
 }
 
+/**
+ * What an organiser has published, as anyone else sees it on their profile:
+ * public events only, newest first. Invite-only events are reachable by
+ * their link and nothing else, so they never appear here.
+ */
+export function watchPublishedEventsByOrganizer(
+  organizerId: string,
+  onChange: (events: SpaceEvent[]) => void,
+  onError: (error: Error) => void,
+): () => void {
+  const events = query(
+    collection(getDb(), 'events'),
+    where('organizerId', '==', organizerId),
+    where('visibility', '==', 'public'),
+  );
+
+  return onSnapshot(
+    events,
+    (snapshot) =>
+      onChange(snapshot.docs.map(toEvent).sort((a, b) => b.dateISO.localeCompare(a.dateISO))),
+    (error) => onError(error),
+  );
+}
+
+/**
+ * How many public events each organiser has published, keyed by uid, for
+ * the counts on Discover Organisers. One read of the public events rather
+ * than one per organiser card.
+ */
+export function watchPublishedEventCounts(
+  onChange: (counts: Record<string, number>) => void,
+  onError: (error: Error) => void,
+): () => void {
+  return onSnapshot(
+    query(collection(getDb(), 'events'), where('visibility', '==', 'public')),
+    (snapshot) => {
+      const counts: Record<string, number> = {};
+      for (const d of snapshot.docs) {
+        const organizerId = d.data().organizerId;
+        if (typeof organizerId === 'string' && organizerId) {
+          counts[organizerId] = (counts[organizerId] ?? 0) + 1;
+        }
+      }
+      onChange(counts);
+    },
+    (error) => onError(error),
+  );
+}
+
 export async function createEvent(draft: EventDraft): Promise<string> {
   const created = await addDoc(collection(getDb(), 'events'), {
     ...draft,

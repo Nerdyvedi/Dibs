@@ -33,7 +33,7 @@ export const MY_LISTINGS_PATH = '/hosting/listings';
  * One white card on the warm canvas: logo, heading, paragraphs, one button,
  * then small print. Every string is escaped here, so callers pass plain text.
  */
-function renderCard({ title, preheader, paragraphs, button, fineprint, footer }) {
+export function renderCard({ title, preheader, paragraphs, button, fineprint, footer }) {
   const href = escapeHtml(button.href);
   const body = paragraphs
     .map(

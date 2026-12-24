@@ -48,14 +48,21 @@ Created on sign-up. The document id is the Firebase Auth uid.
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `name` | string | Display name |
-| `bio` | string | Short blurb shown on the profile |
-| `city` | string | Used to scope the space list |
+| `name` | string | Display name; required on the organiser profile |
+| `bio` | string | "About me" on the organiser profile (optional, ≤ 1000) |
+| `photoUrl` | string | Profile photo; `''` once removed, so Google sign-in does not restore it |
+| `instagram` | string | Handle only, no `@` or URL (optional) |
+| `city` | string | Used to scope the space list; shown as Philadelphia when empty |
+| `discoverable` | boolean | Opted in to Discover Organisers; absent reads as `false` |
 | `role` | `'organizer' \| 'owner'` | Last used view, not a permission |
 | `createdAt` | timestamp | Server timestamp |
 
-Readable by any signed-in user — an owner needs to see who is asking for their
-space. Writable only by the account itself.
+One profile is readable by any signed-in user — an owner needs to see who is
+asking for their space, and anyone can open an organiser's page from one of
+their events. A *list* of profiles is allowed only for queries filtered on
+`discoverable == true` (Discover Organisers), so organisers who have not opted
+in cannot be enumerated. Writable only by the account itself, with each
+profile field checked for type and size. No email address is stored here.
 
 `role` is a UI preference, not an authorization boundary. Both roles are the
 same account, and permissions come from ownership of the documents in
@@ -128,7 +135,8 @@ One conversation about one space, between exactly two people.
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `spaceId` | string | |
+| `origin` | `'request' \| 'profile'` | Absent means `request`. `profile`: a space owner wrote first |
+| `spaceId` | string | A `spaces` id, or for a profile enquiry a `listings` id |
 | `spaceName` | string | Denormalized for the inbox row |
 | `spaceEmoji` | string | Denormalized for the inbox row |
 | `organizerId` | string | uid of the person asking |
@@ -137,7 +145,7 @@ One conversation about one space, between exactly two people.
 | `ownerName` | string | Denormalized for the organizer's side |
 | `participantIds` | string[] | Exactly `[organizerId, ownerId]`; what the rules check |
 | `status` | `new \| pending \| approved \| declined` | |
-| `request` | map | The structured ask — see below |
+| `request` | map | The structured ask — see below. Absent on a profile enquiry |
 | `lastMessage` | string | Preview for the inbox row |
 | `updatedAt` | timestamp | Inbox ordering |
 
@@ -147,6 +155,16 @@ frozen after creation — nobody can be added to a conversation later.
 
 Only the host may change `status` — the rules reject a status write from the
 organizer, so nobody can approve their own request.
+
+Clients may only open a thread as its organiser. A **profile enquiry**
+(`origin: 'profile'`) — a space owner messaging a discoverable organiser from
+their profile, with no event — is created only by the `contactOrganiser`
+function, which checks that the caller owns the listing named in `spaceId` and
+that the organiser has `discoverable == true`, then writes the thread and the
+first message and emails the organiser. Its id is
+`profile_{venueId}_{ownerId}_{organizerId}`, so writing again from the same
+space continues the same conversation. Turning discovery off blocks new
+enquiries only; existing conversations carry on as normal.
 
 The `request` map:
 

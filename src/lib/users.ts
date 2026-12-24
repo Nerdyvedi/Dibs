@@ -1,15 +1,40 @@
 import {
   arrayRemove,
   arrayUnion,
+  collection,
   doc,
   getDoc,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
+  where,
+  type DocumentData,
 } from 'firebase/firestore';
+import { deleteObject, ref } from 'firebase/storage';
 
-import { getDb } from '@/lib/firebase';
+import { getDb, getStorageInstance } from '@/lib/firebase';
 import type { UserProfile, UserRole } from '@/types';
+
+/** Reads a user document into a profile. Absent fields read as empty. */
+export function toUserProfile(uid: string, data: DocumentData): UserProfile {
+  const createdAt = data.createdAt;
+  return {
+    uid,
+    name: data.name ?? '',
+    bio: data.bio ?? '',
+    photoUrl: data.photoUrl || undefined,
+    instagram: data.instagram ?? '',
+    eventPhotos: data.eventPhotos ?? [],
+    role: (data.role ?? 'organizer') as UserRole,
+    city: data.city ?? '',
+    discoverable: data.discoverable === true,
+    joinedAt:
+      createdAt && typeof createdAt === 'object' && 'toDate' in createdAt
+        ? createdAt.toDate()
+        : null,
+  };
+}
 
 /**
  * The user document. `role` decides which half of the product someone lands
@@ -28,23 +53,31 @@ export function watchUserProfile(
         onChange(null);
         return;
       }
-      const data = snapshot.data();
-      const createdAt = data.createdAt;
-      onChange({
-        uid,
-        name: data.name ?? '',
-        bio: data.bio ?? '',
-        photoUrl: data.photoUrl,
-        instagram: data.instagram ?? '',
-        eventPhotos: data.eventPhotos ?? [],
-        role: (data.role ?? 'organizer') as UserRole,
-        city: data.city ?? '',
-        joinedAt:
-          createdAt && typeof createdAt === 'object' && 'toDate' in createdAt
-            ? createdAt.toDate()
-            : null,
-      });
+      onChange(toUserProfile(uid, snapshot.data()));
     },
+    (error) => onError(error),
+  );
+}
+
+/**
+ * Organisers who have chosen to be found by space owners, by name. The rules
+ * refuse any list of profiles that does not ask for exactly this filter, so
+ * nobody who has not opted in can be enumerated, by this app or any other.
+ */
+export function watchDiscoverableOrganisers(
+  onChange: (profiles: UserProfile[]) => void,
+  onError: (error: Error) => void,
+): () => void {
+  return onSnapshot(
+    query(collection(getDb(), 'users'), where('discoverable', '==', true)),
+    (snapshot) =>
+      onChange(
+        snapshot.docs
+          .map((d) => toUserProfile(d.id, d.data()))
+          // A profile with no name yet has nothing to show a space owner.
+          .filter((profile) => profile.name.trim().length > 0)
+          .sort((a, b) => a.name.localeCompare(b.name, 'en')),
+      ),
     (error) => onError(error),
   );
 }
@@ -62,21 +95,23 @@ export async function createUserProfile(
   uid: string,
   fields: { name: string; photoUrl?: string },
 ): Promise<void> {
-  const ref = doc(getDb(), 'users', uid);
-  const existing = await getDoc(ref);
+  const profileRef = doc(getDb(), 'users', uid);
+  const existing = await getDoc(profileRef);
+  const current = existing.exists() ? existing.data() : {};
   await setDoc(
-    ref,
+    profileRef,
     {
-      ...fields,
+      // This runs on every Google sign-in, not only the first, so it must not
+      // overwrite a name or photo the person has since changed themselves.
+      // A removed photo is stored as an empty string for the same reason: a
+      // missing field would be filled from Google again on the next sign-in.
+      ...(current.name ? {} : { name: fields.name }),
+      ...(fields.photoUrl && !('photoUrl' in current) ? { photoUrl: fields.photoUrl } : {}),
       // Only a new profile gets a role here: a host signing in again with
       // Google stays a host.
-      ...(existing.exists() && existing.data().role
-        ? {}
-        : { role: 'organizer' satisfies UserRole }),
+      ...(current.role ? {} : { role: 'organizer' satisfies UserRole }),
       ...(existing.exists() ? {} : { createdAt: serverTimestamp() }),
     },
-    // This runs on every Google sign-in, not only the first, so it must not
-    // overwrite a name or photo the person has since changed themselves.
     { merge: true },
   );
 }
@@ -101,12 +136,37 @@ export async function ensureOrganizerProfile(uid: string): Promise<void> {
   );
 }
 
-/** Edits from the profile screen. */
+/** Edits from the profile screen. A `photoUrl` of null removes the photo. */
 export async function updateUserProfile(
   uid: string,
-  changes: { name?: string; bio?: string; instagram?: string; photoUrl?: string },
+  changes: {
+    name?: string;
+    bio?: string;
+    instagram?: string;
+    photoUrl?: string | null;
+    discoverable?: boolean;
+  },
 ): Promise<void> {
-  await setDoc(doc(getDb(), 'users', uid), changes, { merge: true });
+  const { photoUrl, ...rest } = changes;
+  await setDoc(
+    doc(getDb(), 'users', uid),
+    {
+      ...rest,
+      // Removed is an empty string, not a deleted field: see createUserProfile.
+      ...(photoUrl === undefined ? {} : { photoUrl: photoUrl ?? '' }),
+    },
+    { merge: true },
+  );
+}
+
+/**
+ * Removes the profile photo: the field first, so the profile stops showing
+ * it at once, then the stored file. A file that is already gone, or that
+ * cannot be reached, leaves nothing visible behind, so that failure is quiet.
+ */
+export async function removeProfilePhoto(uid: string): Promise<void> {
+  await updateUserProfile(uid, { photoUrl: null });
+  await deleteObject(ref(getStorageInstance(), `users/${uid}/avatar.jpg`)).catch(() => undefined);
 }
 
 /**

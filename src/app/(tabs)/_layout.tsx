@@ -10,13 +10,15 @@ const PLACES: Record<string, DiscoveryPlace> = {
   favourites: 'favourites',
   messages: 'messages',
   account: 'account',
-  profile: 'account',
+  profile: 'profile',
+  'edit-profile': 'profile',
+  'my-events': 'myEvents',
 };
 
 /**
  * The organiser side of Dibs. Its header is the approved v4 one: the
  * wordmark, Explore Spaces, Switch to Hosting, and a Profile menu holding
- * Favourites, Messages and the account. Nothing here is a visible tab —
+ * My Profile, My Events, Favourites, Messages and the account. Nothing here is a visible tab —
  * every route is reached from that header — so the navigator is used for
  * its routes and guards only.
  */
@@ -47,6 +49,12 @@ export default function TabsLayout() {
       {/* The venue page's first address; redirects to the one above. */}
       <Tabs.Screen name="venue/[id]" options={{ title: 'Venue', href: null }} />
       {/*
+        An organiser's profile, opened from one of their events. Outside the
+        guard so a shared link waits for sign-in to be restored; the page
+        asks a signed-out visitor to sign in.
+      */}
+      <Tabs.Screen name="organisers/[uid]" options={{ title: 'Organiser', href: null }} />
+      {/*
         Private destinations, reached from the Profile menu once signed in. A
         direct link while signed out falls back to Explore.
       */}
@@ -54,7 +62,9 @@ export default function TabsLayout() {
         <Tabs.Screen name="favourites" options={{ title: 'Favourites', href: null }} />
         <Tabs.Screen name="messages" options={{ title: 'Messages', href: null }} />
         <Tabs.Screen name="account" options={{ title: 'Account settings', href: null }} />
-        <Tabs.Screen name="profile" options={{ title: 'My account', href: null }} />
+        <Tabs.Screen name="profile" options={{ title: 'My Profile', href: null }} />
+        <Tabs.Screen name="edit-profile" options={{ title: 'Edit profile', href: null }} />
+        <Tabs.Screen name="my-events" options={{ title: 'My Events', href: null }} />
       </Tabs.Protected>
     </Tabs>
   );

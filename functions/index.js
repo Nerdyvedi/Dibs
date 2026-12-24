@@ -55,6 +55,11 @@ import { checkInviteMessage, inviteFromHeader, inviteSender, renderInvitationEma
 import { renderClaimVerificationEmail, renderWelcomeEmail } from './onboarding-email.js';
 import { ORGANISER_INVITE_URL, renderOrganiserInvitationEmail } from './organiser-invite-email.js';
 import {
+  ContactError,
+  contactOrganiser as contactOrganiserCore,
+  renderOrganiserEnquiryEmail,
+} from './organiser-contact.js';
+import {
   checkRateLimit,
   directSignInLink,
   ADMIN_ORIGIN,
@@ -514,6 +519,7 @@ const REASON_CODES = {
   unauthenticated: 'unauthenticated',
   forbidden: 'permission-denied',
   'in-progress': 'aborted',
+  'not-found': 'not-found',
 };
 
 /**
@@ -526,7 +532,7 @@ async function onboarding(label, work) {
   try {
     return await work();
   } catch (error) {
-    if (error instanceof OnboardingError) {
+    if (error instanceof OnboardingError || error instanceof ContactError) {
       throw new HttpsError(REASON_CODES[error.reason] ?? 'failed-precondition', error.message, {
         reason: error.reason,
         ...(error.fieldErrors ? { fieldErrors: error.fieldErrors } : {}),
@@ -811,6 +817,56 @@ export const publishListing = onCall(CALLABLE, (request) =>
       now: new Date(),
     }),
   ),
+);
+
+/**
+ * A space owner messaging a discoverable organiser from their profile, on
+ * behalf of one of the owner's spaces. organiser-contact.js checks ownership
+ * and the organiser's choice to be found; the thread and first message are
+ * written here, by the Admin SDK, because the rules let no client open a
+ * conversation as the space's side. A new conversation emails the organiser;
+ * their address is read from Auth and never returned.
+ */
+export const contactOrganiser = onCall(
+  { ...CALLABLE, secrets: [RESEND_API_KEY] },
+  (request) =>
+    onboarding('contactOrganiser', async () => {
+      const db = getFirestore(DATABASE_ID);
+      const result = await contactOrganiserCore(store(), {
+        uid: request.auth?.uid,
+        ownerFallbackName: request.auth?.token?.name,
+        organiserId: request.data?.organiserId,
+        venueId: request.data?.venueId,
+        message: request.data?.message,
+        messageId: db.collection('threads').doc().id,
+        now: new Date(),
+      });
+
+      if (result.created) {
+        // Best effort: the message is already delivered in the app.
+        try {
+          const organiser = await getAuth().getUser(request.data.organiserId);
+          if (organiser.email) {
+            await sendOnboardingEmail({
+              to: organiser.email,
+              ...renderOrganiserEnquiryEmail({
+                ownerName: result.ownerName,
+                spaceName: result.spaceName,
+                organiserName: result.organiserName,
+                message: result.body,
+                origin: requestOrigin(request),
+              }),
+              label: 'organiser enquiry email',
+              idempotencyKey: `organiser-enquiry/${result.threadId}`,
+            });
+          }
+        } catch (error) {
+          logger.warn('organiser enquiry email not sent', { code: error?.code });
+        }
+      }
+
+      return { threadId: result.threadId };
+    }),
 );
 
 // ——— The admin portal ————————————————————————————————————————

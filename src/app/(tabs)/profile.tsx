@@ -1,10 +1,12 @@
-import { ProfileScreen } from '@/components/profile-screen';
+import { OrganiserProfile } from '@/components/organiser/organiser-profile';
+import { useAuth } from '@/state/auth';
 
 /**
- * The tab only exists for someone signed in — the layout guards it — so there
- * is no signed-out branch here any more. The invitation that used to live in
- * this slot is now the sign-in page itself.
+ * Profile › My Profile: your organiser profile exactly as space owners see
+ * it, with an Edit button. The layout guards it, so someone is signed in.
  */
-export default function AccountTab() {
-  return <ProfileScreen />;
+export default function MyProfileScreen() {
+  const { user } = useAuth();
+  if (!user) return null;
+  return <OrganiserProfile uid={user.uid} mode="organising" />;
 }
